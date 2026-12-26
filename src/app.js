@@ -1,4 +1,5 @@
 import { scanMainnet, validSnapshot } from "./chain.js";
+import { formatElapsed, vaultStatus, countdownLabel } from "./status.js";
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = "https://explorer.solana.com";
@@ -32,6 +33,11 @@ function renderStatus() {
   $("burn-count").textContent = burned + " / " + d.programs.length;
   $("slot-value").textContent = d.slot.toLocaleString("en-US");
   $("time-value").textContent = (state.mode === "live" ? "Live · " : "Snapshot · ") + (d.blockTime ? utc(d.blockTime) : d.capturedAtUtc);
+  const vs = vaultStatus(d.vault.amount);
+  const pill = $("vault-status");
+  pill.textContent = vs.label;
+  pill.dataset.kind = vs.kind;
+  pill.title = (state.mode === "live" ? "Live vault balance " : "Cached vault balance ") + grouped(d.vault.amountText) + " USDC";
   const dot = $("net-dot");
   dot.className = "dot " + (state.mode === "live" ? "live" : "cached");
   $("net-label").textContent = state.mode === "live" ? "MAINNET · LIVE" : "MAINNET · CACHED";
@@ -89,8 +95,8 @@ function renderAccounts() {
 
 function renderAudit() {
   const a = state.audit;
-  $("proved-list").innerHTML = a.proved.map((p) => '<li class="card"><div class="card-head"><h4>' + esc(p.title) + '</h4><a class="file" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.file) + "</a></div><p>" + esc(p.text) + "</p></li>").join("");
-  $("assumed-list").innerHTML = a.assumed.map((p) => '<li class="card assumed"><div class="card-head"><h4>' + esc(p.title) + '</h4><a class="file tag" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.tag) + "</a></div><p>" + esc(p.text) + '</p><p><span class="badge badge-assumed">' + esc(p.kind.toUpperCase()) + "</span></p></li>").join("");
+  $("proved-list").innerHTML = a.proved.map((p) => '<li class="card" id="proved-' + esc(p.id) + '"><div class="card-head"><h4>' + esc(p.title) + '</h4><a class="file" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.file) + "</a></div><p>" + esc(p.text) + "</p></li>").join("");
+  $("assumed-list").innerHTML = a.assumed.map((p) => '<li class="card assumed" id="assumed-' + esc(p.id) + '"><div class="card-head"><h4>' + esc(p.title) + '</h4><a class="file tag" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.tag) + "</a></div><p>" + esc(p.text) + '</p><p><span class="badge badge-assumed">' + esc(p.kind.toUpperCase()) + "</span></p></li>").join("");
 }
 
 function applyFilter(f) {
@@ -246,6 +252,87 @@ async function rescan() {
   }
 }
 
+function tickElapsed() {
+  $("elapsed").textContent = formatElapsed(Date.now());
+}
+
+/* Auto-refresh: off by default. One timer chain, cleared when switched off. */
+const AUTO_SECONDS = 60;
+const auto = { on: false, timer: null, nextAt: 0, busy: false };
+
+function stopAutoTimers() {
+  if (auto.timer !== null) { clearTimeout(auto.timer); auto.timer = null; }
+}
+
+function scheduleAuto() {
+  stopAutoTimers();
+  if (!auto.on) return;
+  auto.nextAt = Date.now() + AUTO_SECONDS * 1000;
+  autoTick();
+}
+
+function autoTick() {
+  if (!auto.on) return;
+  const left = (auto.nextAt - Date.now()) / 1000;
+  if (left <= 0) {
+    $("countdown").textContent = "Scanning…";
+    runAutoScan();
+    return;
+  }
+  $("countdown").textContent = countdownLabel(left);
+  auto.timer = setTimeout(autoTick, 250);
+}
+
+async function runAutoScan() {
+  if (!auto.on) return;
+  if (auto.busy) { auto.timer = setTimeout(autoTick, 500); return; }
+  auto.busy = true;
+  try { await rescan(); } finally { auto.busy = false; }
+  if (auto.on) scheduleAuto();
+}
+
+function setAuto(on) {
+  auto.on = on;
+  const btn = $("auto");
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  btn.textContent = on ? "Auto-refresh: On (60s)" : "Auto-refresh: Off";
+  const cd = $("countdown");
+  if (on) {
+    cd.hidden = false;
+    scheduleAuto();
+  } else {
+    stopAutoTimers();
+    cd.hidden = true;
+    cd.textContent = "";
+  }
+}
+
+/* System map: jump to the matching card or section and highlight it. */
+function jumpTo(target) {
+  let el = null;
+  if (target && target.startsWith("program-")) el = document.querySelector('[data-program="' + target.slice(8) + '"]');
+  else if (target) el = document.getElementById(target);
+  if (!el) return;
+  if (target.startsWith("proved-") && state.filter === "assumed") applyFilter("all");
+  if (target.startsWith("assumed-") && state.filter === "proved") applyFilter("all");
+  const top = el.getBoundingClientRect().top + window.scrollY - 76;
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+  document.querySelectorAll(".flash").forEach((n) => n.classList.remove("flash"));
+  void el.offsetWidth;
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1900);
+}
+
+function setupMap() {
+  document.querySelectorAll(".map a[data-target]").forEach((a) => {
+    a.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      jumpTo(a.dataset.target);
+    });
+  });
+}
+
 async function main() {
   const [round, audit, snapshot] = await Promise.all([loadJson("data/round.json"), loadJson("data/audit.json"), loadJson("data/snapshot.json")]);
   state.round = round;
@@ -260,7 +347,11 @@ async function main() {
     if (saved) { state.customRpc = saved; $("rpc-input").value = saved; }
   } catch { /* storage may be blocked */ }
 
-  $("rescan").addEventListener("click", rescan);
+  $("rescan").addEventListener("click", async () => { if (auto.busy) return; auto.busy = true; try { await rescan(); } finally { auto.busy = false; } if (auto.on) scheduleAuto(); });
+  $("auto").addEventListener("click", () => setAuto(!auto.on));
+  tickElapsed();
+  setInterval(tickElapsed, 1000);
+  setupMap();
   $("png").addEventListener("click", downloadPng);
   $("copy-json").addEventListener("click", copyJson);
   $("rpc-toggle").addEventListener("click", () => {
@@ -291,4 +382,4 @@ main().catch(() => {
   setBanner("Could not load the page data. Reload to try again.", "error");
 });
 
-window.__percolatorWatch = { state, exportJson, drawCard };
+window.__percolatorWatch = { state, exportJson, drawCard, auto };

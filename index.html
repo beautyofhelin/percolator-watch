@@ -18,6 +18,7 @@
     <div class="wrap top-in">
       <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>PERCOLATOR<span class="brand-dim">WATCH</span></a>
       <nav class="nav" aria-label="Sections">
+        <a href="#map">Map</a>
         <a href="#programs">Programs</a>
         <a href="#accounts">Prize accounts</a>
         <a href="#audit">Proved vs assumed</a>
@@ -34,6 +35,18 @@
         <p class="eyebrow">SOLANA MAINNET · BUG BOUNTY ROUND 17 · READ-ONLY</p>
         <h1 id="hero-title">Percolator Watch</h1>
         <p class="lede">A live, read-only look at Anatoly Yakovenko's Percolator round 17: a perpetual futures exchange written and proved in Lean 4. This page reads the chain itself and shows what is on it right now, next to what the proofs cover and what they assume.</p>
+        <div class="scoreboard" id="scoreboard">
+          <div class="score-item">
+            <span class="metric-label">Round 17 live for</span>
+            <span class="elapsed" id="elapsed" aria-live="off">—</span>
+            <span class="metric-sub">Since <span class="mono">2026-12-25 04:59 UTC</span></span>
+          </div>
+          <div class="score-item">
+            <span class="metric-label">Vault vs start prize</span>
+            <span class="status-pill" id="vault-status" data-kind="unknown">—</span>
+            <span class="metric-sub">Compares the whole vault, keeper funds included, with $6,504.00</span>
+          </div>
+        </div>
         <p class="since">Round 17 has been live since <span class="mono">2026-12-25 04:59 UTC</span>. Start prize <strong>$6,504.00</strong> across 8 accounts. Programs from percolator-lean <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/commit/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd" target="_blank" rel="noopener">54c7ebe</a>.</p>
       </div>
 
@@ -63,6 +76,8 @@
         </div>
         <div class="actions">
           <button class="btn btn-primary" id="rescan" type="button">Rescan live</button>
+          <button class="btn" id="auto" type="button" aria-pressed="false">Auto-refresh: Off</button>
+          <span class="countdown mono" id="countdown" hidden></span>
           <button class="btn" id="png" type="button">Download PNG card</button>
           <button class="btn" id="copy-json" type="button">Copy JSON</button>
           <button class="btn btn-ghost" id="rpc-toggle" type="button" aria-expanded="false" aria-controls="rpc-box">Custom RPC endpoint</button>
@@ -77,6 +92,133 @@
           </div>
         </form>
         <p class="vault-note">The vault holds all USDC of this DEX: traders, the market maker, pools, unpaid gains and fees, including the keeper's working money. It is not the same number as the start prize.</p>
+      </div>
+    </section>
+
+    <section id="map" class="section" aria-labelledby="map-title">
+      <div class="section-head">
+        <p class="eyebrow">SYSTEM MAP</p>
+        <h2 id="map-title">How Round 17 fits together</h2>
+        <p class="section-sub">Five programs, the DEX USDC vault, and two outside pieces: the Pyth price feed and the compiler that turns Lean 4 into program bytes. <span class="key key-g">Solid green</span> marks a boundary covered by a Lean proof page. <span class="key key-a">Dashed amber</span> marks a boundary that AUDIT.md lists as assumed, only tested or not covered. Grey lines are plain flows. Click any box or line to jump to its details.</p>
+      </div>
+      <div class="map-wrap">
+<svg class="map map-desktop" viewBox="0 0 1120 640" role="img" aria-labelledby="map-d-title" xmlns="http://www.w3.org/2000/svg">
+  <title id="map-d-title">Percolator Round 17 system map: five programs, the DEX USDC vault, the Pyth oracle and the Lean 4 to BPF compiler, with proved and assumed boundaries.</title>
+  <defs>
+    <marker id="d-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2ef2a0"/></marker>
+    <marker id="d-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f2b33d"/></marker>
+    <marker id="d-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8fa39d"/></marker>
+  </defs>
+
+  <a class="edge edge-assumed" href="#assumed-compiler" data-target="assumed-compiler"><title>lean-svm#173: no theorem ties the Lean proofs to the deployed bytes</title>
+    <path d="M270 64 H446" marker-end="url(#d-a)"/><text class="lbl lbl-a" x="358" y="50">lean-svm#173 · bytes gap</text></a>
+  <a class="edge edge-assumed" href="#assumed-bounds" data-target="assumed-bounds"><title>lean-svm#136: compiled bounds are not covered</title>
+    <path d="M560 96 V146" marker-end="url(#d-a)"/><text class="lbl lbl-a" x="574" y="126" text-anchor="start">lean-svm#136 · compiled bounds</text></a>
+  <a class="edge edge-assumed" href="#assumed-pyth" data-target="assumed-pyth"><title>Who sends prices chooses which publications count</title>
+    <path d="M980 96 V126" marker-end="url(#d-a)"/><text class="lbl lbl-a" x="993" y="116" text-anchor="start">feed choice</text></a>
+
+  <a class="edge edge-proved" href="#proved-insurance" data-target="proved-insurance"><title>InsuranceAll.lean: promises of the insurance and buffer pools</title>
+    <path d="M420 200 H294" marker-end="url(#d-g)"/><text class="lbl lbl-g" x="357" y="188">InsuranceAll.lean</text></a>
+  <a class="edge edge-assumed" href="#assumed-limitbook" data-target="assumed-limitbook"><title>lean-svm#217: Core's call of the limit order book is only tested</title>
+    <path d="M420 262 H294" marker-end="url(#d-a)"/><text class="lbl lbl-a" x="357" y="250">lean-svm#217</text></a>
+
+  <a class="edge edge-flow" href="#programs" data-target="program-oracle"><title>The oracle adapter gives prices to Core</title>
+    <path d="M872 166 H704" marker-end="url(#d-n)"/><text class="lbl" x="765" y="156">prices</text></a>
+  <a class="edge edge-proved" href="#proved-bidders" data-target="proved-bidders"><title>EveryBidderPaid.lean: reward auction promises</title>
+    <path d="M872 262 H704" marker-end="url(#d-g)"/><text class="lbl lbl-g" x="788" y="244">EveryBidderPaid.lean</text></a>
+  <a class="edge edge-proved" href="#proved-propamm" data-target="proved-propamm"><title>PropAmmWithCore.lean: what the market maker can cost a maker in Core</title>
+    <path d="M872 356 H760 V296 H704" marker-end="url(#d-g)"/><text class="lbl lbl-g" x="766" y="414">PropAmmWithCore.lean</text></a>
+
+  <a class="edge edge-proved" href="#proved-headline" data-target="proved-headline"><title>Headline.lean: capital, isolation, new markets and the pools</title>
+    <path d="M510 310 V436" marker-end="url(#d-g)"/><text class="lbl lbl-g" x="498" y="378" text-anchor="end">Headline.lean</text></a>
+  <a class="edge edge-proved" href="#proved-exit" data-target="proved-exit"><title>Exit.lean: nobody's money gets stuck</title>
+    <path d="M612 310 V436" marker-end="url(#d-g)"/><text class="lbl lbl-g" x="624" y="378" text-anchor="start">Exit.lean</text></a>
+
+  <a class="edge edge-flow" href="#accounts" data-target="accounts"><title>Pool payouts are paid from the DEX vault</title>
+    <path d="M165 340 V486 H416" marker-end="url(#d-n)"/><text class="lbl" x="290" y="478">pool payouts</text></a>
+  <a class="edge edge-flow" href="#activity" data-target="activity"><title>Trading fees go to the reward auctions</title>
+    <path d="M980 306 V486 H704" marker-end="url(#d-n)"/><text class="lbl" x="830" y="478">fees to auctions</text></a>
+  <a class="edge edge-assumed" href="#assumed-freeze" data-target="assumed-freeze"><title>The USDC freeze authority (Circle) can freeze the vault</title>
+    <path d="M560 576 V540" marker-end="url(#d-a)"/><text class="lbl lbl-a" x="574" y="563" text-anchor="start">can freeze the vault</text></a>
+
+  <a class="node node-ext" href="#audit" data-target="audit"><title>Lean 4 proofs, compiled by lean-svm</title>
+    <rect x="36" y="32" width="234" height="64" rx="4"/><text class="nt" x="153" y="60">Lean 4 proofs</text><text class="ns" x="153" y="80">compiled by lean-svm</text></a>
+  <a class="node node-ext" href="#programs" data-target="programs"><title>Deployed BPF program bytes on Solana</title>
+    <rect x="450" y="32" width="220" height="64" rx="4"/><text class="nt" x="560" y="60">Deployed BPF bytes</text><text class="ns" x="560" y="80">the 5 programs on mainnet</text></a>
+  <a class="node node-ext" href="#assumed-pyth" data-target="assumed-pyth"><title>Pyth oracle, external price feed</title>
+    <rect x="872" y="32" width="216" height="64" rx="4"/><text class="nt" x="980" y="60">Pyth oracle</text><text class="ns" x="980" y="80">external price feed</text></a>
+
+  <a class="node node-prog" href="#programs" data-target="program-insurance"><title>Insurance pools program</title>
+    <rect x="36" y="160" width="254" height="76" rx="4"/><text class="nt" x="163" y="192">Insurance pools</text><text class="ns" x="163" y="214">insurance and buffer</text></a>
+  <a class="node node-ext" href="#assumed-limitbook" data-target="assumed-limitbook"><title>Limit order book matcher</title>
+    <rect x="36" y="256" width="254" height="84" rx="4"/><text class="nt" x="163" y="290">Limit order book</text><text class="ns" x="163" y="312">matcher</text></a>
+
+  <a class="node node-core" href="#programs" data-target="program-core"><title>Core: markets, portfolios, trades</title>
+    <rect x="420" y="150" width="284" height="160" rx="4"/><text class="nt nt-big" x="562" y="222">Core</text><text class="ns" x="562" y="250">markets · portfolios · trades</text></a>
+
+  <a class="node node-prog" href="#programs" data-target="program-oracle"><title>Oracle adapter program</title>
+    <rect x="872" y="130" width="216" height="72" rx="4"/><text class="nt" x="980" y="160">Oracle adapter</text><text class="ns" x="980" y="181">records Pyth prices</text></a>
+  <a class="node node-prog" href="#programs" data-target="program-reward"><title>Reward auctions program</title>
+    <rect x="872" y="222" width="216" height="84" rx="4"/><text class="nt" x="980" y="256">Reward auctions</text><text class="ns" x="980" y="278">sells fees for wrapped SOL</text></a>
+  <a class="node node-prog" href="#programs" data-target="program-propamm"><title>PropAMM market maker program</title>
+    <rect x="872" y="326" width="216" height="72" rx="4"/><text class="nt" x="980" y="356">PropAMM</text><text class="ns" x="980" y="378">market maker</text></a>
+
+  <a class="node node-vault" href="#status" data-target="status"><title>DEX USDC vault</title>
+    <rect x="420" y="440" width="284" height="100" rx="4"/><text class="nt nt-big" x="562" y="484">DEX USDC vault</text><text class="ns" x="562" y="510">all USDC of this DEX</text></a>
+  <a class="node node-ext node-warn" href="#assumed-freeze" data-target="assumed-freeze"><title>USDC mint freeze authority, held by Circle</title>
+    <rect x="420" y="576" width="284" height="48" rx="4"/><text class="nt" x="562" y="606">USDC freeze authority</text></a>
+</svg>
+<svg class="map map-mobile" viewBox="0 0 360 1052" role="img" aria-labelledby="map-m-title" xmlns="http://www.w3.org/2000/svg">
+  <title id="map-m-title">Percolator Round 17 system map, stacked for small screens.</title>
+  <defs>
+    <marker id="m-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2ef2a0"/></marker>
+    <marker id="m-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f2b33d"/></marker>
+    <marker id="m-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8fa39d"/></marker>
+  </defs>
+
+  <a class="edge edge-assumed" href="#assumed-compiler" data-target="assumed-compiler"><title>lean-svm#173</title>
+    <path d="M180 72 V104" marker-end="url(#m-a)"/><text class="lbl lbl-a" x="192" y="93" text-anchor="start">lean-svm#173 · bytes gap</text></a>
+  <a class="edge edge-assumed" href="#assumed-bounds" data-target="assumed-bounds"><title>lean-svm#136</title>
+    <path d="M180 160 V192" marker-end="url(#m-a)"/><text class="lbl lbl-a" x="192" y="181" text-anchor="start">lean-svm#136 · compiled bounds</text></a>
+
+  <a class="edge edge-proved" href="#proved-insurance" data-target="proved-insurance"><title>InsuranceAll.lean</title>
+    <path d="M92 316 V276" marker-end="url(#m-g)"/><text class="lbl lbl-g" x="92" y="300">InsuranceAll.lean</text></a>
+  <a class="edge edge-proved" href="#proved-bidders" data-target="proved-bidders"><title>EveryBidderPaid.lean</title>
+    <path d="M268 316 V276" marker-end="url(#m-g)"/><text class="lbl lbl-g" x="268" y="300">EveryBidderPaid.lean</text></a>
+  <a class="edge edge-assumed" href="#assumed-limitbook" data-target="assumed-limitbook"><title>lean-svm#217</title>
+    <path d="M92 388 V428" marker-end="url(#m-a)"/><text class="lbl lbl-a" x="92" y="414">lean-svm#217</text></a>
+  <a class="edge edge-proved" href="#proved-propamm" data-target="proved-propamm"><title>PropAmmWithCore.lean</title>
+    <path d="M268 388 V428" marker-end="url(#m-g)"/><text class="lbl lbl-g" x="268" y="414">PropAmmWithCore.lean</text></a>
+
+  <a class="edge edge-assumed" href="#assumed-pyth" data-target="assumed-pyth"><title>Feed choice</title>
+    <path d="M180 576 V608" marker-end="url(#m-a)"/><text class="lbl lbl-a" x="192" y="597" text-anchor="start">feed choice</text></a>
+  <a class="edge edge-flow" href="#programs" data-target="program-oracle"><title>Prices to Core</title>
+    <path d="M180 672 V704" marker-end="url(#m-n)"/><text class="lbl" x="192" y="693" text-anchor="start">prices to Core</text></a>
+
+  <a class="edge edge-proved" href="#proved-headline" data-target="proved-headline"><title>Headline.lean</title>
+    <path d="M120 772 V836" marker-end="url(#m-g)"/><text class="lbl lbl-g" x="110" y="810" text-anchor="end">Headline.lean</text></a>
+  <a class="edge edge-proved" href="#proved-exit" data-target="proved-exit"><title>Exit.lean</title>
+    <path d="M240 772 V836" marker-end="url(#m-g)"/><text class="lbl lbl-g" x="250" y="810" text-anchor="start">Exit.lean</text></a>
+  <a class="edge edge-assumed" href="#assumed-freeze" data-target="assumed-freeze"><title>Freeze authority</title>
+    <path d="M180 984 V936" marker-end="url(#m-a)"/><text class="lbl lbl-a" x="192" y="966" text-anchor="start">can freeze the vault</text></a>
+
+  <a class="node node-ext" href="#audit" data-target="audit"><rect x="40" y="12" width="280" height="60" rx="4"/><text class="nt" x="180" y="38">Lean 4 proofs</text><text class="ns" x="180" y="58">compiled by lean-svm</text></a>
+  <a class="node node-ext" href="#programs" data-target="programs"><rect x="40" y="108" width="280" height="52" rx="4"/><text class="nt" x="180" y="140">Deployed BPF bytes</text></a>
+
+  <a class="node node-core" href="#programs" data-target="program-core"><rect x="40" y="196" width="280" height="76" rx="4"/><text class="nt nt-big" x="180" y="230">Core</text><text class="ns" x="180" y="252">markets · portfolios · trades</text></a>
+
+  <a class="node node-prog" href="#programs" data-target="program-insurance"><rect x="12" y="316" width="160" height="72" rx="4"/><text class="nt" x="92" y="348">Insurance pools</text><text class="ns" x="92" y="368">insurance and buffer</text></a>
+  <a class="node node-prog" href="#programs" data-target="program-reward"><rect x="188" y="316" width="160" height="72" rx="4"/><text class="nt" x="268" y="348">Reward auctions</text><text class="ns" x="268" y="368">sells fees</text></a>
+  <a class="node node-ext" href="#assumed-limitbook" data-target="assumed-limitbook"><rect x="12" y="432" width="160" height="64" rx="4"/><text class="nt" x="92" y="470">Limit order book</text></a>
+  <a class="node node-prog" href="#programs" data-target="program-propamm"><rect x="188" y="432" width="160" height="64" rx="4"/><text class="nt" x="268" y="470">PropAMM</text></a>
+
+  <a class="node node-ext" href="#assumed-pyth" data-target="assumed-pyth"><rect x="40" y="524" width="280" height="52" rx="4"/><text class="nt" x="180" y="556">Pyth oracle</text></a>
+  <a class="node node-prog" href="#programs" data-target="program-oracle"><rect x="40" y="612" width="280" height="60" rx="4"/><text class="nt" x="180" y="638">Oracle adapter</text><text class="ns" x="180" y="658">records Pyth prices</text></a>
+  <a class="node node-ext" href="#programs" data-target="program-core"><rect x="40" y="708" width="280" height="64" rx="4"/><text class="nt nt-big" x="180" y="748">Core</text></a>
+
+  <a class="node node-vault" href="#status" data-target="status"><rect x="40" y="840" width="280" height="92" rx="4"/><text class="nt nt-big" x="180" y="880">DEX USDC vault</text><text class="ns" x="180" y="906">all USDC of this DEX</text></a>
+  <a class="node node-ext node-warn" href="#assumed-freeze" data-target="assumed-freeze"><rect x="40" y="984" width="280" height="52" rx="4"/><text class="nt" x="180" y="1016">USDC freeze authority</text></a>
+</svg>
       </div>
     </section>
 
