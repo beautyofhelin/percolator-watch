@@ -32,9 +32,9 @@ test("elapsed strings keep the same width within a day count", () => {
 
 test("vault status compares the vault with the start prize", () => {
   assert.equal(START_PRIZE_MICRO, 6504000000n);
-  assert.deepEqual(vaultStatus("8944543348"), { kind: "above", label: "VAULT ABOVE $6,504 START PRIZE" });
-  assert.deepEqual(vaultStatus(6504000000n), { kind: "equal", label: "VAULT EQUALS $6,504 START PRIZE" });
-  assert.deepEqual(vaultStatus("6503999999"), { kind: "below", label: "VAULT BELOW $6,504 START PRIZE" });
+  assert.deepEqual(vaultStatus("8944543348"), { kind: "above", label: "ABOVE $6,504 START" });
+  assert.deepEqual(vaultStatus(6504000000n), { kind: "equal", label: "AT $6,504 START" });
+  assert.deepEqual(vaultStatus("6503999999"), { kind: "below", label: "BELOW $6,504 START" });
   assert.equal(vaultStatus(0).kind, "below");
 });
 

@@ -30,9 +30,9 @@ export function formatElapsed(nowMs, startMs = ROUND_START_MS) {
  */
 export function vaultStatus(amountMicro, startMicro = START_PRIZE_MICRO) {
   const amount = BigInt(amountMicro);
-  if (amount > startMicro) return { kind: "above", label: "VAULT ABOVE $6,504 START PRIZE" };
-  if (amount === startMicro) return { kind: "equal", label: "VAULT EQUALS $6,504 START PRIZE" };
-  return { kind: "below", label: "VAULT BELOW $6,504 START PRIZE" };
+  if (amount > startMicro) return { kind: "above", label: "ABOVE $6,504 START" };
+  if (amount === startMicro) return { kind: "equal", label: "AT $6,504 START" };
+  return { kind: "below", label: "BELOW $6,504 START" };
 }
 
 /** Countdown label for auto-refresh. */

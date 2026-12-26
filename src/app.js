@@ -333,6 +333,31 @@ function setupMap() {
   });
 }
 
+
+// Puts a solid dark plate behind every system-map edge label, so connector lines never run through the label text.
+const SVG_NS = "http://www.w3.org/2000/svg";
+function fitLabelPlates() {
+  document.querySelectorAll(".map .edge").forEach((edge) => {
+    const text = edge.querySelector("text.lbl");
+    if (!text) return;
+    let box;
+    try { box = text.getBBox(); } catch { return; }
+    if (!box || !box.width || !box.height) return;
+    let plate = edge.querySelector("rect.lbl-bg");
+    if (!plate) {
+      plate = document.createElementNS(SVG_NS, "rect");
+      plate.setAttribute("class", "lbl-bg");
+      plate.setAttribute("rx", "4");
+      edge.insertBefore(plate, text);
+    }
+    const px = 5, py = 3;
+    plate.setAttribute("x", (box.x - px).toFixed(1));
+    plate.setAttribute("y", (box.y - py).toFixed(1));
+    plate.setAttribute("width", (box.width + px * 2).toFixed(1));
+    plate.setAttribute("height", (box.height + py * 2).toFixed(1));
+  });
+}
+
 async function main() {
   const [round, audit, snapshot] = await Promise.all([loadJson("data/round.json"), loadJson("data/audit.json"), loadJson("data/snapshot.json")]);
   state.round = round;
@@ -374,6 +399,10 @@ async function main() {
     rescan();
   });
   document.querySelectorAll(".pill").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
+
+  fitLabelPlates();
+  window.addEventListener("resize", fitLabelPlates);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLabelPlates);
 
   await rescan();
 }
