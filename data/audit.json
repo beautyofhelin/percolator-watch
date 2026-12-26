@@ -1,0 +1,120 @@
+{
+  "source": "https://github.com/aeyakovenko/percolator-lean/blob/main/AUDIT.md",
+  "proved": [
+    {
+      "id": "headline",
+      "file": "Headline.lean",
+      "title": "Capital, isolation, new markets and the pools",
+      "text": "Core's headline promises: what holds for capital, isolation, new markets and the pools.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Core/Audit/Headline.lean",
+      "group": "Core"
+    },
+    {
+      "id": "never",
+      "file": "Never.lean",
+      "title": "What never happens",
+      "text": "The list of things Core promises never happen.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Core/Audit/Never.lean",
+      "group": "Core"
+    },
+    {
+      "id": "exit",
+      "file": "Exit.lean",
+      "title": "Nobody's money gets stuck",
+      "text": "Everybody can take their money out at the same time, also out of a dead market and out of a DEX whose markets are all over.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Core/Audit/Exit.lean",
+      "group": "Core"
+    },
+    {
+      "id": "propamm",
+      "file": "PropAmmWithCore.lean",
+      "title": "What the market maker can cost",
+      "text": "What the PropAMM matcher can cost a maker in Core.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Matchers/Audit/PropAmmWithCore.lean",
+      "group": "PropAMM"
+    },
+    {
+      "id": "insurance",
+      "file": "InsuranceAll.lean",
+      "title": "All insurance and buffer promises",
+      "text": "Every promise of the insurance and buffer pool program, in one page.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Insurance/Audit/InsuranceAll.lean",
+      "group": "Insurance"
+    },
+    {
+      "id": "bidders",
+      "file": "EveryBidderPaid.lean",
+      "title": "Every bidder is paid",
+      "text": "The reward auction page on paying every bidder. It assumes nobody holds the key of the incinerator.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Reward/Audit/EveryBidderPaid.lean",
+      "group": "Reward"
+    },
+    {
+      "id": "checks",
+      "file": "ChecksInside.lean",
+      "title": "Checks stay inside the account",
+      "text": "For every program but the two test programs: no instruction's checks read past the end of an account.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Audit/ChecksInside.lean",
+      "group": "All programs"
+    }
+  ],
+  "assumed": [
+    {
+      "id": "compiler",
+      "tag": "lean-svm#173",
+      "kind": "Assumed",
+      "title": "Compiler-to-bytes gap",
+      "text": "The promises are proved about the Lean programs. There is at the moment no theorem that ties a promise to the deployed bytes.",
+      "url": "https://github.com/aeyakovenko/lean-svm/issues/173",
+      "more": "https://github.com/aeyakovenko/percolator-lean/blob/main/AUDIT.md#4-what-is-assumed-about-solana"
+    },
+    {
+      "id": "bounds",
+      "tag": "lean-svm#136",
+      "kind": "Not covered",
+      "title": "Reading past the end, compiled code",
+      "text": "The model gives 0 past the end of data, Solana fails. Checks are proved inside bounds; address checks, loops after the checks, matcher quotes, calls and compiled code are not.",
+      "url": "https://github.com/aeyakovenko/lean-svm/issues/136"
+    },
+    {
+      "id": "limitbook",
+      "tag": "lean-svm#217",
+      "kind": "Only tested",
+      "title": "Limit order book call",
+      "text": "That Core's call of the limit order book goes through is only tested, not proved.",
+      "url": "https://github.com/aeyakovenko/lean-svm/issues/217"
+    },
+    {
+      "id": "cu",
+      "tag": "Compute units",
+      "kind": "Not modeled",
+      "title": "Compute units",
+      "text": "The model does not count compute units, so a transaction that runs out of them is outside the proofs.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/AUDIT.md#5-what-is-not-covered"
+    },
+    {
+      "id": "pyth",
+      "tag": "Pyth feed",
+      "kind": "Honest outsiders",
+      "title": "Who sends prices chooses",
+      "text": "Nothing promises that a price feed is good. Who sends prices to an oracle chooses which publications count.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Oracles/Audit/AdapterRecord.lean"
+    },
+    {
+      "id": "freeze",
+      "tag": "USDC freeze",
+      "kind": "Warning",
+      "title": "Frozen token accounts",
+      "text": "Whoever holds the freeze authority of the mint (Circle, for USDC) can stop all payments for as long as it wants. Promises that money arrives assume the vault is not frozen.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/AUDIT.md#5-what-is-not-covered"
+    },
+    {
+      "id": "outsiders",
+      "tag": "Outsiders",
+      "kind": "Honest outsiders",
+      "title": "Quotes, counterparties and token value",
+      "text": "Nothing promises that a matcher's quote is good, that somebody will trade with you, or what a token is worth.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/AUDIT.md#5-what-is-not-covered"
+    }
+  ]
+}

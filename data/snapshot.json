@@ -1,0 +1,401 @@
+{
+  "cluster": "mainnet-beta",
+  "slot": 486355716,
+  "blockTime": 1798322413,
+  "capturedAtUtc": "2026-12-26T22:00:13Z",
+  "rpc": "public Solana mainnet RPC",
+  "vault": {
+    "address": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "tokenOwner": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
+    "amount": "8944543348",
+    "amountText": "8944.543348",
+    "frozen": false
+  },
+  "dex": {
+    "address": "EihABDRHvU5LT32tdUQ1cTHBJAzA7JjwbZpzuX3XZWFn",
+    "decimals": 6,
+    "allowFreeze": 1,
+    "quoteMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "vault": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz"
+  },
+  "programs": [
+    {
+      "id": "core",
+      "name": "Core",
+      "role": "Markets, portfolios, trades",
+      "address": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "certifiedSha256": "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf",
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "programData": "2HxFy4RE1iN14AeKQg4EcHKM9xBsCc9ApeNRpNdwoWyk",
+      "programDataOwner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "deploySlot": "485668031",
+      "authorityOption": 0,
+      "burned": true,
+      "upgradeAuthority": null,
+      "liveSha256": "02ac408ab31285572d2da7a64c628ac7b5432a99470f1c15376c1e3853fc26bf",
+      "hashMatches": true,
+      "programDataSize": 265957
+    },
+    {
+      "id": "insurance",
+      "name": "Insurance pools",
+      "role": "Insurance and buffer pools",
+      "address": "Gd4tR9tp52ytHpZBmFUWQtKpRmBeNvzs6hj1tJfAWEMd",
+      "certifiedSha256": "c6ecb9d0f9c31bd3c69146a7e0e39c1c6e47f2a044c013ca5901531385fe18ec",
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "programData": "BYVt3MPGZegSroWqqFCUvaL7wqJcn9yccHuRJ6EU9hnV",
+      "programDataOwner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "deploySlot": "485668044",
+      "authorityOption": 0,
+      "burned": true,
+      "upgradeAuthority": null,
+      "liveSha256": "c6ecb9d0f9c31bd3c69146a7e0e39c1c6e47f2a044c013ca5901531385fe18ec",
+      "hashMatches": true,
+      "programDataSize": 47205
+    },
+    {
+      "id": "reward",
+      "name": "Reward auctions",
+      "role": "Sells trading fees for wrapped SOL",
+      "address": "9rTjz8B1BMDeppTZprA8NPGUEL5oNWex7D7drwd4XZez",
+      "certifiedSha256": "231e8039199b84627341254749da1030d07b1456c539266606598c5321f47b5a",
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "programData": "EAHYJqBzCk63nzCsDxrJgUJGjdiVVdVVACDq27uVfY24",
+      "programDataOwner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "deploySlot": "485668058",
+      "authorityOption": 0,
+      "burned": true,
+      "upgradeAuthority": null,
+      "liveSha256": "231e8039199b84627341254749da1030d07b1456c539266606598c5321f47b5a",
+      "hashMatches": true,
+      "programDataSize": 37909
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle adapter",
+      "role": "Brings Pyth prices to a market",
+      "address": "9Lcm7g1dEnyxr1d2LMoaKiU98tMZfBLhHwAiYfTERn1D",
+      "certifiedSha256": "99bd4b17936941b51f25f30bbf4420c2120f8bb5f1cf3ce20e9fded940f1ff64",
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "programData": "91KcNPCBF8J6XEoZ2X87iATy6Sc5uEPZs37BSsXChpVR",
+      "programDataOwner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "deploySlot": "485668072",
+      "authorityOption": 0,
+      "burned": true,
+      "upgradeAuthority": null,
+      "liveSha256": "99bd4b17936941b51f25f30bbf4420c2120f8bb5f1cf3ce20e9fded940f1ff64",
+      "hashMatches": true,
+      "programDataSize": 67829
+    },
+    {
+      "id": "propamm",
+      "name": "PropAMM",
+      "role": "Market maker",
+      "address": "4WTUSzX5NFGt2v7vwQhrhBCjHSN8C9vWdXFrNQR5NFmR",
+      "certifiedSha256": "18e67cde02b55ef02ceba9f6ab7dbaf67dcd6f055a2bb4af208f08885d1227bd",
+      "owner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "programData": "GhzNRny2Q9HZXrGNFEHB61FaXncWewgmaZGnGjxrAFWR",
+      "programDataOwner": "BPFLoaderUpgradeab1e11111111111111111111111",
+      "deploySlot": "485668085",
+      "authorityOption": 0,
+      "burned": true,
+      "upgradeAuthority": null,
+      "liveSha256": "18e67cde02b55ef02ceba9f6ab7dbaf67dcd6f055a2bb4af208f08885d1227bd",
+      "hashMatches": true,
+      "programDataSize": 20549
+    }
+  ],
+  "accounts": [
+    {
+      "id": "trader-two",
+      "address": "AR4X6d2ixxLVp9uG8juicPkZ22RS3LxkSpeXfzhxaKuY",
+      "exists": true,
+      "owner": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "lamports": 2657400,
+      "dataSize": 904,
+      "record": "PFLO",
+      "capital": "150383141",
+      "capitalText": "150.383141",
+      "legs": [
+        {
+          "side": 1,
+          "marketId": "1",
+          "market": "CxAoBc5mTAE3VcUx5ZryAwkXLX7zf2GBkcBiqyR9Nt8w",
+          "rawBasis": "59098",
+          "posPnl": "0"
+        },
+        {
+          "side": 2,
+          "marketId": "2",
+          "market": "8iK7WHxgPLoRr5w8WvQ3JTBGDYvhTk4L8LDqm7rcsfFk",
+          "rawBasis": "1864010",
+          "posPnl": "0"
+        }
+      ]
+    },
+    {
+      "id": "trader-btc",
+      "address": "8wbJ6rWi6oNMd4jk33YTLBLzCHRTT3BzqpVYeR8t5aQw",
+      "exists": true,
+      "owner": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "lamports": 2657400,
+      "dataSize": 904,
+      "record": "PFLO",
+      "capital": "8093445",
+      "capitalText": "8.093445",
+      "legs": [
+        {
+          "side": 2,
+          "marketId": "1",
+          "market": "CxAoBc5mTAE3VcUx5ZryAwkXLX7zf2GBkcBiqyR9Nt8w",
+          "rawBasis": "5477",
+          "posPnl": "0"
+        }
+      ]
+    },
+    {
+      "id": "trader-eth",
+      "address": "6v5LYV7jQ5hKASsCjVwUwvrfVuwxTFQRfqSSx2rAVKam",
+      "exists": true,
+      "owner": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "lamports": 2657400,
+      "dataSize": 904,
+      "record": "PFLO",
+      "capital": "9578573",
+      "capitalText": "9.578573",
+      "legs": [
+        {
+          "side": 1,
+          "marketId": "2",
+          "market": "8iK7WHxgPLoRr5w8WvQ3JTBGDYvhTk4L8LDqm7rcsfFk",
+          "rawBasis": "172753",
+          "posPnl": "0"
+        }
+      ]
+    },
+    {
+      "id": "maker",
+      "address": "G8oHVXDFBgr4KzJo8xUsCZ8yCK7HKkpGnjPz2Epr4VMD",
+      "exists": true,
+      "owner": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "lamports": 2657400,
+      "dataSize": 904,
+      "record": "PFLO",
+      "capital": "3452921659",
+      "capitalText": "3452.921659",
+      "legs": [
+        {
+          "side": 2,
+          "marketId": "1",
+          "market": "CxAoBc5mTAE3VcUx5ZryAwkXLX7zf2GBkcBiqyR9Nt8w",
+          "rawBasis": "53621",
+          "posPnl": "0"
+        },
+        {
+          "side": 1,
+          "marketId": "2",
+          "market": "8iK7WHxgPLoRr5w8WvQ3JTBGDYvhTk4L8LDqm7rcsfFk",
+          "rawBasis": "1691257",
+          "posPnl": "0"
+        }
+      ]
+    },
+    {
+      "id": "btc-insurance",
+      "address": "J7ZQ9jJCm24LekawJW2Qc4q5js8s59Pf77Qh5bcYjib4",
+      "exists": true,
+      "owner": "Gd4tR9tp52ytHpZBmFUWQtKpRmBeNvzs6hj1tJfAWEMd",
+      "lamports": 762200,
+      "dataSize": 168,
+      "record": "INSP",
+      "poolKind": 0,
+      "totalShares": "1647400000",
+      "marketAccount": "CxAoBc5mTAE3VcUx5ZryAwkXLX7zf2GBkcBiqyR9Nt8w",
+      "marketRecorded": "1647400000",
+      "marketRecordedText": "1647.400000"
+    },
+    {
+      "id": "btc-buffer",
+      "address": "2J7cABMLpN1RCB2xk7ZyNU5c7eWN6BLwg8jWGqe2PjXL",
+      "exists": true,
+      "owner": "Gd4tR9tp52ytHpZBmFUWQtKpRmBeNvzs6hj1tJfAWEMd",
+      "lamports": 762200,
+      "dataSize": 168,
+      "record": "INSP",
+      "poolKind": 1,
+      "totalShares": "647401000",
+      "marketAccount": "CxAoBc5mTAE3VcUx5ZryAwkXLX7zf2GBkcBiqyR9Nt8w",
+      "marketRecorded": "647401000",
+      "marketRecordedText": "647.401000"
+    },
+    {
+      "id": "eth-insurance",
+      "address": "Bmf9bGAttVm8mQgoRMpzaN46hwGhtbh6dzvUuDk8mxVY",
+      "exists": true,
+      "owner": "Gd4tR9tp52ytHpZBmFUWQtKpRmBeNvzs6hj1tJfAWEMd",
+      "lamports": 762200,
+      "dataSize": 168,
+      "record": "INSP",
+      "poolKind": 0,
+      "totalShares": "1647400000",
+      "marketAccount": "8iK7WHxgPLoRr5w8WvQ3JTBGDYvhTk4L8LDqm7rcsfFk",
+      "marketRecorded": "1647400000",
+      "marketRecordedText": "1647.400000"
+    },
+    {
+      "id": "eth-buffer",
+      "address": "4tykzQeecrd7xAEyK1yNke4jNyqM4aaaAnjCeWhonNhN",
+      "exists": true,
+      "owner": "Gd4tR9tp52ytHpZBmFUWQtKpRmBeNvzs6hj1tJfAWEMd",
+      "lamports": 762200,
+      "dataSize": 168,
+      "record": "INSP",
+      "poolKind": 1,
+      "totalShares": "647401000",
+      "marketAccount": "8iK7WHxgPLoRr5w8WvQ3JTBGDYvhTk4L8LDqm7rcsfFk",
+      "marketRecorded": "647401000",
+      "marketRecordedText": "647.401000"
+    },
+    {
+      "id": "keeper",
+      "address": "5cX3B9HVNdiTViB32JpfVoyWpU9v6gn5MhhbUt5qXeCp",
+      "exists": true,
+      "owner": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "lamports": 2657400,
+      "dataSize": 904,
+      "record": "PFLO",
+      "capital": "441449774",
+      "capitalText": "441.449774",
+      "legs": []
+    }
+  ],
+  "markets": [
+    {
+      "symbol": "BTC",
+      "address": "CxAoBc5mTAE3VcUx5ZryAwkXLX7zf2GBkcBiqyR9Nt8w",
+      "status": 0,
+      "insurance": "1647400000",
+      "buffer": "647401000",
+      "imBps": "500",
+      "mmBps": "250"
+    },
+    {
+      "symbol": "ETH",
+      "address": "8iK7WHxgPLoRr5w8WvQ3JTBGDYvhTk4L8LDqm7rcsfFk",
+      "status": 0,
+      "insurance": "1647400000",
+      "buffer": "647401000",
+      "imBps": "500",
+      "mmBps": "250"
+    }
+  ],
+  "signatures": [
+    {
+      "signature": "2mFjbHhpoxtGG6aRdEqXe1eQUwhK8fvDMAM2Dj9zdiUn2Zv4uS5p9FNnsyrLh8tyzRTsa5vVm3u9DcRRTuMFJNEZ",
+      "slot": 486153239,
+      "blockTime": 1798278664,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "4TB2pbcKNP7EQ4Bz6urKcs1uCpFQo7yDULhqkAfx3w2cW12V1XTpVfrVoo4nG1qwzTs3bjnRPjwFgow1oLrkjzVL",
+      "slot": 486153237,
+      "blockTime": 1798278663,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "5vzE4QD9TkkK52VznrXuUBYiRTgsj2FW27tQw4FUZFLagTwWyfuMpETi8wC4KygpPyB7JBpVKmShj3aFQHRguFE8",
+      "slot": 486015420,
+      "blockTime": 1798248884,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "122XHX8TF2J4bDCCr6c89caau3p5aPgj4YkZ2yudV5Ju8X1HgYdsoaEq33ZrD6uQztPHe3RhXkBJr26hUrP29Xm1",
+      "slot": 486011685,
+      "blockTime": 1798248074,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "4qJc6o1HJ3dFEQLi8MqnxdPvEgXV4JdYzgs7g2usgCvwc7PusocA4Ed5U4mfLGh4Eyfpm3EBk9tUt52hsk4jddAG",
+      "slot": 486011101,
+      "blockTime": 1798247948,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "2rrjnag4w4JSPG8YVkk7tcDnB45XhZkYyViMTqcQrXoUKoVbmihtwpmnkDrhduFpToyFvRNc3zuggu4WvUPqfLLQ",
+      "slot": 486009020,
+      "blockTime": 1798247496,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "5eq8aw34cZeXz5PcYsk7EV7uWP8PZDZEJJQ9WWynCQvoiwcxKGH26xgs8YjfzUxW3sci8CfjGCJtcstAzknedmiy",
+      "slot": 486008750,
+      "blockTime": 1798247438,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "2HvKdto7asmJzWZrWpRbYFzqJVg4MvFoJg2jtkpdtvTSSrq9PamfidEzKUgaedx9KYJq6SNDDvANUmPqQcJQdtq8",
+      "slot": 486002082,
+      "blockTime": 1798246001,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "5Yb3FDTvgSvPPLcqKMLsuYgubsSVLrHVpiUUyGktU2J4d2AZR6Nxbi4JvkSEe68EXZboSHN9kYVtrj6SRvJWmipG",
+      "slot": 486001493,
+      "blockTime": 1798245874,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "2swj1Pav9gqSqkTZ4A1gfT6HzB74R9gy2LpvT19EDioTj5fj7MbHA3u2DtpsinuX1A2vr1fZ5azvsCmNp5FfjZdn",
+      "slot": 485991902,
+      "blockTime": 1798243808,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "5DZoPQq3JqaibFy8ZzGYUHf1uDBuh2wbHZu6DKHRpbs2aCayxp1tmoNrfwSLH9veXBx3PEkXwc7aSSJ4bQMiysic",
+      "slot": 485991889,
+      "blockTime": 1798243805,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "4RXTbhLXTsjCJGwBMv6PNh4PDrsXczByxAVpYbbXbtjQc9qcfzwsXrk899aHFk465hwEv6tT39wWGyM5skMe2yZr",
+      "slot": 485981933,
+      "blockTime": 1798241649,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "5H3UaKZNV73L4uWQGQMpboTYNCZwtFaWg5MRqdT7cepJBE38xHTc1gAP4vocoDz2XuqHsmFa3HxkBVooqqMDJkPL",
+      "slot": 485981767,
+      "blockTime": 1798241614,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "2ZSGRaAzYKtTV9jae5nNyBH2SpVctwZzMF7XhvTx2CvMyxbBh32hA3PKgmBjfqxxm5pszjiAj9AhSgwi5UAgVejR",
+      "slot": 485981755,
+      "blockTime": 1798241611,
+      "err": false,
+      "confirmationStatus": "finalized"
+    },
+    {
+      "signature": "3zKfvdpAWE6EtvSU65WMjfcup4wp7jhuETh8GRqKwrqAiyr1x2W2JT58surxVPEJf4Q2zxAeB2HoTfjvRPJrpUMr",
+      "slot": 485978577,
+      "blockTime": 1798240924,
+      "err": false,
+      "confirmationStatus": "finalized"
+    }
+  ]
+}

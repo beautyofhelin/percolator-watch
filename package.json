@@ -1,0 +1,15 @@
+{
+  "name": "percolator-watch",
+  "version": "1.0.0",
+  "description": "Read-only live tracker for Percolator bug bounty round 17 on Solana mainnet.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Helin ULKER",
+  "engines": { "node": ">=18.18" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "snapshot": "node scripts/snapshot.mjs",
+    "serve": "python3 -m http.server 8000"
+  },
+  "keywords": ["solana", "percolator", "bug-bounty", "lean", "formal-verification", "read-only"]
+}

@@ -1,0 +1,294 @@
+import { scanMainnet, validSnapshot } from "./chain.js";
+
+const $ = (id) => document.getElementById(id);
+const EXPLORER = "https://explorer.solana.com";
+const state = { round: null, audit: null, data: null, mode: "loading", customRpc: null, filter: "all" };
+
+const short = (s, a = 4, b = 4) => (s && s.length > a + b + 1 ? s.slice(0, a) + "…" + s.slice(-b) : s || "—");
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const utc = (t) => (t ? new Date(t * 1000).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC") : "—");
+const addrLink = (a, label) => '<a class="addr" href="' + EXPLORER + "/address/" + esc(a) + '" target="_blank" rel="noopener" title="' + esc(a) + '">' + esc(label || a) + "</a>";
+
+function grouped(amountText) {
+  const [w, f] = amountText.split(".");
+  return w.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + f;
+}
+
+function setBanner(text, kind) {
+  const b = $("banner");
+  if (!text) { b.hidden = true; b.textContent = ""; return; }
+  b.hidden = false;
+  b.textContent = text;
+  b.className = "banner" + (kind === "error" ? " error" : "");
+}
+
+function renderStatus() {
+  const d = state.data;
+  if (!d) return;
+  $("vault-balance").textContent = grouped(d.vault.amountText);
+  $("vault-label").textContent = state.mode === "live" ? "DEX USDC vault, live" : "DEX USDC vault, cached snapshot";
+  $("vault-frozen").textContent = d.vault.frozen ? "vault is frozen" : "vault not frozen";
+  const burned = d.programs.filter((p) => p.burned).length;
+  $("burn-count").textContent = burned + " / " + d.programs.length;
+  $("slot-value").textContent = d.slot.toLocaleString("en-US");
+  $("time-value").textContent = (state.mode === "live" ? "Live · " : "Snapshot · ") + (d.blockTime ? utc(d.blockTime) : d.capturedAtUtc);
+  const dot = $("net-dot");
+  dot.className = "dot " + (state.mode === "live" ? "live" : "cached");
+  $("net-label").textContent = state.mode === "live" ? "MAINNET · LIVE" : "MAINNET · CACHED";
+}
+
+function renderPrograms() {
+  const d = state.data;
+  $("program-list").innerHTML = d.programs.map((p) => {
+    const badge = p.burned
+      ? '<span class="badge badge-proved" data-burned="yes">BURNED</span>'
+      : '<span class="badge badge-bad" data-burned="no">AUTHORITY SET</span>';
+    const hashLine = p.hashMatches
+      ? '<span class="hash-ok">Matches certified build</span>'
+      : '<span class="badge badge-bad">HASH DIFFERS</span>';
+    return '<article class="prog" data-program="' + esc(p.id) + '">'
+      + '<div class="prog-top"><h3>' + esc(p.name) + "</h3>" + badge + "</div>"
+      + '<p class="prog-role">' + esc(p.role) + "</p>"
+      + '<div class="kv"><span>Program</span>' + addrLink(p.address) + "</div>"
+      + '<div class="kv"><span>ProgramData</span>' + addrLink(p.programData) + "</div>"
+      + '<div class="kv"><span>Upgrade authority option byte</span><code>' + esc(p.authorityOption) + (p.burned ? " · Authority: none" : " · " + esc(p.upgradeAuthority)) + "</code></div>"
+      + '<div class="kv"><span>Deployed at slot</span><code>' + esc(Number(p.deploySlot).toLocaleString("en-US")) + "</code></div>"
+      + '<div class="kv"><span>SHA-256, certified 54c7ebe</span><span class="hash">' + esc(p.certifiedSha256) + "</span>" + hashLine + "</div>"
+      + "</article>";
+  }).join("");
+}
+
+function liveCell(entry, row) {
+  if (!row || !row.exists) return '<span class="live-main">Account not found</span>';
+  const ownerName = state.round.programs.find((p) => p.address === row.owner);
+  const status = "Exists · owner " + (ownerName ? ownerName.name : short(row.owner)) + " · " + row.dataSize + " bytes";
+  if (entry.kind === "portfolio") {
+    return '<span class="live-main">Capital ' + esc(grouped(row.capitalText)) + ' USDC</span><span class="live-sub">' + esc(status) + " · " + row.legs.length + " open position" + (row.legs.length === 1 ? "" : "s") + "</span>";
+  }
+  return '<span class="live-main">Pool amount ' + esc(grouped(row.marketRecordedText)) + ' USDC</span><span class="live-sub">' + esc(status) + " · " + esc(grouped(units(row.totalShares))) + " shares</span>";
+}
+
+function units(raw) {
+  const v = BigInt(raw);
+  return (v / 1000000n).toString() + "." + (v % 1000000n).toString().padStart(6, "0");
+}
+
+function renderAccounts() {
+  const d = state.data;
+  const rows = state.round.prizes.map((p) => ({ entry: p, keeper: false })).concat([{ entry: { ...state.round.keeper, kind: "portfolio" }, keeper: true }]);
+  $("accounts-body").innerHTML = rows.map(({ entry, keeper }) => {
+    const row = d.accounts.find((a) => a.id === entry.id);
+    return '<tr' + (keeper ? ' class="keeper"' : "") + ' data-account="' + esc(entry.id) + '">'
+      + '<td data-label="Role"><span class="role-name">' + esc(entry.role) + "</span>" + (keeper ? ' <span class="badge badge-assumed">NOT A PRIZE</span>' : "") + '<div class="role-detail">' + esc(entry.detail) + "</div></td>"
+      + '<td data-label="Start" class="num">' + (keeper ? "—" : "$" + esc(entry.startUsd)) + "</td>"
+      + '<td data-label="Live on chain">' + liveCell(entry, row) + "</td>"
+      + '<td data-label="Account">' + addrLink(entry.address) + "</td>"
+      + "</tr>";
+  }).join("");
+}
+
+function renderAudit() {
+  const a = state.audit;
+  $("proved-list").innerHTML = a.proved.map((p) => '<li class="card"><div class="card-head"><h4>' + esc(p.title) + '</h4><a class="file" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.file) + "</a></div><p>" + esc(p.text) + "</p></li>").join("");
+  $("assumed-list").innerHTML = a.assumed.map((p) => '<li class="card assumed"><div class="card-head"><h4>' + esc(p.title) + '</h4><a class="file tag" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.tag) + "</a></div><p>" + esc(p.text) + '</p><p><span class="badge badge-assumed">' + esc(p.kind.toUpperCase()) + "</span></p></li>").join("");
+}
+
+function applyFilter(f) {
+  state.filter = f;
+  document.querySelectorAll(".pill").forEach((b) => {
+    const on = b.dataset.filter === f;
+    b.classList.toggle("is-on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const grid = $("audit-grid");
+  grid.classList.toggle("only-proved", f === "proved");
+  grid.classList.toggle("only-assumed", f === "assumed");
+  grid.querySelector('[data-col="proved"]').hidden = f === "assumed";
+  grid.querySelector('[data-col="assumed"]').hidden = f === "proved";
+}
+
+function renderSigs() {
+  const d = state.data;
+  if (!d.signatures.length) {
+    $("sig-body").innerHTML = '<tr><td colspan="4">No recent vault transactions were returned.</td></tr>';
+    return;
+  }
+  $("sig-body").innerHTML = d.signatures.map((s) => "<tr>"
+    + '<td data-label="Slot" class="num">' + esc(s.slot.toLocaleString("en-US")) + "</td>"
+    + '<td data-label="Time (UTC)" class="num">' + esc(utc(s.blockTime)) + "</td>"
+    + '<td data-label="Status">' + (s.err ? '<span class="badge badge-bad">FAILED</span>' : '<span class="badge badge-proved">SUCCESS</span>') + "</td>"
+    + '<td data-label="Signature"><a class="addr" href="' + EXPLORER + "/tx/" + esc(s.signature) + '" target="_blank" rel="noopener" title="' + esc(s.signature) + '">' + esc(short(s.signature, 10, 10)) + "</a></td>"
+    + "</tr>").join("");
+}
+
+function renderAll() {
+  renderStatus();
+  renderPrograms();
+  renderAccounts();
+  renderSigs();
+}
+
+function exportJson() {
+  const d = state.data;
+  return JSON.stringify({
+    project: "Percolator Watch",
+    round: 17,
+    source: state.mode,
+    slot: d.slot,
+    timeUtc: d.blockTime ? utc(d.blockTime) : d.capturedAtUtc,
+    vault: d.vault,
+    startPrizeUsd: state.round.startPrizeUsd,
+    programs: d.programs,
+    accounts: d.accounts,
+    signatures: d.signatures,
+  }, null, 2);
+}
+
+async function copyJson() {
+  const text = exportJson();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  $("action-note").textContent = "JSON copied";
+}
+
+function drawCard() {
+  const d = state.data;
+  const c = document.createElement("canvas");
+  c.width = 1200;
+  c.height = 630;
+  const g = c.getContext("2d");
+  g.fillStyle = "#07090a";
+  g.fillRect(0, 0, 1200, 630);
+  g.strokeStyle = "rgba(46,242,160,0.07)";
+  for (let x = 0; x <= 1200; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 630); g.stroke(); }
+  for (let y = 0; y <= 630; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(1200, y); g.stroke(); }
+  g.fillStyle = "#2ef2a0";
+  g.fillRect(0, 0, 10, 630);
+  const mono = "ui-monospace, Menlo, Consolas, monospace";
+  g.fillStyle = "#2ef2a0";
+  g.font = "600 20px " + mono;
+  g.fillText("PERCOLATOR WATCH  ·  SOLANA MAINNET  ·  ROUND 17", 56, 70);
+  g.fillStyle = "#e7efec";
+  g.font = "700 64px Inter, Arial, sans-serif";
+  g.fillText("Bug bounty status", 56, 150);
+  g.fillStyle = "#8fa39d";
+  g.font = "18px " + mono;
+  g.fillText("DEX USDC VAULT, " + (state.mode === "live" ? "LIVE" : "CACHED SNAPSHOT"), 56, 220);
+  g.fillStyle = "#2ef2a0";
+  g.font = "700 84px " + mono;
+  g.fillText(grouped(d.vault.amountText) + " USDC", 56, 305);
+  g.fillStyle = "#e7efec";
+  g.font = "26px " + mono;
+  g.fillText("Start prize  $6,504.00  across 8 accounts", 56, 365);
+  const burned = d.programs.filter((p) => p.burned).length;
+  const matched = d.programs.filter((p) => p.hashMatches).length;
+  g.fillStyle = burned === 5 ? "#2ef2a0" : "#f2b33d";
+  g.fillText("Upgrade keys burned  " + burned + " / 5", 56, 415);
+  g.fillStyle = matched === 5 ? "#2ef2a0" : "#f2b33d";
+  g.fillText("Program hashes match certified 54c7ebe  " + matched + " / 5", 56, 460);
+  g.fillStyle = "#8fa39d";
+  g.font = "20px " + mono;
+  g.fillText("Slot " + d.slot.toLocaleString("en-US") + "   " + (d.blockTime ? utc(d.blockTime) : d.capturedAtUtc), 56, 520);
+  g.fillStyle = "#647873";
+  g.font = "18px " + mono;
+  g.fillText("Read-only community tracker · @beautyofhelin · not affiliated with aeyakovenko", 56, 575);
+  return c;
+}
+
+function downloadPng() {
+  const c = drawCard();
+  c.toBlob((blob) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "percolator-watch-round-17.png";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    $("action-note").textContent = "PNG card downloaded";
+  }, "image/png");
+}
+
+async function loadJson(path) {
+  const res = await fetch(path, { cache: "no-cache" });
+  if (!res.ok) throw new Error("could not load " + path);
+  return res.json();
+}
+
+async function rescan() {
+  const btn = $("rescan");
+  btn.disabled = true;
+  $("action-note").textContent = "Reading mainnet…";
+  try {
+    const live = await scanMainnet(state.round, { rpc: state.customRpc || undefined });
+    state.data = live;
+    state.mode = "live";
+    setBanner("");
+    $("action-note").textContent = "Live scan done";
+  } catch (e) {
+    state.mode = "cached";
+    const why = e && e.status === 429 ? "The public RPC is rate-limiting (429)." : "The live RPC did not answer.";
+    setBanner("Cached snapshot — slot " + state.data.slot.toLocaleString("en-US") + " — " + why + " Click Rescan live or set custom RPC.");
+    $("action-note").textContent = "";
+  } finally {
+    btn.disabled = false;
+    renderAll();
+    document.body.dataset.mode = state.mode;
+  }
+}
+
+async function main() {
+  const [round, audit, snapshot] = await Promise.all([loadJson("data/round.json"), loadJson("data/audit.json"), loadJson("data/snapshot.json")]);
+  state.round = round;
+  state.audit = audit;
+  if (!validSnapshot(snapshot)) throw new Error("snapshot is not valid");
+  state.data = snapshot;
+  state.mode = "cached";
+  renderAudit();
+  renderAll();
+  try {
+    const saved = localStorage.getItem("percolator-watch-rpc");
+    if (saved) { state.customRpc = saved; $("rpc-input").value = saved; }
+  } catch { /* storage may be blocked */ }
+
+  $("rescan").addEventListener("click", rescan);
+  $("png").addEventListener("click", downloadPng);
+  $("copy-json").addEventListener("click", copyJson);
+  $("rpc-toggle").addEventListener("click", () => {
+    const box = $("rpc-box");
+    box.hidden = !box.hidden;
+    $("rpc-toggle").setAttribute("aria-expanded", box.hidden ? "false" : "true");
+  });
+  $("rpc-box").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const v = $("rpc-input").value.trim();
+    if (!/^https:\/\//.test(v)) { $("action-note").textContent = "RPC URL must start with https://"; return; }
+    state.customRpc = v;
+    try { localStorage.setItem("percolator-watch-rpc", v); } catch { /* ignore */ }
+    rescan();
+  });
+  $("rpc-clear").addEventListener("click", () => {
+    state.customRpc = null;
+    $("rpc-input").value = "";
+    try { localStorage.removeItem("percolator-watch-rpc"); } catch { /* ignore */ }
+    rescan();
+  });
+  document.querySelectorAll(".pill").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
+
+  await rescan();
+}
+
+main().catch(() => {
+  setBanner("Could not load the page data. Reload to try again.", "error");
+});
+
+window.__percolatorWatch = { state, exportJson, drawCard };

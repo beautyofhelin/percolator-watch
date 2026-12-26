@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Percolator Watch · Round 17 live on Solana mainnet</title>
+  <meta name="description" content="A read-only live tracker for Percolator bug bounty round 17: the DEX USDC vault, the burned upgrade keys of all five programs, the prize accounts, and what the Lean proofs cover and assume.">
+  <meta property="og:title" content="Percolator Watch · Round 17 live on Solana mainnet">
+  <meta property="og:description" content="Live read-only check of the Percolator round 17 vault, burned upgrade keys and prize accounts, plus a map of what is proved and what is assumed.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>PERCOLATOR<span class="brand-dim">WATCH</span></a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#programs">Programs</a>
+        <a href="#accounts">Prize accounts</a>
+        <a href="#audit">Proved vs assumed</a>
+        <a href="#activity">Vault activity</a>
+        <a href="#terms">Terms</a>
+      </nav>
+      <span class="net"><span class="dot" id="net-dot"></span><span id="net-label">MAINNET</span></span>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">SOLANA MAINNET · BUG BOUNTY ROUND 17 · READ-ONLY</p>
+        <h1 id="hero-title">Percolator Watch</h1>
+        <p class="lede">A live, read-only look at Anatoly Yakovenko's Percolator round 17: a perpetual futures exchange written and proved in Lean 4. This page reads the chain itself and shows what is on it right now, next to what the proofs cover and what they assume.</p>
+        <p class="since">Round 17 has been live since <span class="mono">2026-12-25 04:59 UTC</span>. Start prize <strong>$6,504.00</strong> across 8 accounts. Programs from percolator-lean <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/commit/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd" target="_blank" rel="noopener">54c7ebe</a>.</p>
+      </div>
+
+      <div class="status" id="status" aria-live="polite">
+        <div class="banner" id="banner" hidden></div>
+        <div class="status-grid">
+          <div class="metric metric-main">
+            <span class="metric-label" id="vault-label">DEX USDC vault, live</span>
+            <span class="metric-value" id="vault-balance">—</span>
+            <span class="metric-sub">USDC in <a class="mono" id="vault-link" href="https://explorer.solana.com/address/5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz" target="_blank" rel="noopener">5fiD8H…23zz</a> · <span id="vault-frozen">freeze state —</span></span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Start prize, 8 accounts</span>
+            <span class="metric-value metric-small">$6,504.00</span>
+            <span class="metric-sub">Amounts at the start, from the round README</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Upgrade keys burned</span>
+            <span class="metric-value metric-small" id="burn-count">—</span>
+            <span class="metric-sub">ProgramData authority option read from mainnet</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Slot · time</span>
+            <span class="metric-value metric-small mono" id="slot-value">—</span>
+            <span class="metric-sub mono" id="time-value">—</span>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" id="rescan" type="button">Rescan live</button>
+          <button class="btn" id="png" type="button">Download PNG card</button>
+          <button class="btn" id="copy-json" type="button">Copy JSON</button>
+          <button class="btn btn-ghost" id="rpc-toggle" type="button" aria-expanded="false" aria-controls="rpc-box">Custom RPC endpoint</button>
+          <span class="action-note" id="action-note" role="status"></span>
+        </div>
+        <form class="rpc-box" id="rpc-box" hidden>
+          <label for="rpc-input">Your own Solana mainnet RPC URL. It stays in this browser and is only used for read calls.</label>
+          <div class="rpc-row">
+            <input id="rpc-input" type="url" inputmode="url" placeholder="https://your-mainnet-rpc.example" autocomplete="off" spellcheck="false">
+            <button class="btn" type="submit">Use and rescan</button>
+            <button class="btn btn-ghost" id="rpc-clear" type="button">Use public RPC</button>
+          </div>
+        </form>
+        <p class="vault-note">The vault holds all USDC of this DEX: traders, the market maker, pools, unpaid gains and fees, including the keeper's working money. It is not the same number as the start prize.</p>
+      </div>
+    </section>
+
+    <section id="programs" class="section" aria-labelledby="programs-title">
+      <div class="section-head">
+        <p class="eyebrow">01 · LIVE VERIFIER</p>
+        <h2 id="programs-title">Five programs, upgrade keys checked on chain</h2>
+        <p class="section-sub">For each program the page reads its ProgramData header from mainnet and decodes the upgrade authority option byte. <span class="mono">0</span> means <span class="mono">Authority: none</span>: the upgrade key is burned. It also hashes the deployed program bytes with SHA-256 and compares them with the certified build.</p>
+      </div>
+      <div class="programs" id="program-list"></div>
+    </section>
+
+    <section id="accounts" class="section" aria-labelledby="accounts-title">
+      <div class="section-head">
+        <p class="eyebrow">02 · ROUND 17 ACCOUNTS</p>
+        <h2 id="accounts-title">Prize accounts</h2>
+        <p class="section-sub">Start amounts are the ones in the round README. Live values are decoded from the account bytes with the layouts in <a href="https://github.com/aeyakovenko/percolator-cli/blob/master/src/next/records.ts" target="_blank" rel="noopener">records.ts</a>. A portfolio's <em>capital</em> is its stored collateral field, not its full worth: open positions and their gains or losses are not counted in it, so it can be lower than the start amount.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="accounts" id="accounts-table">
+          <thead>
+            <tr><th>Role</th><th>Start</th><th>Live on chain</th><th>Account</th></tr>
+          </thead>
+          <tbody id="accounts-body"></tbody>
+        </table>
+      </div>
+      <p class="fine" id="pool-note">Pool accounts store shares, not USDC. For pools the live value is the pool amount recorded on that market's own account.</p>
+    </section>
+
+    <section id="audit" class="section" aria-labelledby="audit-title">
+      <div class="section-head">
+        <p class="eyebrow">03 · AUDIT.MD MAP</p>
+        <h2 id="audit-title">Proved vs assumed</h2>
+        <p class="section-sub">Left: pages of promises proved in Lean 4. Right: what <a href="https://github.com/aeyakovenko/percolator-lean/blob/main/AUDIT.md" target="_blank" rel="noopener">AUDIT.md</a> itself lists as assumed or not covered. Proofs in Lean are not an audit.</p>
+        <div class="pills" role="group" aria-label="Filter the map">
+          <button class="pill is-on" type="button" data-filter="all" aria-pressed="true">All</button>
+          <button class="pill" type="button" data-filter="proved" aria-pressed="false">Proved</button>
+          <button class="pill" type="button" data-filter="assumed" aria-pressed="false">Assumed / not covered</button>
+        </div>
+      </div>
+      <div class="audit-grid" id="audit-grid">
+        <div class="audit-col" data-col="proved">
+          <h3 class="col-title"><span class="badge badge-proved">PROVED</span> Lean 4 proof pages</h3>
+          <ul class="cards" id="proved-list"></ul>
+        </div>
+        <div class="audit-col" data-col="assumed">
+          <h3 class="col-title"><span class="badge badge-assumed">ASSUMED</span> Listed as assumed or not covered</h3>
+          <ul class="cards" id="assumed-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="activity" class="section" aria-labelledby="activity-title">
+      <div class="section-head">
+        <p class="eyebrow">04 · MAINNET HISTORY</p>
+        <h2 id="activity-title">Recent vault activity</h2>
+        <p class="section-sub">The latest transactions that mention the DEX USDC vault, from <span class="mono">getSignaturesForAddress</span>. A transaction here is not by itself a prize claim.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="sigs" id="sig-table">
+          <thead><tr><th>Slot</th><th>Time (UTC)</th><th>Status</th><th>Signature</th></tr></thead>
+          <tbody id="sig-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="terms" class="section" aria-labelledby="terms-title">
+      <div class="section-head">
+        <p class="eyebrow">05 · MARKET TERMS</p>
+        <h2 id="terms-title">BTC and ETH perpetual terms</h2>
+        <p class="section-sub">As written in the round README. Terms of a market are fixed when it is opened.</p>
+      </div>
+      <dl class="terms">
+        <div><dt>Money</dt><dd>USDC</dd></div>
+        <div><dt>Initial / maintenance margin</dt><dd>5% / 2.5%</dd></div>
+        <div><dt>Leverage</dt><dd>Up to 20x, or up to 40x with gains not paid yet</dd></div>
+        <div><dt>Trading fee</dt><dd>0.02%, all of it to the reward auctions</dd></div>
+        <div><dt>Liquidation fee</dt><dd>0.5%</dd></div>
+        <div><dt>Market without a price</dt><dd>After 9000 slots anybody can end it</dd></div>
+        <div><dt>Leaving a pool</dt><dd>Ask, wait 2800 slots, take the money</dd></div>
+        <div><dt>Price</dt><dd>Pyth, at most 60 seconds old</dd></div>
+      </dl>
+      <div class="rules">
+        <h3>Round rules, in short</h3>
+        <ul>
+          <li>To win, take the money out through a bug on mainnet. Nothing is paid for reports.</li>
+          <li>Not a win: trading gains, liquidation fees, a wrong price from Pyth, or USDC being frozen.</li>
+          <li>The programs are proven, not audited. The README says: do not put in money that you cannot lose.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p>Independent read-only community tracker for Anatoly Yakovenko's Percolator Round 17. Not affiliated with Solana Labs or aeyakovenko. No wallet connection, no tracking.</p>
+      <p class="footer-links">
+        <a href="https://github.com/aeyakovenko/percolator-cli" target="_blank" rel="noopener">percolator-cli</a> ·
+        <a href="https://github.com/aeyakovenko/percolator-lean" target="_blank" rel="noopener">percolator-lean</a> ·
+        <a href="https://github.com/beautyofhelin" target="_blank" rel="noopener">@beautyofhelin</a> ·
+        <a href="mailto:beautyofhelin@gmail.com">beautyofhelin@gmail.com</a>
+      </p>
+    </div>
+  </footer>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
