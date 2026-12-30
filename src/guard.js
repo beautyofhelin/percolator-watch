@@ -25,7 +25,7 @@ export const STATION_LIST = [
 ];
 
 export const TRAINING_NOTICE =
-  "Training shift. Some records were changed on purpose. Real cases show only Solana facts; after each call you see which.";
+  "Training: some records altered. Real cases show only Solana facts; after each call you see which.";
 
 export const APPROVED_BADGES = [
   { id: "core", name: "Main Vault Desk", techName: "Core", role: "Handles trader deposits and withdrawals", tag: "GUEST-01", allowedKinds: ["deposit", "withdraw"] },
@@ -219,12 +219,12 @@ function hourConfig(caseNum) {
   // Hour 2 (5-8): 2 checks, 32s, natural room cues (must choose your 2 checks wisely)
   // Hour 3 (9-12): 2 checks, 26s, combined clues + unusual real movements + judgment calls
   if (caseNum <= 4) {
-    return { hour: 1, hourLabel: "01:00 AM · Hour 1", timeLimitSec: 40, inspectionBudget: 3, overlapping: false };
+    return { hour: 1, hourLabel: "01:00 AM · Hour 1", timeLimitSec: 40, inspectionBudget: 3, overlapping: false, blackout: false };
   }
   if (caseNum <= 8) {
-    return { hour: 2, hourLabel: "02:00 AM · Hour 2", timeLimitSec: 32, inspectionBudget: 2, overlapping: caseNum >= 6 };
+    return { hour: 2, hourLabel: "02:00 AM · Hour 2", timeLimitSec: 32, inspectionBudget: 2, overlapping: caseNum >= 6, blackout: false };
   }
-  return { hour: 3, hourLabel: "03:00 AM · Hour 3", timeLimitSec: 26, inspectionBudget: 2, overlapping: true };
+  return { hour: 3, hourLabel: "03:00 AM · Hour 3", timeLimitSec: 28, inspectionBudget: 2, overlapping: true, blackout: true };
 }
 
 // Natural room cues mapped to each 2-station focus pair.
@@ -233,27 +233,27 @@ function hourConfig(caseNum) {
 const FOCUS_PAIR_CUES = {
   "receipt+scale": {
     hour1: "Hint: Check the Receipt and the Tank Scale to see if their totals match.",
-    late: "The glass tank rippled as the tray stopped — check the Tank Scale and Receipt.",
+    late: "The glass tank sloshed hard as the paper slip landed on the clipboard.",
   },
   "receipt+badge": {
     hour1: "Hint: Check the Badge and the Receipt to see if this desk is allowed to do this job.",
-    late: "The badge reader blinked as the slip printed — check the Badge and Receipt.",
+    late: "The courier tapped a card at the desk right as the paper slip printed.",
   },
   "receipt+monitor": {
     hour1: "Hint: Check the Receipt and the Chain Log to see if the starting total and time connect.",
-    late: "The wall Chain Log chimed as the slip printed — check the Chain Log and Receipt.",
+    late: "The wall screen chimed out of step right as the paper slip printed.",
   },
   "badge+scale": {
     hour1: "Hint: Check the Badge guest list and the Tank Scale lock.",
-    late: "The vault lock rattled right after the badge tapped — check the Tank Scale and Badge.",
+    late: "The heavy vault latch rattled right after the courier tapped a card.",
   },
   "monitor+scale": {
     hour1: "Hint: Check the Chain Log and the Tank Scale lock.",
-    late: "The wall monitor flickered while the tank settled — check the Chain Log and Tank Scale.",
+    late: "The wall screen flickered while the glass tank level settled.",
   },
   "badge+monitor": {
     hour1: "Hint: Check the Badge guest list and the Chain Log.",
-    late: "Both the badge reader and wall monitor pinged — check the Badge and Chain Log.",
+    late: "The desk card reader and the wall screen both pinged on arrival.",
   },
 };
 
@@ -427,11 +427,11 @@ function buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng) {
     takeaway: `What confirmed it: Every number matched Solana, '${badgeObj.name}' is approved for this job, and the vault stayed open and sealed.`,
     explanation: `Real, unchanged Solana movement. ${beforeText} ${deltaText} equals ${afterText}, the tank scale matches, the vault is open with its code locked, '${badgeObj.name}' is on the guest list for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.`,
     solanaFacts: [
-      `Movement #${ev.index} of ${totalCount} · Slot ${Number(ev.slot).toLocaleString("en-US")}`,
+      `Recorded delivery #${ev.index} of ${totalCount} on Solana`,
       `Time: ${shortTime(ev.utc)}`,
       `Vault balance: ${beforeText} ${deltaText} → ${afterText}`,
-      `Program: ${ev.programName} (${ev.programId.slice(0, 6)}…${ev.programId.slice(-4)}) · ${ev.instructionType}`,
-      `Vault lock: Open · All 5 program upgrade keys burned`,
+      `Approved desk: ${badgeObj.name} (${plainKindRole(ev.kind)})`,
+      `Vault door: Open · All 5 vault code locks permanently sealed`,
     ],
     techDetail: `Mainnet slot ${ev.slot} · Program ${ev.programName} (${ev.programId.slice(0, 6)}…${ev.programId.slice(-4)}) · ${ev.instructionType}`,
   };
@@ -954,7 +954,9 @@ export function simulateArchetype(history, archetype, numShifts = 2000, baseSeed
       if (archetype === "optimal") {
         stationsToCheck = [...c.focusStations];
       } else if (archetype === "careful") {
-        if (rng() < 0.92) {
+        // Hour 1 has explicit hints (98% accuracy); Hour 2-3 use room observations (~85% accuracy)
+        const cueAcc = c.hour <= 1 ? 0.96 : c.hour === 2 ? 0.80 : 0.75;
+        if (rng() < cueAcc) {
           stationsToCheck = [...c.focusStations];
         } else {
           stationsToCheck = shuffle(STATION_LIST, rng).slice(0, c.inspectionBudget);
@@ -979,7 +981,7 @@ export function simulateArchetype(history, archetype, numShifts = 2000, baseSeed
 
       let verdict = solveCaseFromVisibleClues(c, shift.inspected);
 
-      if (archetype === "careful" && c.hour === 3 && rng() < 0.05) {
+      if (archetype === "careful" && c.hour >= 2 && rng() < (c.hour === 3 ? 0.11 : 0.06)) {
         verdict = verdict === VERDICTS.NORMAL ? VERDICTS.SUSPICIOUS : VERDICTS.NORMAL;
       } else if (archetype === "average") {
         const isCombined = c.changeKind === "scale-mismatch" || c.changeKind === "role-mismatch" || c.changeKind === "order-break";

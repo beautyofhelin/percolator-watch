@@ -15,7 +15,7 @@ import {
   APPROVED_BADGES,
 } from "./guard.js";
 import { VaultScene, drawReplayChart, drawShiftCard } from "./vault-scene.js";
-import { VaultRoomStage } from "./vault-room.js";
+import { VaultRoomStage, HeroVault3D } from "./vault-room.js";
 import { sound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
@@ -185,7 +185,7 @@ function renderStatus() {
   const sv = $("slot-value");
   if (sv) sv.textContent = "Slot " + slotStr;
   const vss = $("vault-scene-slot");
-  if (vss) vss.textContent = "Slot " + slotStr;
+  if (vss) vss.textContent = "Verified snapshot";
 
   const tv = $("time-value");
   if (tv) tv.textContent = d.blockTime ? utc(d.blockTime) : (d.capturedAtUtc || "—");
@@ -212,7 +212,7 @@ function renderStatus() {
   if (cap) {
     cap.textContent = state.mode === "live"
       ? `Live chamber view · ${burned}/${d.programs.length} programs burned & matched`
-      : "Offline snapshot view · Public RPC unreachable";
+      : "Saved snapshot · live check paused";
   }
 
   if (state.scene && state.alarmFixtureId === "live") {
@@ -340,17 +340,26 @@ function setFocusMode(on) {
 
 function updatePlayHud() {
   const sh = state.shift;
-  const c = getActiveCase(sh);
   if (!sh) return;
 
-  const inTutReveal = state.awaitingNext && sh.index === 0 && sh.tutorialDone && sh.includeTutorial;
+  // During post-call reveal, keep header locked on the judged movement (never jump ahead to next movement!)
+  const showingReveal = Boolean(state.awaitingNext && state.lastOutcome);
+  const c = showingReveal ? state.lastOutcome.caseObj : getActiveCase(sh);
   const narrow = typeof window !== "undefined" && window.innerWidth <= 520;
-  const isGuide = inTutReveal || (c && c.isTutorial);
+  const isGuide = Boolean(c && c.isTutorial);
+
   $("hud-hour").textContent = narrow
     ? (isGuide ? "Guide" : (c ? "H" + c.hour : "Done"))
-    : (inTutReveal ? "Practice · Done" : (c ? c.hourLabel : "Shift over"));
+    : (c ? c.hourLabel : "Shift over");
+
   $("hud-case").hidden = narrow && isGuide;
-  $("hud-case").textContent = isGuide ? "Guide" : (narrow ? `${Math.min(sh.index + 1, sh.cases.length)}/${sh.cases.length}` : `${Math.min(sh.index + 1, sh.cases.length)} / ${sh.cases.length}`);
+  const shownNum = showingReveal
+    ? (c && c.caseNum ? c.caseNum : sh.index)
+    : Math.min(sh.index + 1, sh.cases.length);
+  $("hud-case").textContent = isGuide
+    ? "Guide"
+    : (narrow ? `${shownNum}/${sh.cases.length}` : `${shownNum} / ${sh.cases.length}`);
+
   $("hud-streak").textContent = "Streak " + sh.streak;
 
   const fill = $("hud-trust-fill");
@@ -359,19 +368,26 @@ function updatePlayHud() {
   $("hud-trust-val").textContent = sh.trust + "%";
 
   const timerEl = $("hud-timer");
-  if (!sh.timedMode || !c || c.isTutorial || inTutReveal) {
+  if (showingReveal) {
+    // Stop and hide timer during reveal so it never sits frozen on a red countdown
+    timerEl.hidden = true;
+  } else if (!sh.timedMode || !c || c.isTutorial) {
+    timerEl.hidden = false;
     timerEl.textContent = "Untimed";
     timerEl.className = "hud-chip mono";
   } else {
+    timerEl.hidden = false;
     timerEl.textContent = Math.max(0, state.caseSecondsLeft) + "s";
     timerEl.className = "hud-chip mono" + (state.caseSecondsLeft <= 6 ? " bad" : (state.caseSecondsLeft <= 12 ? " warn" : ""));
   }
 
   const checksEl = $("hud-checks");
-  const rem = remainingInspections(sh);
   const maxB = c ? c.inspectionBudget : 3;
-  checksEl.textContent = (typeof window !== "undefined" && window.innerWidth <= 380) ? `${rem}/${maxB} left` : `Checks ${rem}/${maxB}`;
-  checksEl.className = "hud-chip mono" + (rem === 0 ? " warn" : "");
+  const rem = showingReveal ? (state.lastChecksLeft ?? 0) : remainingInspections(sh);
+  checksEl.textContent = (typeof window !== "undefined" && window.innerWidth <= 380)
+    ? `${rem}/${maxB} left`
+    : `Checks ${rem}/${maxB}`;
+  checksEl.className = "hud-chip mono" + (rem === 0 && !showingReveal ? " warn" : "");
 
   const untimedBtn = $("shift-untimed-btn");
   untimedBtn.textContent = sh.timedMode ? "Timed" : "Untimed";
@@ -397,7 +413,7 @@ function renderStationReadout(station, blockedMsg = null) {
     const st = b.dataset.station;
     const isAct = st === station;
     const isChk = sh.inspected.has(st);
-    const isCue = focusSet.has(st) && !isChk;
+    const isCue = (c.isTutorial || c.hour <= 1) && focusSet.has(st) && !isChk;
     b.classList.toggle("active", isAct);
     b.classList.toggle("checked", isChk);
     b.classList.toggle("cued", isCue);
@@ -522,6 +538,7 @@ function renderActiveCase() {
   const c = getActiveCase(sh);
   if (state.revealTimer) { clearTimeout(state.revealTimer); state.revealTimer = null; }
   state.awaitingNext = false;
+  state.lastOutcome = null;
   state.activeStation = null;
 
   $("guard-summary").hidden = true;
@@ -532,8 +549,27 @@ function renderActiveCase() {
 
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = false; });
 
+  const isBlackout = Boolean(c.blackout);
+  const bBanner = $("blackout-banner");
+  if (bBanner) {
+    if (state.blackoutBannerTimer) { clearTimeout(state.blackoutBannerTimer); state.blackoutBannerTimer = null; }
+    if (isBlackout && !state.blackoutAnnounced) {
+      state.blackoutAnnounced = true;
+      bBanner.hidden = false;
+      bBanner.classList.remove("is-fading");
+      state.blackoutBannerTimer = setTimeout(() => {
+        bBanner.classList.add("is-fading");
+        setTimeout(() => { bBanner.hidden = true; }, 450);
+      }, 2800);
+    } else if (!isBlackout) {
+      state.blackoutAnnounced = false;
+      bBanner.hidden = true;
+      bBanner.classList.remove("is-fading");
+    }
+  }
   if (state.room) {
     state.room.setPaused(sh.paused);
+    state.room.setLightingMode(isBlackout ? "blackout" : "normal");
     state.room.setCase(c, sh.inspected);
   }
 
@@ -551,10 +587,14 @@ function handleVerdict(verdict, timedOut = false) {
   if (sh.paused && !timedOut) return;
   stopCaseTimer();
 
+  state.lastChecksLeft = remainingInspections(sh);
   const out = submitDecision(sh, verdict, { timedOut });
   if (!out) return;
 
+  state.lastOutcome = out;
   state.awaitingNext = true;
+  const foldEl = $("facts-fold");
+  if (foldEl) foldEl.open = false;
   const c = out.caseObj;
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = true; });
   $("play-controls-dock").hidden = true;
@@ -564,6 +604,7 @@ function handleVerdict(verdict, timedOut = false) {
 
   if (state.room) {
     state.room.setInspected(new Set([STATIONS.RECEIPT, STATIONS.BADGE, STATIONS.SCALE, STATIONS.MONITOR]), null);
+    if (sh.finished && sh.won) state.room.setLightingMode("sunrise");
     state.room.triggerFeedback(out.correct);
   }
 
@@ -591,11 +632,11 @@ function handleVerdict(verdict, timedOut = false) {
     $("feedback-verdict").textContent = `Time ran out — Expected ${out.expected.toUpperCase()} (-34% trust)`;
   } else if (out.correct) {
     $("feedback-verdict").textContent = out.isTutorial
-      ? `Spot on! You passed the practice case (${out.expected.toUpperCase()}).`
+      ? `Practice check confirmed — ${out.expected.toUpperCase()}.`
       : `Right call — ${out.expected.toUpperCase()}`;
   } else {
     $("feedback-verdict").textContent = out.isTutorial
-      ? `Good practice — Expected ${out.expected.toUpperCase()} (no trust lost in guide)`
+      ? `Practice check noted — expected ${out.expected.toUpperCase()} (no trust lost in guide).`
       : `Wrong call — Expected ${out.expected.toUpperCase()} (you chose ${out.chosen.toUpperCase()}, -34% trust)`;
   }
 
@@ -625,8 +666,8 @@ function handleVerdict(verdict, timedOut = false) {
 
   // NEVER show a real signature or explorer link on a changed case!
   $("feedback-explorer").innerHTML = (!c.isChanged && c.signature)
-    ? "Verified mainnet proof: " + txLink(c.signature, "Open in Solana Explorer →")
-    : '<span class="fine">Changed for training — no real signature or address involved.</span>';
+    ? txLink(c.signature, "View on Solana Explorer →")
+    : '<span class="fine">Training drill · no real account</span>';
 
   const nextBtn = $("next-case-btn");
   if (sh.finished) {
@@ -664,12 +705,12 @@ function renderShiftSummary() {
   $("summary-missed").textContent = sh.missedClues.length > 0 ? sh.missedClues[0] : "None — spotless watch";
 
   // Render inline preview of the Shareable Result Card PNG
+  if (state.room && sh.won) state.room.setLightingMode("sunrise");
   if (state.data) {
     const cardCanvas = drawShiftCard({
       shift: sh,
       gradeInfo: info,
-      vaultText: grouped(state.data.vault.amountText),
-      slotText: Number(state.data.slot).toLocaleString("en-US"),
+      vaultText: Number(state.data.vault.amountText).toFixed(2),
     });
     const imgEl = $("summary-card-img");
     if (imgEl) imgEl.src = cardCanvas.toDataURL("image/png");
@@ -816,7 +857,7 @@ function initReplay() {
     sub.textContent = `All ${events.length} real balance-changing mainnet transactions (${state.history.summary.setupCount} setup + ${state.history.summary.roundCount} Round 17), reconciled from $0.00 to $${grouped(state.history.liveBalanceUsd)} with ${state.history.summary.gaps.length} gaps.`;
   }
   const heroRec = $("hero-reconciled");
-  if (heroRec) heroRec.textContent = `All ${events.length} real movements · exact match`;
+  if (heroRec) heroRec.textContent = `${events.length} real moves tracked`;
 
   const slider = $("replay-slider");
   slider.addEventListener("input", () => { stopReplay(); renderReplayAt(Number(slider.value), true); });
@@ -1060,8 +1101,7 @@ function bindEvents() {
     const canvas = drawShiftCard({
       shift: state.shift,
       gradeInfo: gradeShift(state.shift),
-      vaultText: grouped(state.data.vault.amountText),
-      slotText: Number(state.data.slot).toLocaleString("en-US"),
+      vaultText: Number(state.data.vault.amountText).toFixed(2),
     });
     downloadCanvasPng(canvas, "percolator-night-guard-shift.png", $("shift-card-note"));
   });
@@ -1155,8 +1195,18 @@ async function boot() {
   updateElapsed();
   setInterval(updateElapsed, 1000);
 
-  state.scene = new VaultScene($("vault-canvas"));
-  state.scene.start();
+  // Initialize 3D Hero Vault after first paint so headline & Start CTA never wait
+  const initHero3D = () => {
+    if (state.scene) return;
+    state.scene = new HeroVault3D($("vault-canvas"));
+    if (state.data?.vault?.amountText) state.scene.setBalance(Number(state.data.vault.amountText));
+    state.scene.start();
+  };
+  if (typeof requestAnimationFrame !== "undefined") {
+    requestAnimationFrame(() => setTimeout(initHero3D, 0));
+  } else {
+    initHero3D();
+  }
 
   state.room = new VaultRoomStage($("room-canvas"), handleSelectStation);
   state.room.start();

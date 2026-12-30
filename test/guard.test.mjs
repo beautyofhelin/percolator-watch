@@ -35,7 +35,7 @@ const REAL_ADDRESSES = new Set([
 ]);
 
 test("training notice states records were changed and real cases show only Solana facts", () => {
-  assert.match(TRAINING_NOTICE, /Training shift/i);
+  assert.match(TRAINING_NOTICE, /Training:/i);
   assert.match(TRAINING_NOTICE, /Solana facts/i);
 });
 
@@ -149,7 +149,7 @@ test("player archetype balance across simulated shifts: careless loses, average 
 
   assert.ok(careless.winRate <= 0.25, `Careless won too often: ${careless.winRate}`);
   assert.ok(average.winRate >= 0.30 && average.winRate <= 0.70, `Average win rate out of band: ${average.winRate}`);
-  assert.ok(careful.winRate >= 0.80, `Careful win rate too low: ${careful.winRate}`);
+  assert.ok(careful.winRate >= 0.75 && careful.winRate <= 0.90, `Careful win rate out of 75-90% target band: ${careful.winRate}`);
   assert.equal(optimal.winRate, 1, "Optimal solver must win 100%");
 });
 

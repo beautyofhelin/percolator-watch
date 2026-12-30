@@ -818,3 +818,71 @@ body.shift-locked { overflow: hidden; }
   .verdict-bar .verdict-btn { min-height: 48px; padding: 8px 8px; }
   .verdict-bar .verdict-title { font-size: 0.88rem; }
 }
+
+
+/* ==================== ROUND 4: 3D HERO PHONE TOP, 44PX DESKTOP TABS, BLACKOUT & PHONE REVEAL ==================== */
+.station-tab { min-height: 44px; }
+.verdict-bar .verdict-btn { min-height: 46px; }
+
+.blackout-banner {
+  position: absolute; top: 10px; left: 10px; z-index: 6;
+  padding: 5px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 700;
+  background: rgba(127, 29, 29, 0.9); border: 1px solid rgba(248, 113, 113, 0.65);
+  color: #fee2e2; backdrop-filter: blur(6px); max-width: calc(100% - 110px);
+}
+
+.feedback-primary-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; margin: 6px 0 8px;
+}
+#feedback-explorer a { white-space: nowrap; font-size: 0.84rem; }
+.facts-fold {
+  margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+  font-size: 0.82rem; color: var(--muted);
+}
+.facts-fold > summary {
+  cursor: pointer; font-weight: 600; color: #9eead0; padding: 4px 0;
+}
+.case-feedback {
+  overflow-y: auto; max-height: 48dvh;
+}
+
+/* Portrait phone Hero (390x844 & 360x640): put 3D vault room HIGH on first screen, condensed stats below */
+@media (max-width: 720px) {
+  .hero-grid { display: flex; flex-direction: column; gap: 8px; }
+  .hero-copy { display: contents; }
+  .eyebrow-row { order: 1; margin-bottom: 0; }
+  #hero-title { order: 2; font-size: 1.38rem; margin: 0; line-height: 1.18; }
+  .hero-copy .lead { order: 3; font-size: 0.84rem; margin: 0; line-height: 1.32; }
+  .vault-frame { order: 4; margin: 2px 0; }
+  .vault-canvas { min-height: 205px; height: 205px; }
+  .hero-cta { order: 5; margin: 2px 0; }
+  .hero-balance-card { order: 6; padding: 8px 10px; gap: 6px; margin: 0; }
+  .hero-note { display: none; }
+
+  /* Full untruncated training notice on phones */
+  .play-topbar { flex-wrap: wrap; gap: 4px 6px; }
+  .play-notice {
+    white-space: normal; overflow: visible; text-overflow: clip;
+    font-size: 0.75rem; line-height: 1.25; padding: 4px 8px; flex: 1 1 100%;
+  }
+  .play-topbar-btns { width: 100%; justify-content: flex-end; }
+  .case-feedback { padding: 10px; max-height: 54dvh; }
+  .feedback-head { flex-wrap: wrap; gap: 6px; }
+  .feedback-takeaway { font-size: 0.86rem; margin-bottom: 4px; }
+  .feedback-primary-row { margin: 6px 0; }
+  #next-case-btn { min-height: 44px; padding: 8px 14px; font-size: 0.86rem; }
+}
+
+.prize-disclosure {
+  margin: 10px 0 12px; padding: 9px 12px; border-radius: 9px;
+  background: rgba(15, 29, 36, 0.85); border: 1px solid var(--line-bright);
+  color: var(--muted); font-size: 0.82rem; line-height: 1.4;
+}
+.prize-disclosure strong { color: var(--text); }
+@media (max-width: 720px) {
+  .hero-note { display: block; order: 7; font-size: 0.78rem; margin: 2px 0 0; line-height: 1.35; }
+}
+
+.blackout-banner { transition: opacity 0.45s ease; }
+.blackout-banner.is-fading { opacity: 0; pointer-events: none; }

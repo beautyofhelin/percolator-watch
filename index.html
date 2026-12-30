@@ -44,8 +44,8 @@
       <div class="hero-grid">
         <div class="hero-copy">
           <div class="eyebrow-row">
-            <span class="eyebrow">Round 17 · Read-only Solana mainnet watch</span>
-            <span class="alarm-pill" id="alarm-pill" data-severity="ok">WATCH CLEAR</span>
+            <span class="eyebrow">Live public vault watch · read-only</span>
+            <span class="alarm-pill" id="alarm-pill" data-severity="ok">ALL CLEAR</span>
           </div>
           <h1 id="hero-title">You are the night guard of a $9,000 vault.</h1>
           <p class="lead">Real money rolls in and out of a public Solana vault while anyone on Earth tries to break its code. Step inside the 3D vault room, inspect the clues, and catch what looks off.</p>
@@ -58,11 +58,11 @@
                 <span class="hero-unit">USDC</span>
               </div>
               <span class="hero-sub">
-                Start prize $6,504.00 · <span id="hero-reconciled">All 317 real movements · exact match</span>
+                Start prize $6,504.00 · <span id="hero-reconciled">317 real moves tracked</span>
               </span>
             </div>
             <div class="hero-uptime">
-              <span class="metric-label">Round 17 uptime</span>
+              <span class="metric-label">Time running</span>
               <span class="elapsed mono" id="elapsed" aria-live="off">—</span>
               <span class="status-pill" id="vault-status" data-kind="unknown">—</span>
             </div>
@@ -73,14 +73,14 @@
             <button class="btn btn-lg" id="jump-replay-btn" type="button">Replay full round</button>
             <a class="btn btn-ghost" href="#alarm">Test alarms</a>
           </div>
-          <p class="hero-note">No wallet connection, no signing, no tracking. Real mainnet movements plus clearly marked practice drills.</p>
+          <p class="hero-note" id="hero-prize-note">This watch game pays no money — winners earn a rank and a card to share. The real vault money belongs to Percolator's own separate mainnet bug bounty, not to this game. Read-only, no wallet or tracking.</p>
         </div>
 
         <div class="vault-frame">
           <canvas id="vault-canvas" class="vault-canvas" aria-label="Illuminated vault chamber showing the steel vault door, rotating combination wheel, security status beacon, and live USDC reserve level."></canvas>
           <div class="vault-caption">
-            <span id="vault-scene-caption">Live chamber view · All 5 programs burned &amp; matched</span>
-            <span class="mono" id="vault-scene-slot">Slot —</span>
+            <span id="vault-scene-caption">Live 3D vault · All 5 vault locks sealed &amp; verified</span>
+            <span class="mono" id="vault-scene-slot">Updated live</span>
           </div>
         </div>
       </div>
@@ -110,6 +110,7 @@
               <li><strong>Plain checks, real Solana facts:</strong> check if the Receipt adds up, if the Badge is on the guest list for that job, if the Tank Scale matches, and if the Chain Log connects.</li>
               <li><strong>Controls:</strong> click or tap stations inside the vault room, or use <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> to inspect, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to decide, <kbd>P</kbd> to pause.</li>
             </ul>
+            <p class="prize-disclosure"><strong>No cash payout:</strong> this watch game pays no money — you earn a rank and a shareable card. The real vault money belongs to Percolator's own separate mainnet bug bounty (start prize $6,504.00; keeper working funds excluded), not to this game.</p>
             <div class="shift-launch-controls">
               <button class="btn btn-primary btn-lg" id="guard-begin-btn" type="button">Start shift (with 1-case guide)</button>
               <button class="btn btn-lg" id="guard-begin-fast-btn" type="button">Skip guide · Start Hour 1</button>
@@ -124,7 +125,7 @@
         <!-- Active Vault Room Play Desk (Focus Mode: zero page scroll on phone & desktop!) -->
         <div class="guard-active" id="guard-active" hidden>
           <div class="play-topbar">
-            <div class="play-notice" id="play-notice">Training shift · Some records changed on purpose · Real cases use only Solana facts</div>
+            <div class="play-notice" id="play-notice">Training: some records altered · real ones from Solana</div>
             <div class="play-topbar-btns">
               <button class="btn btn-chip" id="shift-untimed-btn" type="button" aria-pressed="false">Timed</button>
               <button class="btn btn-chip" id="shift-pause-btn" type="button" aria-pressed="false">Pause</button>
@@ -147,6 +148,7 @@
 
           <div class="room-stage-wrap">
             <canvas id="room-canvas" class="room-canvas" aria-label="Interactive 3D vault room showing the heavy vault door, rolling cash tray, receipt clipboard, badge scanner, glass reserve scale and lock, and Solana chain log monitor."></canvas>
+            <div class="blackout-banner" id="blackout-banner" hidden>Training drill: Vault lights out — aim your flashlight to finish Hour 3</div>
             <button class="btn btn-chip room-overview-btn" id="room-overview-btn" type="button" hidden>Room view <kbd>0</kbd></button>
             <div class="tutorial-banner" id="tutorial-banner" hidden>
               <span><strong>Guide:</strong> Tap <strong>Badge</strong> in the room to scan who sent this delivery, then choose your call.</span>
@@ -192,23 +194,26 @@
             </div>
           </div>
 
-          <!-- Post-Call Reveal Panel (replaces dock cleanly inside viewport) -->
+          <!-- Post-Call Reveal Panel: Verdict, Giveaway & Next FIRST; facts folded cleanly -->
           <div class="case-feedback" id="case-feedback" hidden aria-live="polite">
             <div class="feedback-head">
               <strong id="feedback-verdict">—</strong>
               <span class="source-badge" id="feedback-source-badge">—</span>
             </div>
             <p class="feedback-takeaway" id="feedback-takeaway">—</p>
-            <p id="feedback-evidence">—</p>
-            <div class="feedback-facts" id="feedback-facts" hidden></div>
-            <details class="tech-footnote">
-              <summary>Technical details</summary>
-              <p class="mono" id="feedback-tech">—</p>
-            </details>
-            <div class="feedback-footer">
+            <div class="feedback-primary-row">
               <span id="feedback-explorer"></span>
               <button class="btn btn-primary" id="next-case-btn" type="button">Next movement →</button>
             </div>
+            <details class="facts-fold" id="facts-fold">
+              <summary>See why &amp; Solana facts</summary>
+              <p id="feedback-evidence">—</p>
+              <div class="feedback-facts" id="feedback-facts" hidden></div>
+              <details class="tech-footnote">
+                <summary>Technical details</summary>
+                <p class="mono" id="feedback-tech">—</p>
+              </details>
+            </details>
           </div>
         </div>
 
@@ -228,6 +233,7 @@
             <div class="clue-box"><span class="clue-label">Trust left</span><strong class="clue-val mono" id="summary-trust">—</strong></div>
             <div class="clue-box"><span class="clue-label">Missed clue</span><strong class="clue-val" id="summary-missed">—</strong></div>
           </div>
+          <p class="prize-disclosure" id="summary-prize-note">This game pays no money — you earned your watch rank and a card to share. The real vault money belongs to Percolator's own separate mainnet bug bounty (start prize $6,504.00; keeper working funds excluded), not to this game.</p>
           <div class="summary-card-preview-wrap">
             <img id="summary-card-img" class="summary-card-img" alt="Shareable Night Guard Shift result card preview">
           </div>

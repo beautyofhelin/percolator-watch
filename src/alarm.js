@@ -93,7 +93,7 @@ export function evaluateAlarm({ mode, data, history }) {
     severity: "ok",
     isAlarm: false,
     title: "All movements explained",
-    shortLabel: "WATCH CLEAR",
+    shortLabel: "ALL CLEAR",
     summary: `All 5 programs remain burned with matching hashes, the vault is unfrozen, and ${count > 0 ? count + " recorded movements reconcile to the exact micro-USDC" : "balances are verified"}. This does not guarantee the vault is safe from future bugs.`,
     details: [
       "5/5 certified programs: upgrade keys burned and SHA-256 hashes match.",

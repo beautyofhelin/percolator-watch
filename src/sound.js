@@ -39,12 +39,12 @@ class SoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
-  playTick() { this.tone(680, 0.035, "triangle", 0.03); }
-  playInflow() { this.tone(520, 0.08, "sine", 0.045); this.tone(740, 0.1, "sine", 0.04, 0.06); }
-  playOutflow() { this.tone(360, 0.09, "triangle", 0.045); this.tone(280, 0.11, "triangle", 0.04, 0.06); }
-  playCorrect() { this.tone(587, 0.09, "sine", 0.055); this.tone(880, 0.14, "sine", 0.05, 0.08); }
-  playWrong() { this.tone(210, 0.14, "sawtooth", 0.045); this.tone(165, 0.18, "sawtooth", 0.04, 0.1); }
-  playAlarm() { this.tone(440, 0.14, "square", 0.035); this.tone(330, 0.16, "square", 0.035, 0.16); }
+  playTick() { this.tone(280, 0.028, "sine", 0.022); }
+  playInflow() { this.tone(310, 0.07, "sine", 0.028); this.tone(392, 0.09, "sine", 0.025, 0.055); }
+  playOutflow() { this.tone(260, 0.07, "sine", 0.028); this.tone(215, 0.09, "sine", 0.025, 0.055); }
+  playCorrect() { this.tone(330, 0.08, "sine", 0.032); this.tone(440, 0.12, "sine", 0.03, 0.075); }
+  playWrong() { this.tone(145, 0.14, "triangle", 0.038); this.tone(110, 0.18, "triangle", 0.034, 0.1); }
+  playAlarm() { this.tone(310, 0.12, "sine", 0.03); this.tone(255, 0.14, "sine", 0.03, 0.15); }
 }
 
 export const sound = new SoundEngine();

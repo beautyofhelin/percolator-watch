@@ -108,7 +108,7 @@ function createProceduralTextures() {
 }
 
 function drawReceiptTexture(ctx, w, h, c, inspected) {
-  ctx.fillStyle = "#f2efe6";
+  ctx.fillStyle = "#f8f6ef";
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = "#c9c2b0";
   ctx.lineWidth = 6;
@@ -143,12 +143,12 @@ function drawReceiptTexture(ctx, w, h, c, inspected) {
   ];
   let y = 178;
   for (const [label, val, col] of rows) {
-    ctx.fillStyle = "#475569";
-    ctx.font = "800 20px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "800 24px ui-monospace, Menlo, monospace";
     ctx.fillText(label, 30, y);
     ctx.fillStyle = col;
-    ctx.font = "800 36px ui-monospace, Menlo, monospace";
-    ctx.fillText(val, 30, y + 40);
+    ctx.font = "800 38px ui-monospace, Menlo, monospace";
+    ctx.fillText(val, 30, y + 42);
     y += 96;
   }
 }
@@ -291,6 +291,13 @@ export class VaultRoomStage {
     this.hoverStation = null;
     this.paused = false;
     this.alarmMode = "clear"; // "clear" | "warn" | "alarm"
+    this.lightingMode = "normal"; // "normal" | "blackout" | "sunrise"
+    this.blackoutMix = 0;
+    this.sunriseMix = 0;
+    this.flashTarget = new THREE.Vector3(0, 1.35, 0.2);
+    this.flashCurrent = new THREE.Vector3(0, 1.35, 0.2);
+    this.pointer2dX = 0.5;
+    this.pointer2dY = 0.5;
     this.feedbackPulse = 0;   // >0 emerald right, <0 crimson wrong
     this.shakeTime = 0;
 
@@ -357,6 +364,7 @@ export class VaultRoomStage {
           canvas: this.canvas,
           antialias: true,
           alpha: false,
+          preserveDrawingBuffer: true,
           powerPreference: "high-performance",
         });
         const gl = renderer.getContext();
@@ -410,10 +418,39 @@ export class VaultRoomStage {
     // Lighting — architectural vault ambiance
     const hemi = new THREE.HemisphereLight(0xb5e2ee, 0x2a3d4a, 1.38);
     scene.add(hemi);
+    this.hemiLight = hemi;
 
     const frontFill = new THREE.DirectionalLight(0xcbe8f5, 0.95);
     frontFill.position.set(-3.2, 4.2, 5.8);
     scene.add(frontFill);
+    this.frontFillLight = frontFill;
+
+    const sunriseLight = new THREE.DirectionalLight(0xffcf77, 0);
+    sunriseLight.position.set(4.5, 5.2, 3.8);
+    scene.add(sunriseLight);
+    this.sunriseLight = sunriseLight;
+
+    // Hour 3 Blackout Flashlight SpotLight + visible soft volumetric cone
+    const flashlight = new THREE.SpotLight(0xfff5dc, 0, 22, 0.36, 0.75, 1.15);
+    flashlight.position.set(0, 2.3, 5.8);
+    flashlight.target.position.set(0, 1.35, 0);
+    scene.add(flashlight, flashlight.target);
+    this.flashlight = flashlight;
+
+    const coneGeo = new THREE.ConeGeometry(1.55, 6.2, 24, 1, true);
+    coneGeo.translate(0, -3.1, 0);
+    coneGeo.rotateX(-Math.PI / 2);
+    this.flashConeMat = new THREE.MeshBasicMaterial({
+      color: 0xfff3d1,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    this.flashCone = new THREE.Mesh(coneGeo, this.flashConeMat);
+    this.flashCone.visible = false;
+    scene.add(this.flashCone);
 
     const overhead = new THREE.SpotLight(0xe6faf5, 44, 24, Math.PI * 0.4, 0.45, 1.25);
     overhead.position.set(0, 6.2, 1.5);
@@ -428,6 +465,7 @@ export class VaultRoomStage {
     const deskLamp = new THREE.PointLight(0xffdca8, 12.5, 11, 1.4);
     deskLamp.position.set(-0.3, 2.2, 3.1);
     scene.add(deskLamp);
+    this.deskLampLight = deskLamp;
 
     // Subtle emerald vault rim light
     const vaultRim = new THREE.PointLight(0x34d399, 10.0, 11, 1.4);
@@ -629,6 +667,7 @@ export class VaultRoomStage {
     const deskGroup = new THREE.Group();
     deskGroup.position.set(0, 0, 2.55);
     scene.add(deskGroup);
+    this.deskGroup = deskGroup;
 
     const deskTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.35), deskMat);
     deskTop.position.set(0, 0.96, 0);
@@ -719,7 +758,7 @@ export class VaultRoomStage {
     this.badgeTex.colorSpace = THREE.SRGBColorSpace;
     const badgeCard = new THREE.Mesh(
       new THREE.PlaneGeometry(0.76, 0.5),
-      new THREE.MeshStandardMaterial({ map: this.badgeTex, roughness: 0.35, metalness: 0.1 })
+      new THREE.MeshBasicMaterial({ map: this.badgeTex })
     );
     badgeCard.rotation.x = -Math.PI / 2 + 0.22;
     badgeCard.position.set(0, 0.22, -0.02);
@@ -792,9 +831,10 @@ export class VaultRoomStage {
     this.scaleCanvas.height = 256;
     this.scaleTex = new THREE.CanvasTexture(this.scaleCanvas);
     this.scaleTex.colorSpace = THREE.SRGBColorSpace;
+    this.scaleScreenMat = new THREE.MeshBasicMaterial({ map: this.scaleTex, color: 0xffffff });
     const scaleScreen = new THREE.Mesh(
       new THREE.PlaneGeometry(1.02, 0.62),
-      new THREE.MeshBasicMaterial({ map: this.scaleTex })
+      this.scaleScreenMat
     );
     scaleScreen.position.set(-0.24, 0.53, 1.01);
     scaleScreen.rotation.x = -0.14;
@@ -842,9 +882,10 @@ export class VaultRoomStage {
     this.monitorCanvas.height = 288;
     this.monitorTex = new THREE.CanvasTexture(this.monitorCanvas);
     this.monitorTex.colorSpace = THREE.SRGBColorSpace;
+    this.monScreenMat = new THREE.MeshBasicMaterial({ map: this.monitorTex, color: 0xffffff });
     const monScreen = new THREE.Mesh(
       new THREE.PlaneGeometry(1.56, 1.02),
-      new THREE.MeshBasicMaterial({ map: this.monitorTex })
+      this.monScreenMat
     );
     monScreen.position.z = 0.1;
     this.monitorGroup.add(monScreen);
@@ -925,37 +966,42 @@ export class VaultRoomStage {
     const isWide = aspect > 1.75;
 
     if (this.camera) {
-      this.camera.fov = isPortrait ? 62 : isWide ? 40 : 44;
+      this.camera.fov = isPortrait ? 52 : isWide ? 40 : 44;
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
 
-    // On narrow portrait phones, pull station positions slightly inward so all 4 stations stay 100% framed
+    // Compact portrait layout: pull desk & side stations in so vault + 4 stations fill the vertical phone frame cleanly
+    const deskZ = isPortrait ? 1.85 : 2.55;
+    if (this.deskGroup) this.deskGroup.position.z = deskZ;
+    const sideX = isPortrait ? 1.56 : 2.55;
     if (this.monitorGroup && this.scaleGroup) {
-      const sideX = isPortrait ? 2.05 : 2.55;
       this.monitorGroup.position.x = -sideX;
       this.scaleGroup.position.x = sideX;
     }
 
     const st = this.selectedStation;
     if (st === STATIONS.RECEIPT) {
-      this.camTargetPos.set(0.84, 2.06, isPortrait ? 3.92 : 3.38);
-      this.camTargetLook.set(0.72, 1.18, 2.55);
+      // Generous top margin so "RECEIPT" header is never cropped on any screen size
+      this.camTargetPos.set(0.74, 2.34, deskZ + (isPortrait ? 1.48 : 1.18));
+      this.camTargetLook.set(0.72, 1.24, deskZ - 0.04);
+      this.flashTarget.set(0.72, 1.22, deskZ);
     } else if (st === STATIONS.BADGE) {
-      this.camTargetPos.set(-1.08, 1.96, isPortrait ? 3.95 : 3.38);
-      this.camTargetLook.set(-0.92, 1.24, 2.55);
+      this.camTargetPos.set(-0.94, 2.18, deskZ + (isPortrait ? 1.45 : 1.12));
+      this.camTargetLook.set(-0.92, 1.22, deskZ - 0.02);
+      this.flashTarget.set(-0.92, 1.22, deskZ);
     } else if (st === STATIONS.SCALE) {
-      const sx = isPortrait ? 2.05 : 2.55;
-      this.camTargetPos.set(sx - 0.95, 1.72, isPortrait ? 3.15 : 2.25);
-      this.camTargetLook.set(sx, 1.38, -0.95);
+      this.camTargetPos.set(sideX - (isPortrait ? 0.65 : 0.85), 1.56, isPortrait ? 3.25 : 2.55);
+      this.camTargetLook.set(sideX - 0.1, 1.05, -0.68);
+      this.flashTarget.set(sideX - 0.1, 1.05, -0.68);
     } else if (st === STATIONS.MONITOR) {
-      const mx = isPortrait ? -2.05 : -2.55;
-      this.camTargetPos.set(mx + 0.9, 2.1, isPortrait ? 2.55 : 1.65);
-      this.camTargetLook.set(mx, 2.05, -1.15);
+      this.camTargetPos.set(-sideX + (isPortrait ? 0.65 : 0.9), 2.08, isPortrait ? 2.65 : 1.72);
+      this.camTargetLook.set(-sideX, 2.05, -1.15);
+      this.flashTarget.set(-sideX, 2.05, -1.05);
     } else {
-      // Overview framing — full room with all 4 stations clearly visible
-      this.camTargetPos.set(0, isPortrait ? 3.18 : 2.58, isPortrait ? 8.85 : 6.18);
-      this.camTargetLook.set(0, isPortrait ? 1.52 : 1.38, -0.55);
+      // Overview framing: fills portrait phone cleanly without dead ceiling or blank floor
+      this.camTargetPos.set(0, isPortrait ? 2.46 : 2.58, isPortrait ? 6.55 : 6.18);
+      this.camTargetLook.set(0, isPortrait ? 1.46 : 1.38, isPortrait ? -0.45 : -0.55);
     }
   }
 
@@ -1022,6 +1068,21 @@ export class VaultRoomStage {
       this.shakeTime = reducedMotionPreferred() ? 0 : 0.45;
     }
     this.wake();
+  }
+
+  setLightingMode(mode) {
+    this.lightingMode = mode || "normal";
+    this.wake();
+  }
+
+  _aimFlashlightAtClient(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+    const ny = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
+    this.pointer2dX = nx;
+    this.pointer2dY = ny;
+    // Map normalized screen coordinates into room coordinates cleanly
+    this.flashTarget.set((nx - 0.5) * 6.4, 3.1 - ny * 2.5, -0.4 + ny * 2.4);
   }
 
   setPaused(paused) {
@@ -1132,10 +1193,14 @@ export class VaultRoomStage {
       this.renderer.setPixelRatio(dpr);
       this.renderer.setSize(w, h, false);
       this._updateCameraPreset();
+      if (this.scene && this.camera) {
+        this.renderer.render(this.scene, this.camera);
+      }
     } else if (this.ctx2d) {
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
       this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this._render2D();
     }
     this.wake();
   }
@@ -1162,6 +1227,7 @@ export class VaultRoomStage {
 
   _onPointerDown(e) {
     if (this.paused) return;
+    if (this.lightingMode === "blackout") this._aimFlashlightAtClient(e.clientX, e.clientY);
     this.pointerDown = true;
     this.pointerMoved = false;
     this.downX = e.clientX;
@@ -1184,6 +1250,10 @@ export class VaultRoomStage {
     }
     const rect = this.canvas.getBoundingClientRect();
     if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+      if (this.lightingMode === "blackout") {
+        this._aimFlashlightAtClient(e.clientX, e.clientY);
+        this.wake();
+      }
       const st = this._pickAtClient(e.clientX, e.clientY);
       if (st !== this.hoverStation) {
         this.hoverStation = st;
@@ -1284,13 +1354,13 @@ export class VaultRoomStage {
       moving = true;
     }
     if (this.receiptGroup) {
-      this.receiptGroup.position.y = 1.04 + this.receiptLift * 0.34;
-      this.receiptGroup.rotation.x = this.receiptLift * 0.62;
+      this.receiptGroup.position.y = 1.04 + this.receiptLift * 0.22;
+      this.receiptGroup.rotation.x = this.receiptLift * 0.44;
     }
 
     // Badge laser sweep: sweeps across card once, then parks clear & invisible below text
     if (this.scanSweep > 0.01) {
-      this.scanSweep = Math.max(0, this.scanSweep - dt * 4.5);
+      this.scanSweep = Math.max(0, this.scanSweep - dt * 6.5);
       moving = true;
       if (this.laserBar) {
         this.laserBar.visible = true;
@@ -1311,6 +1381,86 @@ export class VaultRoomStage {
       this.scaleNeedle.rotation.z += (targetRot - this.scaleNeedle.rotation.z) * k;
     }
 
+    // Smooth Blackout (Hour 3 climax) & Sunrise (Win) lighting transitions — never a harsh flash
+    const targetBlackout = this.lightingMode === "blackout" ? 1 : 0;
+    const targetSunrise = this.lightingMode === "sunrise" ? 1 : 0;
+    if (Math.abs(this.blackoutMix - targetBlackout) > 0.005) {
+      this.blackoutMix += (targetBlackout - this.blackoutMix) * (instant ? 1 : Math.min(1, dt * 3.2));
+      moving = true;
+    }
+    if (Math.abs(this.sunriseMix - targetSunrise) > 0.005) {
+      this.sunriseMix += (targetSunrise - this.sunriseMix) * (instant ? 1 : Math.min(1, dt * 2.5));
+      moving = true;
+    }
+
+    const b = this.blackoutMix;
+    const s = this.sunriseMix;
+    if (this.hemiLight) {
+      this.hemiLight.intensity = 1.38 * (1 - b * 0.97) + s * 0.65;
+      this.hemiLight.color.setHex(s > 0.25 ? 0xffe4a8 : 0xb5e2ee);
+    }
+    if (this.frontFillLight) this.frontFillLight.intensity = 0.95 * (1 - b);
+    if (this.overheadLight) this.overheadLight.intensity = 44 * (1 - b);
+    if (this.deskLampLight) this.deskLampLight.intensity = 12.5 * (1 - b);
+    if (this.sunriseLight) this.sunriseLight.intensity = s * 2.4;
+    if (this.vaultRimLight) {
+      if (b > 0.35) {
+        this.vaultRimLight.color.setHex(0x991b1b);
+        this.vaultRimLight.intensity = 2.2;
+        this.vaultRimLight.position.set(0, 3.25, -2.35);
+      } else {
+        this.vaultRimLight.color.setHex(0x34d399);
+        this.vaultRimLight.intensity = 10.0;
+        this.vaultRimLight.position.set(0, 2.3, -2.5);
+      }
+    }
+    if (this.liquidMat) {
+      this.liquidMat.emissiveIntensity = 0.85 * (1 - b * 0.65);
+    }
+    if (this.flashlight && this.camera) {
+      this.flashlight.intensity = b * 54;
+      const fx = this.camera.position.x + 0.18;
+      const fy = this.camera.position.y - 0.18;
+      const fz = this.camera.position.z - 0.22;
+      this.flashlight.position.set(fx, fy, fz);
+      if (this.flashCurrent.distanceTo(this.flashTarget) > 0.01) {
+        this.flashCurrent.lerp(this.flashTarget, instant ? 1 : Math.min(1, dt * 11));
+        moving = true;
+      }
+      this.flashlight.target.position.copy(this.flashCurrent);
+      this.flashlight.target.updateMatrixWorld();
+
+      if (this.flashCone && this.flashConeMat) {
+        this.flashCone.visible = b > 0.05;
+        this.flashConeMat.opacity = b * 0.095;
+        this.flashCone.position.set(fx, fy, fz);
+        this.flashCone.lookAt(this.flashCurrent);
+      }
+    }
+
+    // Dim self-lit station displays in blackout unless inside the flashlight beam
+    const deskZNow = this.deskGroup ? this.deskGroup.position.z : 2.55;
+    const sideXNow = this.scaleGroup ? this.scaleGroup.position.x : 2.55;
+    const beamBright = (wx, wy, wz) => {
+      if (b < 0.02) return 1.0;
+      const d = Math.hypot(this.flashCurrent.x - wx, this.flashCurrent.y - wy, this.flashCurrent.z - wz);
+      const inBeam = Math.max(0, 1 - d / 2.35);
+      const dim = 0.18 + inBeam * 0.82;
+      return 1 * (1 - b) + dim * b;
+    };
+    if (this.badgeCardMat) {
+      const kB = beamBright(-0.92, 1.15, deskZNow);
+      this.badgeCardMat.color.setRGB(kB, kB, kB);
+    }
+    if (this.scaleScreenMat) {
+      const kS = beamBright(sideXNow, 0.9, -0.95);
+      this.scaleScreenMat.color.setRGB(kS, kS, kS);
+    }
+    if (this.monScreenMat) {
+      const kM = beamBright(-sideXNow, 2.05, -1.15);
+      this.monScreenMat.color.setRGB(kM, kM, kM);
+    }
+
     // Alarm lamp & arch glow
     if (this.alarmDomeMat && this.alarmLight && this.archGlowMat) {
       if (this.alarmMode === "alarm") {
@@ -1323,6 +1473,14 @@ export class VaultRoomStage {
         this.archGlowMat.color.setHex(0xef4444);
         this.archGlowMat.emissive.setHex(0xef4444);
         moving = true;
+      } else if (b > 0.35) {
+        this.alarmDomeMat.color.setHex(0x991b1b);
+        this.alarmDomeMat.emissive.setHex(0x7f1d1d);
+        this.alarmDomeMat.emissiveIntensity = 0.55;
+        this.alarmLight.color.setHex(0x991b1b);
+        this.alarmLight.intensity = 0.9;
+        this.archGlowMat.color.setHex(0x7f1d1d);
+        this.archGlowMat.emissive.setHex(0x7f1d1d);
       } else {
         const boost = Math.max(0, this.feedbackPulse);
         this.alarmDomeMat.color.setHex(0x10b981);
@@ -1572,6 +1730,28 @@ export class VaultRoomStage {
       false, true
     );
 
+    // Hour 3 Blackout 2D flashlight overlay (or Sunrise warm wash)
+    if (this.lightingMode === "blackout") {
+      const fx = this.selectedStation && this.hitBoxes2d[this.selectedStation]
+        ? this.hitBoxes2d[this.selectedStation].x + this.hitBoxes2d[this.selectedStation].w / 2
+        : this.pointer2dX * w;
+      const fy = this.selectedStation && this.hitBoxes2d[this.selectedStation]
+        ? this.hitBoxes2d[this.selectedStation].y + this.hitBoxes2d[this.selectedStation].h / 2
+        : this.pointer2dY * h;
+      const darkGrad = ctx.createRadialGradient(fx, fy, 45, fx, fy, Math.max(w, h) * 0.48);
+      darkGrad.addColorStop(0, "rgba(255, 244, 214, 0.08)");
+      darkGrad.addColorStop(0.55, "rgba(18, 6, 8, 0.58)");
+      darkGrad.addColorStop(1, "rgba(8, 2, 4, 0.84)");
+      ctx.fillStyle = darkGrad;
+      ctx.fillRect(0, 0, w, h);
+    } else if (this.lightingMode === "sunrise") {
+      const sunGrad = ctx.createLinearGradient(0, 0, w, h);
+      sunGrad.addColorStop(0, "rgba(255, 208, 120, 0.24)");
+      sunGrad.addColorStop(1, "rgba(16, 185, 129, 0.08)");
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     ctx.fillStyle = "rgba(8, 16, 22, 0.88)";
     ctx.beginPath();
     ctx.roundRect(vx - 72, 8, 144, 24, 6);
@@ -1581,5 +1761,329 @@ export class VaultRoomStage {
     ctx.textAlign = "center";
     ctx.fillText("2D VAULT VIEW", vx, 24);
     ctx.textAlign = "start";
+  }
+}
+
+
+// ==================== REAL 3D HERO VAULT CHAMBER (FIRST SCREEN) ====================
+export class HeroVault3D {
+  constructor(canvas) {
+    this.canvas = canvas;
+    if (canvas) canvas.__heroVault3D = this;
+    this.balanceUsd = 8959.98;
+    this.startPrizeUsd = 6504;
+    this.alarmSeverity = "ok"; // "ok" | "warn" | "alarm"
+    this.rendererMode = "webgl";
+    this.rendererInfo = "uninitialized";
+    this.width = 560;
+    this.height = 360;
+    this.running = false;
+    this.visible = true;
+    this.rafId = null;
+    this.t0 = performance.now();
+
+    this._onResize = this._onResize.bind(this);
+    this._onVisibility = this._onVisibility.bind(this);
+    this._onContextLost = this._onContextLost.bind(this);
+    this._frame = this._frame.bind(this);
+
+    this._init();
+    window.addEventListener("resize", this._onResize);
+    document.addEventListener("visibilitychange", this._onVisibility);
+    if (canvas) canvas.addEventListener("webglcontextlost", this._onContextLost, false);
+    if (typeof ResizeObserver !== "undefined" && canvas) {
+      this._ro = new ResizeObserver(() => this._onResize());
+      this._ro.observe(canvas);
+    }
+    if (typeof IntersectionObserver !== "undefined" && canvas) {
+      this._io = new IntersectionObserver((entries) => {
+        this.visible = entries[0] ? entries[0].isIntersecting : true;
+        if (this.visible && this.running && !this.rafId) this._schedule();
+      }, { threshold: 0.02 });
+      this._io.observe(canvas);
+    }
+  }
+
+  _init() {
+    const force2d = typeof window !== "undefined" && Boolean(window.__FORCE_2D_FALLBACK__);
+    if (!force2d) {
+      try {
+        const renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas, antialias: true, alpha: false, powerPreference: "high-performance",
+        });
+        const gl = renderer.getContext();
+        if (gl && !gl.isContextLost()) {
+          this.renderer = renderer;
+          this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+          this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          this.renderer.toneMappingExposure = 1.44;
+          const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+          this.rendererInfo = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "WebGL";
+          this.rendererMode = "webgl";
+          this._build();
+          this._onResize();
+          return;
+        }
+      } catch (_e) {}
+    }
+    this._activate2D();
+  }
+
+  _activate2D() {
+    if (this.renderer) { try { this.renderer.dispose(); } catch (_e) {} this.renderer = null; }
+    this.rendererMode = "2d";
+    this.rendererInfo = "Hero 2D fallback";
+    this.ctx2d = this.canvas.getContext("2d");
+    this._onResize();
+  }
+
+  _onContextLost(e) {
+    e.preventDefault();
+    this._activate2D();
+  }
+
+  _build() {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f1c24);
+    scene.fog = new THREE.FogExp2(0x0f1c24, 0.036);
+    this.scene = scene;
+    this.camera = new THREE.PerspectiveCamera(42, 16 / 10, 0.1, 35);
+
+    const { bumpTex, floorTex, wallTex } = createProceduralTextures();
+
+    scene.add(new THREE.HemisphereLight(0xb8e4f0, 0x263846, 1.35));
+    const key = new THREE.DirectionalLight(0xe6faf5, 1.3);
+    key.position.set(-2.5, 4.5, 5.2);
+    scene.add(key);
+
+    this.rimLight = new THREE.PointLight(0x2dd4bf, 11, 12, 1.4);
+    this.rimLight.position.set(0, 2.2, -1.8);
+    scene.add(this.rimLight);
+
+    const steelDark = new THREE.MeshStandardMaterial({ color: 0x354b59, metalness: 0.76, roughness: 0.34, bumpMap: bumpTex, bumpScale: 0.015 });
+    const steelBright = new THREE.MeshStandardMaterial({ color: 0x89a4b5, metalness: 0.82, roughness: 0.24 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc59746, metalness: 0.85, roughness: 0.28 });
+
+    // Room shell
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72, metalness: 0.15 }));
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 6.5), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78, metalness: 0.18 }));
+    backWall.position.set(0, 3.25, -2.6);
+    scene.add(backWall);
+
+    // Inviting half-open vault door (left-center)
+    const arch = new THREE.Group();
+    arch.position.set(-0.65, 1.75, -2.35);
+    scene.add(arch);
+
+    arch.add(new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.2, 14, 42), steelDark));
+    const recess = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.38, 1.38, 0.9, 32),
+      new THREE.MeshStandardMaterial({ color: 0x0a1f24, emissive: 0x063029, emissiveIntensity: 0.8 })
+    );
+    recess.rotation.x = Math.PI / 2;
+    recess.position.z = -0.35;
+    arch.add(recess);
+
+    this.archRingMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.5 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.036, 10, 42), this.archRingMat);
+    ring.position.z = 0.14;
+    arch.add(ring);
+
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(-1.35, 0, 0.12);
+    doorPivot.rotation.y = -0.62; // Invitingly ajar!
+    arch.add(doorPivot);
+
+    const disk = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.35, 0.24, 32), steelDark);
+    disk.rotation.x = Math.PI / 2;
+    disk.position.x = 1.35;
+    doorPivot.add(disk);
+
+    this.wheel = new THREE.Group();
+    this.wheel.position.set(1.35, 0, 0.2);
+    doorPivot.add(this.wheel);
+    this.wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.05, 10, 28), steelBright));
+    for (let i = 0; i < 4; i++) {
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.04, 8), steelBright);
+      sp.rotation.z = (i * Math.PI) / 4;
+      this.wheel.add(sp);
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.14, 16), brassMat);
+    hub.rotation.x = Math.PI / 2;
+    this.wheel.add(hub);
+
+    // Alarm beacon above vault arch
+    this.alarmDomeMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.4 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), this.alarmDomeMat);
+    dome.position.set(-0.65, 3.62, -2.15);
+    scene.add(dome);
+
+    // Cash bundle cart on floor rails
+    const cart = new THREE.Group();
+    cart.position.set(-0.65, 0.14, -0.35);
+    scene.add(cart);
+    cart.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.85), steelDark));
+    const cashMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.4 });
+    for (let i = 0; i < 6; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.16), cashMat);
+      b.position.set(((i % 3) - 1) * 0.32, 0.12, (Math.floor(i / 3) - 0.5) * 0.24);
+      cart.add(b);
+    }
+
+    // Live USDC Glass Reserve Cylinder (right)
+    const tankGroup = new THREE.Group();
+    tankGroup.position.set(1.75, 0, -1.05);
+    scene.add(tankGroup);
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.94, 0.36, 24), steelDark);
+    base.position.y = 0.18;
+    tankGroup.add(base);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.055, 10, 28), brassMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 0.38;
+    tankGroup.add(collar);
+
+    const glass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.66, 0.66, 2.25, 24, 1, true),
+      new THREE.MeshPhysicalMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.24, roughness: 0.1, side: THREE.DoubleSide })
+    );
+    glass.position.y = 1.52;
+    tankGroup.add(glass);
+
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.14, 24), steelBright);
+    cap.position.y = 2.7;
+    tankGroup.add(cap);
+
+    this.liquidMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.95, transparent: true, opacity: 0.85 });
+    this.liquidMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.0, 20), this.liquidMat);
+    tankGroup.add(this.liquidMesh);
+
+    // Start-prize golden threshold ring around glass tank
+    const prizeRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.68, 0.024, 10, 28),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+    );
+    prizeRing.rotation.x = Math.PI / 2;
+    prizeRing.position.y = 0.4 + 2.05 * (this.startPrizeUsd / 11000);
+    tankGroup.add(prizeRing);
+
+    this._syncLiquid();
+  }
+
+  _syncLiquid() {
+    if (!this.liquidMesh) return;
+    const ratio = Math.max(0.16, Math.min(0.95, this.balanceUsd / 11000));
+    const h = 2.05 * ratio;
+    this.liquidMesh.scale.y = h;
+    this.liquidMesh.position.y = 0.4 + h / 2;
+  }
+
+  setBalance(usd) {
+    const n = Number(usd);
+    if (Number.isFinite(n) && n >= 0) {
+      this.balanceUsd = n;
+      this._syncLiquid();
+      if (this.rendererMode === "2d") this._render2D();
+    }
+  }
+
+  setAlarmState(severity) {
+    this.alarmSeverity = severity || "ok";
+    const col = this.alarmSeverity === "alarm" ? 0xef4444 : this.alarmSeverity === "warn" ? 0xf59e0b : 0x10b981;
+    if (this.archRingMat) { this.archRingMat.color.setHex(col); this.archRingMat.emissive.setHex(col); }
+    if (this.alarmDomeMat) { this.alarmDomeMat.color.setHex(col); this.alarmDomeMat.emissive.setHex(col); }
+    if (this.rimLight) this.rimLight.color.setHex(col);
+    if (this.rendererMode === "2d") this._render2D();
+  }
+
+  pulseFlow() {}
+  render() { this._onResize(); }
+
+  start() {
+    this.running = true;
+    this._schedule();
+  }
+
+  stop() {
+    this.running = false;
+    if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+  }
+
+  _schedule() {
+    if (!this.running || !this.visible || document.hidden || this.rafId) return;
+    this.rafId = requestAnimationFrame(this._frame);
+  }
+
+  _onVisibility() {
+    if (document.hidden) {
+      if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+    } else if (this.running) {
+      this._schedule();
+    }
+  }
+
+  _onResize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(220, Math.round(rect.width || this.canvas.clientWidth || 520));
+    const h = Math.max(160, Math.round(rect.height || this.canvas.clientHeight || 320));
+    this.width = w;
+    this.height = h;
+    const dpr = Math.min(window.devicePixelRatio || 1, w <= 600 ? 1.5 : 2);
+    if (this.rendererMode === "webgl" && this.renderer) {
+      this.renderer.setPixelRatio(dpr);
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.render(this.scene, this.camera);
+    } else if (this.ctx2d) {
+      this.canvas.width = Math.round(w * dpr);
+      this.canvas.height = Math.round(h * dpr);
+      this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this._render2D();
+    }
+  }
+
+  _frame(now) {
+    this.rafId = null;
+    if (!this.running || !this.visible || document.hidden) return;
+    const t = (now - this.t0) * 0.001;
+    const reduced = reducedMotionPreferred();
+
+    if (this.rendererMode === "webgl" && this.renderer) {
+      const driftX = reduced ? 0 : Math.sin(t * 0.35) * 0.38;
+      const driftY = reduced ? 0 : Math.cos(t * 0.25) * 0.1;
+      this.camera.position.set(0.15 + driftX, 2.05 + driftY, 4.95);
+      this.camera.lookAt(0.25, 1.48, -1.4);
+      if (this.wheel && !reduced) this.wheel.rotation.z = Math.sin(t * 0.4) * 0.18;
+      this.renderer.render(this.scene, this.camera);
+    } else {
+      this._render2D();
+    }
+    if (!reduced) this._schedule();
+  }
+
+  _render2D() {
+    const ctx = this.ctx2d;
+    if (!ctx) return;
+    const w = this.width, h = this.height;
+    const bg = ctx.createRadialGradient(w * 0.4, h * 0.35, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
+    bg.addColorStop(0, "#19303b");
+    bg.addColorStop(1, "#091116");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const accent = this.alarmSeverity === "alarm" ? "#ef4444" : this.alarmSeverity === "warn" ? "#f59e0b" : "#10b981";
+    const r = Math.min(w, h) * 0.28;
+    ctx.beginPath(); ctx.arc(w * 0.38, h * 0.5, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#1b2b36"; ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.stroke();
+
+    const tx = w * 0.72, tw = w * 0.18, th = h * 0.62, ty = h * 0.19;
+    ctx.fillStyle = "#0b2228"; ctx.fillRect(tx, ty, tw, th);
+    const fillH = th * Math.max(0.16, Math.min(0.95, this.balanceUsd / 11000));
+    ctx.fillStyle = "rgba(16,185,129,0.55)"; ctx.fillRect(tx + 4, ty + th - fillH, tw - 8, fillH);
+    ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2; ctx.strokeRect(tx, ty, tw, th);
   }
 }

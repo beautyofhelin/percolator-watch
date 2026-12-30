@@ -706,7 +706,7 @@ export function drawReplayChart(canvas, events, currentIndex) {
 /**
  * Draw a shareable 1200x630 PNG result card for a completed Night Guard Shift.
  */
-export function drawShiftCard({ shift, gradeInfo, vaultText, slotText }) {
+export function drawShiftCard({ shift, gradeInfo, vaultText }) {
   const c = document.createElement("canvas");
   c.width = 1200;
   c.height = 630;
@@ -717,53 +717,90 @@ export function drawShiftCard({ shift, gradeInfo, vaultText, slotText }) {
   const won = Boolean(shift.won);
   const accent = won ? "#2ef2a0" : "#ff5c6c";
 
-  // Rich illuminated vault card backdrop
-  const bg = g.createRadialGradient(960, 290, 30, 600, 315, 760);
-  bg.addColorStop(0, won ? "#132928" : "#2a1419");
-  bg.addColorStop(0.55, "#0b1418");
-  bg.addColorStop(1, "#05090c");
+  // Illuminated night vault backdrop (warm sunrise hint on win)
+  const bg = g.createRadialGradient(980, 290, 30, 600, 315, 780);
+  bg.addColorStop(0, won ? "#19332f" : "#2d151b");
+  bg.addColorStop(0.55, "#0d1820");
+  bg.addColorStop(1, "#060b0f");
   g.fillStyle = bg;
   g.fillRect(0, 0, 1200, 630);
 
-  // Decorative vault door rings on right
-  g.strokeStyle = won ? "rgba(46, 242, 160, 0.16)" : "rgba(255, 92, 108, 0.18)";
-  g.lineWidth = 3;
-  g.beginPath(); g.arc(975, 295, 175, 0, TWO_PI); g.stroke();
-  g.lineWidth = 14;
-  g.strokeStyle = won ? "rgba(46, 242, 160, 0.08)" : "rgba(255, 92, 108, 0.09)";
-  g.beginPath(); g.arc(975, 295, 132, 0, TWO_PI); g.stroke();
-
   // Outer metallic frame
-  g.strokeStyle = "#223840";
+  g.strokeStyle = "#253e48";
   g.lineWidth = 2;
   g.strokeRect(24, 24, 1152, 582);
 
-  // Header eyebrow
-  g.fillStyle = accent;
-  g.font = "700 17px " + mono;
-  g.fillText(won ? "PERCOLATOR WATCH · NIGHT SHIFT SURVIVED" : "PERCOLATOR WATCH · SHIFT ENDED EARLY", 62, 78);
+  // Right-side architectural steel vault door graphic (centered at x=980, outer r=150 -> left edge 830px, 86px clear of left column!)
+  const vx = 980, vy = 290;
+  g.save();
+  g.beginPath(); g.arc(vx, vy, 150, 0, TWO_PI);
+  g.fillStyle = "#12212a"; g.fill();
+  g.strokeStyle = won ? "rgba(46, 242, 160, 0.42)" : "rgba(255, 92, 108, 0.45)";
+  g.lineWidth = 4; g.stroke();
 
-  // Rank title
-  g.fillStyle = "#f2faf7";
-  g.font = "800 54px " + sans;
-  g.fillText(gradeInfo.rank, 62, 146);
+  g.beginPath(); g.arc(vx, vy, 124, 0, TWO_PI);
+  g.fillStyle = "#1b2e3a"; g.fill();
+  g.strokeStyle = "#486575"; g.lineWidth = 2.5; g.stroke();
 
-  g.fillStyle = "#9ab2ac";
-  g.font = "400 21px " + sans;
-  g.fillText(gradeInfo.note, 62, 186);
+  // Locking bolts around vault door perimeter
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TWO_PI;
+    g.fillStyle = "#7a95a6";
+    g.beginPath();
+    g.arc(vx + Math.cos(a) * 136, vy + Math.sin(a) * 136, 6, 0, TWO_PI);
+    g.fill();
+  }
+
+  // Vault handwheel spokes behind rank emblem
+  g.strokeStyle = "rgba(137, 164, 181, 0.35)";
+  g.lineWidth = 6;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 4;
+    g.beginPath();
+    g.moveTo(vx + Math.cos(a) * -106, vy + Math.sin(a) * -106);
+    g.lineTo(vx + Math.cos(a) * 106, vy + Math.sin(a) * 106);
+    g.stroke();
+  }
 
   // Rank Emblem Circle
-  g.fillStyle = won ? "rgba(46, 242, 160, 0.14)" : "rgba(255, 92, 108, 0.14)";
+  g.fillStyle = won ? "rgba(11, 34, 29, 0.94)" : "rgba(42, 15, 21, 0.94)";
   g.strokeStyle = accent;
-  g.lineWidth = 4;
-  g.beginPath(); g.arc(975, 295, 86, 0, TWO_PI); g.fill(); g.stroke();
+  g.lineWidth = 4.5;
+  g.beginPath(); g.arc(vx, vy, 74, 0, TWO_PI); g.fill(); g.stroke();
   g.fillStyle = accent;
-  g.font = "800 84px " + mono;
+  g.font = "800 76px " + mono;
   g.textAlign = "center";
-  g.fillText(gradeInfo.badge, 975, 324);
+  g.fillText(gradeInfo.badge, vx, vy + 26);
   g.textAlign = "left";
+  g.restore();
 
-  // 4 Key Stat Tiles
+  // Left column strictly inside x = 62..744 (zero overlap with vault door at x >= 830!)
+  g.fillStyle = accent;
+  g.font = "700 16px " + mono;
+  g.fillText(won ? "PERCOLATOR WATCH · NIGHT SHIFT SURVIVED" : "PERCOLATOR WATCH · SHIFT ENDED EARLY", 62, 76);
+
+  g.fillStyle = "#f2faf7";
+  g.font = "800 50px " + sans;
+  g.fillText(gradeInfo.rank, 62, 138);
+
+  // Word-wrap subtitle cleanly inside 680px width
+  g.fillStyle = "#a8c0ba";
+  g.font = "400 19px " + sans;
+  const words = String(gradeInfo.note || "").split(" ");
+  let line = "", ny = 174;
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (g.measureText(test).width > 680) {
+      g.fillText(line, 62, ny);
+      line = w;
+      ny += 25;
+    } else {
+      line = test;
+    }
+  }
+  if (line) g.fillText(line, 62, ny);
+
+  // 4 Stat Tiles (each 160px wide, 14px gap -> ends cleanly at x = 744)
   const realHits = shift.results.filter((r) => !r.isChanged && r.correct).length;
   const realTot = shift.results.filter((r) => !r.isChanged).length;
   const chgHits = shift.results.filter((r) => r.isChanged && r.correct).length;
@@ -773,51 +810,56 @@ export function drawShiftCard({ shift, gradeInfo, vaultText, slotText }) {
     ["SCORE", `${shift.score} / ${shift.cases.length}`],
     ["BEST STREAK", String(shift.bestStreak)],
     ["TRUST LEFT", `${shift.trust}%`],
-    ["REAL / CHANGED", `${realHits}/${realTot} · ${chgHits}/${chgTot}`],
+    ["REAL / DRILL", `${realHits}/${realTot} · ${chgHits}/${chgTot}`],
   ];
 
   stats.forEach(([label, val], idx) => {
-    const sx = 62 + idx * 194;
-    g.fillStyle = "rgba(12, 24, 29, 0.92)";
-    g.strokeStyle = "#233940";
+    const sx = 62 + idx * 174;
+    g.fillStyle = "rgba(12, 24, 30, 0.94)";
+    g.strokeStyle = "#263f49";
     g.lineWidth = 1.5;
-    g.beginPath(); g.roundRect(sx, 224, 180, 102, 10); g.fill(); g.stroke();
+    g.beginPath(); g.roundRect(sx, 230, 160, 96, 10); g.fill(); g.stroke();
     g.fillStyle = "#8aa39d";
-    g.font = "600 12.5px " + mono;
-    g.fillText(label, sx + 14, 254);
+    g.font = "600 12px " + mono;
+    g.fillText(label, sx + 12, 258);
     g.fillStyle = "#edf4f2";
-    g.font = "700 28px " + mono;
-    g.fillText(val, sx + 14, 302);
+    g.font = "700 24px " + mono;
+    g.fillText(val, sx + 12, 302);
   });
 
-  // Missed Clue Box (honest, concrete takeaway)
+  // Missed Clue Box (width 682 -> ends cleanly at x = 744)
   const missedText = shift.missedClues && shift.missedClues.length > 0
     ? shift.missedClues[0]
-    : "None — spotless watch across all 12 movements";
-  g.fillStyle = "rgba(12, 22, 26, 0.92)";
+    : "None — spotless watch across all 12 deliveries";
+  g.fillStyle = "rgba(12, 22, 27, 0.94)";
   g.strokeStyle = shift.missedClues.length > 0 ? "rgba(242, 179, 61, 0.55)" : "rgba(46, 242, 160, 0.45)";
   g.lineWidth = 1.5;
-  g.beginPath(); g.roundRect(62, 348, 762, 74, 10); g.fill(); g.stroke();
+  g.beginPath(); g.roundRect(62, 348, 682, 74, 10); g.fill(); g.stroke();
   g.fillStyle = shift.missedClues.length > 0 ? "#f2b33d" : "#2ef2a0";
-  g.font = "700 12.5px " + mono;
-  g.fillText("MISSED CLUE", 80, 375);
+  g.font = "700 12px " + mono;
+  g.fillText("MISSED CLUE", 78, 374);
   g.fillStyle = "#edf4f2";
-  g.font = "600 20px " + sans;
-  g.fillText(missedText.slice(0, 62), 80, 405);
+  g.font = "600 18px " + sans;
+  g.fillText(missedText.slice(0, 56), 78, 404);
 
-  // Live vault balance + clear site address
+  // Live vault balance (2 decimals, plain wording)
+  const balNum = Number(String(vaultText || "8959.98").replace(/[^0-9.]/g, ""));
+  const balClean = Number.isFinite(balNum)
+    ? balNum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : "8,959.98";
+
   g.fillStyle = "#8aa39d";
   g.font = "600 14px " + mono;
-  g.fillText("LIVE SOLANA MAINNET VAULT · SLOT " + slotText, 62, 474);
+  g.fillText("LIVE PUBLIC VAULT BALANCE", 62, 474);
   g.fillStyle = "#2ef2a0";
   g.font = "800 38px " + mono;
-  g.fillText("$" + vaultText + " USDC", 62, 520);
+  g.fillText("$" + balClean + " USDC", 62, 520);
 
   g.fillStyle = "#d9ece7";
-  g.font = "700 20px " + mono;
+  g.font = "700 19px " + mono;
   g.fillText("beautyofhelin.github.io/percolator-watch", 62, 578);
 
-  g.fillStyle = "#7e9691";
+  g.fillStyle = "#8aa39d";
   g.font = "500 14px " + mono;
   g.textAlign = "right";
   g.fillText(shift.timedMode ? "Timed Night Shift · Read-only" : "Untimed Night Shift · Read-only", 1138, 578);
