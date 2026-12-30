@@ -404,6 +404,19 @@ async function main() {
   setupMap();
   $("png").addEventListener("click", downloadPng);
   $("copy-json").addEventListener("click", copyJson);
+  $("copy-ca").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("token-ca").textContent.trim());
+      $("copy-ca-note").textContent = "Copied";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents($("token-ca"));
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      $("copy-ca-note").textContent = "Address selected. Copy it with Ctrl+C or Cmd+C.";
+    }
+  });
   $("rpc-toggle").addEventListener("click", () => {
     const box = $("rpc-box");
     box.hidden = !box.hidden;
