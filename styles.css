@@ -633,7 +633,7 @@ body.shift-locked { overflow: hidden; }
 .verdict-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .verdict-bar .verdict-btn { padding: 9px 12px; gap: 2px; }
 .verdict-bar .verdict-title { font-size: 0.9rem; }
-.verdict-bar .verdict-hint { font-size: 0.74rem; }
+.verdict-bar .verdict-hint { font-size: 0.75rem; }
 
 .tech-footnote { margin: 6px 0 10px; font-size: 0.78rem; color: var(--muted); }
 .tech-footnote summary { cursor: pointer; color: var(--muted); }
@@ -712,4 +712,109 @@ body.shift-locked { overflow: hidden; }
   .verdict-bar .verdict-btn { padding: 6px 8px; }
   .verdict-bar .verdict-title { font-size: 0.78rem; }
   .verdict-bar .verdict-hint { display: none; }
+}
+
+
+/* ==================== ROUND 3: 3D VAULT ROOM, TOUCH POLISH & >=12PX TEXT ==================== */
+.room-overview-btn {
+  position: absolute; top: 10px; right: 10px; z-index: 6;
+  background: rgba(8, 16, 22, 0.88); border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe; backdrop-filter: blur(6px); font-size: 0.78rem;
+}
+.room-stage-wrap .tutorial-banner {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6;
+  background: rgba(6, 24, 20, 0.92); border-color: rgba(46, 242, 160, 0.55);
+  backdrop-filter: blur(6px); padding: 6px 10px; font-size: 0.78rem;
+}
+.station-tab.cued {
+  border-color: rgba(245, 158, 11, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.28);
+}
+.feedback-facts {
+  margin: 6px 0 8px; padding: 8px 10px; border-radius: 8px;
+  background: rgba(8, 18, 22, 0.88); border: 1px solid var(--line-bright);
+  font-size: 0.8rem; color: #d5ece4;
+}
+.feedback-facts strong { display: block; margin-bottom: 4px; color: var(--green); font-size: 0.78rem; }
+.feedback-facts ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+
+/* Hide keyboard shortcut keycaps on touch screens */
+@media (hover: none), (pointer: coarse) {
+  kbd { display: none !important; }
+}
+
+/* Enforce >= 12px legible text everywhere and generous 3D room height on phones */
+@media (max-width: 720px) {
+  .guard-console.is-playing { padding: 6px 8px; }
+  .guard-console.is-playing .guard-active { gap: 5px; }
+  .play-topbar { flex-direction: row; align-items: center; gap: 6px; }
+  .play-notice {
+    font-size: 0.75rem; padding: 4px 7px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; min-width: 0;
+  }
+  .play-topbar-btns { gap: 4px; }
+  .play-topbar-btns .btn-chip { padding: 4px 8px; font-size: 0.75rem; }
+  .play-hud { gap: 5px; flex-wrap: nowrap; overflow-x: auto; }
+  .hud-chip, .trust-wrap { font-size: 0.75rem; padding: 3px 7px; white-space: nowrap; }
+  #hud-streak { display: none; }
+  .trust-track { width: 38px; }
+  .room-stage-wrap { flex: 1 1 0; min-height: 160px; }
+  .station-tabs { gap: 4px; }
+  .station-tab { padding: 6px 4px; font-size: 0.75rem; justify-content: center; }
+  .clue-readout { padding: 6px 8px; }
+  .clue-readout strong { font-size: 0.78rem; }
+  .clue-readout p { font-size: 0.78rem; line-height: 1.3; }
+  .verdict-bar .verdict-btn { padding: 8px 6px; }
+  .verdict-bar .verdict-title { font-size: 0.82rem; }
+  .vault-caption { font-size: 0.75rem; }
+  .hero-sub { font-size: 0.78rem; }
+  .eyebrow { font-size: 0.75rem; }
+}
+
+@media (max-height: 440px) and (min-width: 560px) {
+  .play-notice, .hud-chip, .trust-wrap, .station-tab, .clue-readout strong, .clue-readout p, .verdict-bar .verdict-title {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .room-stage-wrap .tutorial-banner {
+    flex-wrap: nowrap; padding: 5px 8px; font-size: 0.75rem; gap: 6px;
+  }
+  .room-stage-wrap .tutorial-banner .btn-chip { padding: 3px 8px; font-size: 0.75rem; flex-shrink: 0; }
+  #hud-case { white-space: nowrap; }
+}
+
+
+/* ==================== STEERING POLISH: 44PX TOUCH TARGETS, 844X390 FILL, REVEAL MOMENT ==================== */
+.feedback-takeaway {
+  margin: 0 0 6px; font-size: 0.95rem; font-weight: 700; color: #f8fafc; line-height: 1.35;
+}
+.case-feedback { animation: revealPop 0.22s ease-out; }
+@keyframes revealPop {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 860px) {
+  .station-tab { min-height: 44px; padding: 8px 6px; }
+  .verdict-bar .verdict-btn { min-height: 44px; }
+}
+
+@media (max-height: 440px) and (min-width: 560px) {
+  .guard-console.is-playing .guard-active {
+    grid-template-columns: 1.08fr 1fr;
+    gap: 6px 10px;
+  }
+  .play-controls-dock {
+    justify-content: center; gap: 10px; padding: 4px 2px;
+  }
+  .station-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .station-tab { min-height: 44px; font-size: 0.84rem; padding: 8px 10px; }
+  .clue-readout { padding: 10px 12px; }
+  .clue-readout strong { font-size: 0.86rem; margin-bottom: 4px; }
+  .clue-readout p { font-size: 0.86rem; line-height: 1.38; }
+  .verdict-bar { gap: 8px; }
+  .verdict-bar .verdict-btn { min-height: 48px; padding: 8px 8px; }
+  .verdict-bar .verdict-title { font-size: 0.88rem; }
 }

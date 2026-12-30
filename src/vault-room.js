@@ -1,558 +1,1585 @@
-// Interactive Illuminated Vault Room Stage for Percolator Watch Night Guard (Round 2).
-// Play happens inside this vault chamber: money visibly moves through the vault door,
-// the tank scale reacts, overhead spotlight tracks the active station, and players
-// inspect 4 physical stations directly by mouse, touch, or keyboard.
+// Real 3D Architectural Vault Room for Percolator Watch (Night Guard).
+// Built with locally vendored Three.js + automatic architectural 2D Canvas fallback
+// when WebGL is disabled or context is lost.
+// Features: render-on-demand, auto quality scaling for phones/software WebGL,
+// animated vault door, size-scaled rolling cash trays, close-up camera inspection,
+// physical glass reserve & balance scale, badge scanner laser, chain log monitor,
+// rotating alarm beacon, and direct 3D raycast picking + bounded drag look.
 
-import { STATIONS, fmtMoney, fmtSignedMoney } from "./guard.js";
+import * as THREE from "../vendor/three.module.min.js";
+import { STATIONS } from "./guard.js";
 
-const TWO_PI = Math.PI * 2;
+function reducedMotionPreferred() {
+  return typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function makeCanvas(w, h, drawFn) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (ctx) drawFn(ctx, w, h);
+  return c;
+}
+
+function createProceduralTextures() {
+  // Brushed dark steel bump map
+  const steelBump = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) {
+      const v = 114 + ((y * 19) % 28);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, w, 1);
+    }
+    for (let i = 0; i < 220; i++) {
+      const x = (i * 73) % w;
+      const y = (i * 41) % h;
+      const len = 30 + (i % 70);
+      const v = 96 + (i % 64);
+      ctx.fillStyle = `rgba(${v},${v},${v},0.32)`;
+      ctx.fillRect(x, y, len, 1);
+    }
+  });
+  const bumpTex = new THREE.CanvasTexture(steelBump);
+  bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
+  bumpTex.repeat.set(2, 2);
+
+  // Architectural poured concrete floor with tile seams
+  const floorCanvas = makeCanvas(512, 512, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, "#24343f");
+    g.addColorStop(0.5, "#1d2b35");
+    g.addColorStop(1, "#263742");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Subtle speckle
+    for (let i = 0; i < 1400; i++) {
+      const x = (i * 197 + 13) % w;
+      const y = (i * 313 + 29) % h;
+      const v = 22 + (i % 20);
+      ctx.fillStyle = `rgba(${v},${v + 8},${v + 12},0.35)`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    // Expansion joint grid
+    ctx.strokeStyle = "rgba(6, 10, 13, 0.75)";
+    ctx.lineWidth = 3;
+    for (let p = 0; p <= w; p += 128) {
+      ctx.beginPath();
+      ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(70, 105, 118, 0.12)";
+    ctx.lineWidth = 1;
+    for (let p = 2; p < w; p += 128) {
+      ctx.beginPath();
+      ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+    }
+  });
+  const floorTex = new THREE.CanvasTexture(floorCanvas);
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
+  floorTex.repeat.set(4, 4);
+  floorTex.colorSpace = THREE.SRGBColorSpace;
+
+  // Fluted dark slate concrete wall
+  const wallCanvas = makeCanvas(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = "#1d2b35";
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      const g = ctx.createLinearGradient(x, 0, x + 16, 0);
+      g.addColorStop(0, "#16222b");
+      g.addColorStop(0.5, "#283a47");
+      g.addColorStop(1, "#16222b");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, 16, h);
+    }
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.fillRect(0, 126, w, 4);
+  });
+  const wallTex = new THREE.CanvasTexture(wallCanvas);
+  wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping;
+  wallTex.repeat.set(5, 2);
+  wallTex.colorSpace = THREE.SRGBColorSpace;
+
+  return { bumpTex, floorTex, wallTex };
+}
+
+function drawReceiptTexture(ctx, w, h, c, inspected) {
+  ctx.fillStyle = "#f2efe6";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#c9c2b0";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+
+  ctx.fillStyle = "#16222b";
+  ctx.fillRect(20, 22, w - 40, 62);
+  ctx.fillStyle = "#ecfdf5";
+  ctx.font = "800 30px ui-monospace, Menlo, monospace";
+  ctx.fillText("RECEIPT", 38, 64);
+
+  if (!c || !inspected) {
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "800 38px system-ui, sans-serif";
+    ctx.fillText("SLIP READY", 36, 210);
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(36, 240, w - 72, 10);
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 28px system-ui, sans-serif";
+    ctx.fillText("Tap to read", 36, 300);
+    return;
+  }
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 24px system-ui, sans-serif";
+  ctx.fillText(c.movementRole || c.headline, 30, 122);
+
+  const rows = [
+    ["BEFORE", c.beforeText, "#1e293b"],
+    ["CHANGE", c.deltaText, c.direction === "in" ? "#047857" : "#b45309"],
+    ["AFTER", c.afterText, "#0f172a"],
+  ];
+  let y = 178;
+  for (const [label, val, col] of rows) {
+    ctx.fillStyle = "#475569";
+    ctx.font = "800 20px ui-monospace, Menlo, monospace";
+    ctx.fillText(label, 30, y);
+    ctx.fillStyle = col;
+    ctx.font = "800 36px ui-monospace, Menlo, monospace";
+    ctx.fillText(val, 30, y + 40);
+    y += 96;
+  }
+}
+
+function drawBadgeTexture(ctx, w, h, c, inspected) {
+  ctx.fillStyle = "#0f1c24";
+  ctx.fillRect(0, 0, w, h);
+
+  const accent = !inspected ? "#38bdf8" : (!c?.badgeReadable ? "#f59e0b" : c?.badgeApproved ? "#2dd4bf" : "#f87171");
+  ctx.fillStyle = "#192a36";
+  ctx.fillRect(12, 12, w - 24, h - 24);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(12, 12, w - 24, h - 24);
+
+  ctx.fillStyle = !inspected ? "#1e3a52" : (!c?.badgeReadable ? "#78350f" : c?.badgeApproved ? "#065f46" : "#7f1d1d");
+  ctx.fillRect(16, 16, w - 32, 56);
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "800 26px ui-monospace, Menlo, monospace";
+  ctx.fillText("BADGE SCAN", 32, 53);
+
+  if (!c || !inspected) {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "800 40px system-ui, sans-serif";
+    ctx.fillText("BADGE", 32, 148);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 26px system-ui, sans-serif";
+    ctx.fillText("Tap to scan", 32, 198);
+    return;
+  }
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 34px system-ui, sans-serif";
+  ctx.fillText(c.badgeName || "Unreadable", 32, 134);
+
+  const statusText = !c.badgeReadable
+    ? "CANNOT READ"
+    : c.badgeApproved ? "ON GUEST LIST" : "NOT ON GUEST LIST";
+  ctx.fillStyle = !c.badgeReadable ? "#fde68a" : c.badgeApproved ? "#6ee7b7" : "#fecaca";
+  ctx.font = "800 24px ui-monospace, Menlo, monospace";
+  ctx.fillText(statusText, 32, 186);
+}
+
+function drawScaleTexture(ctx, w, h, c, inspected) {
+  ctx.fillStyle = "#0c1820";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
+
+  ctx.fillStyle = "#7dd3fc";
+  ctx.font = "800 24px ui-monospace, Menlo, monospace";
+  ctx.fillText("TANK SCALE", 24, 44);
+
+  if (!c || !inspected) {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "800 42px system-ui, sans-serif";
+    ctx.fillText("SCALE", 24, 134);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 26px system-ui, sans-serif";
+    ctx.fillText("Tap to weigh", 24, 186);
+    return;
+  }
+
+  ctx.fillStyle = "#ecfdf5";
+  ctx.font = "800 42px ui-monospace, Menlo, monospace";
+  ctx.fillText(c.scaleText || "", 24, 108);
+
+  const lockBad = c.vaultFrozen;
+  const sealBad = !c.sealIntact;
+
+  ctx.fillStyle = lockBad ? "#7f1d1d" : "#064e3b";
+  ctx.fillRect(22, 128, w - 44, 48);
+  ctx.fillStyle = lockBad ? "#fecaca" : "#6ee7b7";
+  ctx.font = "800 23px ui-monospace, Menlo, monospace";
+  ctx.fillText(lockBad ? "DOOR: FROZEN" : "DOOR: OPEN", 34, 160);
+
+  ctx.fillStyle = sealBad ? "#7f1d1d" : "#064e3b";
+  ctx.fillRect(22, 186, w - 44, 48);
+  ctx.fillStyle = sealBad ? "#fecaca" : "#6ee7b7";
+  ctx.font = "800 23px ui-monospace, Menlo, monospace";
+  ctx.fillText(sealBad ? "CODE: UNLOCKED" : "CODE: SEALED", 34, 218);
+}
+
+function drawMonitorTexture(ctx, w, h, c, inspected) {
+  ctx.fillStyle = "#0a171f";
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = inspected && c && !c.monitorAvailable ? "#f59e0b" : "#2dd4bf";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
+
+  ctx.fillStyle = "#5eead4";
+  ctx.font = "800 26px ui-monospace, Menlo, monospace";
+  ctx.fillText("CHAIN LOG", 26, 48);
+
+  if (!c || !inspected) {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "800 44px system-ui, sans-serif";
+    ctx.fillText("CHAIN LOG", 26, 152);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 28px system-ui, sans-serif";
+    ctx.fillText("Tap to check", 26, 204);
+    return;
+  }
+
+  if (!c.monitorAvailable) {
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = "800 38px ui-monospace, Menlo, monospace";
+    ctx.fillText("OFFLINE", 26, 146);
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "700 24px system-ui, sans-serif";
+    ctx.fillText("Log missing", 26, 198);
+    return;
+  }
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "800 24px ui-monospace, Menlo, monospace";
+  ctx.fillText(c.monitorTimeLabel || "", 26, 102);
+
+  ctx.fillStyle = "#fcd34d";
+  ctx.font = "800 24px ui-monospace, Menlo, monospace";
+  ctx.fillText(c.monitorPrevLabel || "", 26, 158);
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "700 22px ui-monospace, Menlo, monospace";
+  ctx.fillText(c.monitorGapLabel || "", 26, 212);
+}
 
 export class VaultRoomStage {
   constructor(canvas, onSelectStation) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
-    this.onSelectStation = onSelectStation || (() => {});
-    this.reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (canvas) canvas.__vaultRoom = this;
+    this.onSelectStation = onSelectStation;
 
     this.caseObj = null;
-    this.inspected = new Set([STATIONS.RECEIPT]);
-    this.activeStation = STATIONS.RECEIPT;
-    this.hoveredStation = null;
+    this.inspected = new Set();
+    this.selectedStation = null;
+    this.hoverStation = null;
     this.paused = false;
+    this.alarmMode = "clear"; // "clear" | "warn" | "alarm"
+    this.feedbackPulse = 0;   // >0 emerald right, <0 crimson wrong
+    this.shakeTime = 0;
 
-    this.balanceDisplay = 8959.98;
-    this.targetBalance = 8959.98;
-    this.dialAngle = 0;
-    this.targetDial = 0;
-    this.spotX = 0.5;
-    this.targetSpotX = 0.5;
-    this.feedbackFlash = 0; // >0 green right, <0 red wrong
-    this.shake = 0;
-    this.time = 0;
-    this.packets = [];
-    this.hotspots = {};
-    this._raf = null;
-    this._lastTs = 0;
+    // Door & tray animation state
+    this.doorAngle = 0;
+    this.doorTargetAngle = 0;
+    this.wheelAngle = 0;
+    this.trayZ = -2.2;
+    this.trayTargetZ = 0.25;
+    this.traySizeTier = 1;
+    this.receiptLift = 0;
+    this.scanSweep = 0;
 
-    this.bindPointer();
-    this.resize();
+    // Camera state
+    this.camPos = new THREE.Vector3(0, 2.55, 6.2);
+    this.camLook = new THREE.Vector3(0, 1.35, -0.5);
+    this.camTargetPos = new THREE.Vector3(0, 2.55, 6.2);
+    this.camTargetLook = new THREE.Vector3(0, 1.35, -0.5);
+    this.dragYaw = 0;
+    this.dragPitch = 0;
+    this.pointerDown = false;
+    this.pointerMoved = false;
+    this.downX = 0;
+    this.downY = 0;
+
+    // Render-on-demand & performance state
+    this.running = false;
+    this.visible = true;
+    this.rafId = null;
+    this.lastFrameMs = 0;
+    this.idleSeconds = 0;
+    this.needsRender = true;
+    this.slowFrames = 0;
+    this.qualityTier = "high"; // "high" | "medium" | "low"
+    this.rendererMode = "webgl"; // "webgl" | "2d"
+    this.rendererInfo = "uninitialized";
+    this.width = 900;
+    this.height = 460;
+
+    // 2D fallback state
+    this.ctx2d = null;
+    this.hitBoxes2d = {};
+
+    // Bind handlers
+    this._onPointerDown = this._onPointerDown.bind(this);
+    this._onPointerMove = this._onPointerMove.bind(this);
+    this._onPointerUp = this._onPointerUp.bind(this);
+    this._onPointerLeave = this._onPointerLeave.bind(this);
+    this._onResize = this._onResize.bind(this);
+    this._onVisibility = this._onVisibility.bind(this);
+    this._onContextLost = this._onContextLost.bind(this);
+    this._onContextRestored = this._onContextRestored.bind(this);
+    this._frame = this._frame.bind(this);
+
+    this._initRenderer();
+    this._bindEvents();
   }
 
-  bindPointer() {
-    if (!this.canvas) return;
-    const hitTest = (clientX, clientY) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const y = clientY - rect.top;
-      for (const [id, box] of Object.entries(this.hotspots)) {
-        if (x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) {
-          return id;
+  _initRenderer() {
+    const force2d = typeof window !== "undefined" && Boolean(window.__FORCE_2D_FALLBACK__);
+    if (!force2d) {
+      try {
+        const renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas,
+          antialias: true,
+          alpha: false,
+          powerPreference: "high-performance",
+        });
+        const gl = renderer.getContext();
+        if (gl && !gl.isContextLost()) {
+          this.renderer = renderer;
+          this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+          this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          this.renderer.toneMappingExposure = 1.48;
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          this.rendererMode = "webgl";
+
+          const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+          this.rendererInfo = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "WebGL";
+
+          this._buildScene();
+          this._resize();
+          return;
         }
+      } catch (_err) {
+        // Fall through to 2D architectural fallback
       }
-      return null;
+    }
+    this._activate2DFallback();
+  }
+
+  _activate2DFallback() {
+    if (this.renderer) {
+      try { this.renderer.dispose(); } catch (_e) {}
+      this.renderer = null;
+    }
+    this.rendererMode = "2d";
+    this.rendererInfo = "Canvas 2D fallback";
+    this.ctx2d = this.canvas.getContext("2d");
+    this._resize();
+    this.wake();
+  }
+
+  _buildScene() {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f1c24);
+    scene.fog = new THREE.FogExp2(0x0f1c24, 0.03);
+    this.scene = scene;
+
+    this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 40);
+    this.raycaster = new THREE.Raycaster();
+    this.pointerNdc = new THREE.Vector2();
+
+    const { bumpTex, floorTex, wallTex } = createProceduralTextures();
+
+    // Lighting — architectural vault ambiance
+    const hemi = new THREE.HemisphereLight(0xb5e2ee, 0x2a3d4a, 1.38);
+    scene.add(hemi);
+
+    const frontFill = new THREE.DirectionalLight(0xcbe8f5, 0.95);
+    frontFill.position.set(-3.2, 4.2, 5.8);
+    scene.add(frontFill);
+
+    const overhead = new THREE.SpotLight(0xe6faf5, 44, 24, Math.PI * 0.4, 0.45, 1.25);
+    overhead.position.set(0, 6.2, 1.5);
+    overhead.target.position.set(0, 1.0, -1.6);
+    overhead.castShadow = true;
+    overhead.shadow.mapSize.set(1024, 1024);
+    overhead.shadow.bias = -0.0005;
+    scene.add(overhead, overhead.target);
+    this.overheadLight = overhead;
+
+    // Warm desk lamp light
+    const deskLamp = new THREE.PointLight(0xffdca8, 12.5, 11, 1.4);
+    deskLamp.position.set(-0.3, 2.2, 3.1);
+    scene.add(deskLamp);
+
+    // Subtle emerald vault rim light
+    const vaultRim = new THREE.PointLight(0x34d399, 10.0, 11, 1.4);
+    vaultRim.position.set(0, 2.3, -2.5);
+    scene.add(vaultRim);
+    this.vaultRimLight = vaultRim;
+
+    // Shared materials
+    const steelDark = new THREE.MeshStandardMaterial({
+      color: 0x354b59, metalness: 0.74, roughness: 0.34, bumpMap: bumpTex, bumpScale: 0.015,
+    });
+    const steelBright = new THREE.MeshStandardMaterial({
+      color: 0x89a4b5, metalness: 0.82, roughness: 0.24, bumpMap: bumpTex, bumpScale: 0.01,
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xc59746, metalness: 0.85, roughness: 0.28,
+    });
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: floorTex, roughness: 0.72, metalness: 0.14,
+    });
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: wallTex, roughness: 0.78, metalness: 0.18,
+    });
+    const deskMat = new THREE.MeshStandardMaterial({
+      color: 0x263642, roughness: 0.52, metalness: 0.22,
+    });
+
+    // === 1. ROOM SHELL ===
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 7), wallMat);
+    backWall.position.set(0, 3.5, -3.4);
+    backWall.receiveShadow = true;
+    scene.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), wallMat);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.position.set(-5.2, 3.5, 1.5);
+    scene.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), wallMat);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.position.set(5.2, 3.5, 1.5);
+    scene.add(rightWall);
+
+    // Floor rails leading from vault door to desk
+    for (const rx of [-0.55, 0.55]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 6.2), steelBright);
+      rail.position.set(rx, 0.02, -0.4);
+      rail.receiveShadow = true;
+      scene.add(rail);
+    }
+
+    // === 2. HEAVY VAULT DOOR & ARCHWAY (Center Back) ===
+    const archGroup = new THREE.Group();
+    archGroup.position.set(0, 1.85, -3.15);
+    scene.add(archGroup);
+
+    const frameOuter = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.22, 16, 48), steelDark);
+    frameOuter.castShadow = true;
+    frameOuter.receiveShadow = true;
+    archGroup.add(frameOuter);
+
+    // Luminous interior vault chamber recess with inner safe racks
+    const recess = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.48, 1.48, 1.1, 36),
+      new THREE.MeshStandardMaterial({ color: 0x0a1c22, emissive: 0x062925, emissiveIntensity: 0.65, roughness: 0.7, metalness: 0.25 })
+    );
+    recess.rotation.x = Math.PI / 2;
+    recess.position.z = -0.45;
+    archGroup.add(recess);
+
+    // Inner vault steel shelving bars visible when heavy door swings open
+    for (let sy = -0.65; sy <= 0.65; sy += 0.42) {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.05, 0.18), steelBright);
+      shelf.position.set(0, sy, -0.58);
+      archGroup.add(shelf);
+    }
+
+    // Architectural vertical wall light strips flanking the vault arch
+    const sconceMat = new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.55 });
+    for (const sx of [-2.18, 2.18]) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.8, 0.22), steelDark);
+      pilaster.position.set(sx, 0.55, -0.1);
+      archGroup.add(pilaster);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 3.6, 0.04), sconceMat);
+      strip.position.set(sx, 0.55, 0.03);
+      archGroup.add(strip);
+    }
+
+    // Warm interior vault lamp
+    const innerVaultLight = new THREE.PointLight(0x34d399, 7.5, 6, 1.5);
+    innerVaultLight.position.set(0.25, 0.35, -0.15);
+    archGroup.add(innerVaultLight);
+
+    // Glowing ring around archway
+    this.archGlowMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.4, roughness: 0.2,
+    });
+    const archRing = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.035, 12, 48), this.archGlowMat);
+    archRing.position.z = 0.15;
+    archGroup.add(archRing);
+
+    // Hinged heavy vault door pivot on left side
+    this.doorPivot = new THREE.Group();
+    this.doorPivot.position.set(-1.45, 0, 0.12);
+    archGroup.add(this.doorPivot);
+
+    const doorDisk = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.45, 0.26, 36), steelDark);
+    doorDisk.rotation.x = Math.PI / 2;
+    doorDisk.position.set(1.45, 0, 0);
+    doorDisk.castShadow = true;
+    this.doorPivot.add(doorDisk);
+
+    const doorRim = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 12, 36), steelBright);
+    doorRim.position.set(1.45, 0, 0.13);
+    this.doorPivot.add(doorRim);
+
+    // Locking bolts around door perimeter
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.22, 10), steelBright);
+      bolt.rotation.z = ang - Math.PI / 2;
+      bolt.position.set(1.45 + Math.cos(ang) * 1.32, Math.sin(ang) * 1.32, 0.05);
+      this.doorPivot.add(bolt);
+    }
+
+    // Rotating handwheel
+    this.doorWheel = new THREE.Group();
+    this.doorWheel.position.set(1.45, 0, 0.22);
+    this.doorPivot.add(this.doorWheel);
+
+    const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.055, 12, 32), steelBright);
+    this.doorWheel.add(wheelRing);
+    for (let i = 0; i < 4; i++) {
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.12, 10), steelBright);
+      spoke.rotation.z = (i * Math.PI) / 4;
+      this.doorWheel.add(spoke);
+    }
+    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 18), brassMat);
+    wheelHub.rotation.x = Math.PI / 2;
+    this.doorWheel.add(wheelHub);
+
+    // === 3. ALARM LAMP (Above vault arch) ===
+    const alarmGroup = new THREE.Group();
+    alarmGroup.position.set(0, 3.88, -2.95);
+    scene.add(alarmGroup);
+
+    const alarmBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.16, 18), steelDark);
+    alarmGroup.add(alarmBase);
+    this.alarmDomeMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.2, transparent: true, opacity: 0.88, roughness: 0.15,
+    });
+    const alarmDome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), this.alarmDomeMat);
+    alarmDome.position.y = 0.12;
+    alarmGroup.add(alarmDome);
+
+    this.alarmLight = new THREE.PointLight(0x10b981, 3.5, 10, 1.8);
+    this.alarmLight.position.set(0, 0.18, 0.35);
+    alarmGroup.add(this.alarmLight);
+
+    // === 4. ROLLING CASH TRAY CART (Moves in & out by movement size) ===
+    this.trayGroup = new THREE.Group();
+    this.trayGroup.position.set(0, 0.04, -2.0);
+    scene.add(this.trayGroup);
+
+    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.12, 1.05), steelDark);
+    cartDeck.position.y = 0.16;
+    cartDeck.castShadow = true;
+    cartDeck.receiveShadow = true;
+    this.trayGroup.add(cartDeck);
+
+    // Cart wheels
+    for (const wx of [-0.55, 0.55]) {
+      for (const wz of [-0.36, 0.36]) {
+        const wMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 14), steelBright);
+        wMesh.rotation.z = Math.PI / 2;
+        wMesh.position.set(wx, 0.1, wz);
+        this.trayGroup.add(wMesh);
+      }
+    }
+
+    // Cash bundle stack container (rebuilt by size tier)
+    this.cashStacks = new THREE.Group();
+    this.cashStacks.position.y = 0.22;
+    this.trayGroup.add(this.cashStacks);
+    this.cashBundleMat = new THREE.MeshStandardMaterial({
+      color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.35, roughness: 0.55,
+    });
+    this.cashBandMat = new THREE.MeshStandardMaterial({
+      color: 0xeab308, roughness: 0.4, metalness: 0.35,
+    });
+    this._rebuildCashBundles(1);
+
+    // === 5. GUARD DESK (Foreground) ===
+    const deskGroup = new THREE.Group();
+    deskGroup.position.set(0, 0, 2.55);
+    scene.add(deskGroup);
+
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.35), deskMat);
+    deskTop.position.set(0, 0.96, 0);
+    deskTop.receiveShadow = true;
+    deskTop.castShadow = true;
+    deskGroup.add(deskTop);
+
+    const deskTrim = new THREE.Mesh(new THREE.BoxGeometry(4.44, 0.04, 1.38), steelBright);
+    deskTrim.position.set(0, 0.88, 0);
+    deskGroup.add(deskTrim);
+
+    const deskBase = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.88, 1.15), steelDark);
+    deskBase.position.set(0, 0.44, 0);
+    deskGroup.add(deskBase);
+
+    // Interactive pick targets & halo rings
+    this.pickables = [];
+    this.stationHalos = {};
+
+    const addHalo = (station, parent, radius, x, y, z, rotX = -Math.PI / 2) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, transparent: true, opacity: 0.42, side: THREE.DoubleSide,
+      });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.82, radius, 32), mat);
+      ring.rotation.x = rotX;
+      ring.position.set(x, y, z);
+      parent.add(ring);
+      this.stationHalos[station] = { mesh: ring, mat };
     };
 
-    this.canvas.addEventListener("pointermove", (e) => {
-      const hit = hitTest(e.clientX, e.clientY);
-      this.hoveredStation = hit;
-      this.canvas.style.cursor = hit ? "pointer" : "default";
-    });
+    const registerPick = (station, mesh) => {
+      mesh.userData.station = station;
+      this.pickables.push(mesh);
+    };
 
-    this.canvas.addEventListener("pointerleave", () => {
-      this.hoveredStation = null;
-      this.canvas.style.cursor = "default";
-    });
+    // === STATION A: RECEIPT CLIPBOARD (Right-center of desk) ===
+    this.receiptGroup = new THREE.Group();
+    this.receiptGroup.position.set(0.72, 1.04, 0.05);
+    this.receiptGroup.rotation.y = -0.14;
+    deskGroup.add(this.receiptGroup);
 
-    this.canvas.addEventListener("pointerdown", (e) => {
-      const hit = hitTest(e.clientX, e.clientY);
-      if (hit) {
-        e.preventDefault();
-        this.onSelectStation(hit);
-      }
+    const boardMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.76, 0.03, 0.94),
+      new THREE.MeshStandardMaterial({ color: 0x2c363f, roughness: 0.65 })
+    );
+    this.receiptGroup.add(boardMesh);
+    const clipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.09), brassMat);
+    clipMesh.position.set(0, 0.03, -0.4);
+    this.receiptGroup.add(clipMesh);
+
+    this.receiptCanvas = document.createElement("canvas");
+    this.receiptCanvas.width = 384;
+    this.receiptCanvas.height = 480;
+    this.receiptTex = new THREE.CanvasTexture(this.receiptCanvas);
+    this.receiptTex.colorSpace = THREE.SRGBColorSpace;
+    const paperMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.68, 0.84),
+      new THREE.MeshStandardMaterial({ map: this.receiptTex, roughness: 0.75 })
+    );
+    paperMesh.rotation.x = -Math.PI / 2;
+    paperMesh.position.set(0, 0.022, 0.02);
+    this.receiptGroup.add(paperMesh);
+
+    const receiptHit = new THREE.Mesh(
+      new THREE.BoxGeometry(1.05, 0.45, 1.15),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    receiptHit.position.set(0, 0.16, 0);
+    this.receiptGroup.add(receiptHit);
+    registerPick(STATIONS.RECEIPT, receiptHit);
+    addHalo(STATIONS.RECEIPT, deskGroup, 0.58, 0.72, 1.036, 0.05);
+
+    // === STATION B: BADGE SCANNER (Left-center of desk) ===
+    this.badgeGroup = new THREE.Group();
+    this.badgeGroup.position.set(-0.92, 1.04, 0.02);
+    this.badgeGroup.rotation.y = 0.22;
+    deskGroup.add(this.badgeGroup);
+
+    const scannerBody = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 0.76), steelDark);
+    scannerBody.position.y = 0.08;
+    scannerBody.castShadow = true;
+    this.badgeGroup.add(scannerBody);
+
+    this.badgeCanvas = document.createElement("canvas");
+    this.badgeCanvas.width = 384;
+    this.badgeCanvas.height = 256;
+    this.badgeTex = new THREE.CanvasTexture(this.badgeCanvas);
+    this.badgeTex.colorSpace = THREE.SRGBColorSpace;
+    const badgeCard = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.76, 0.5),
+      new THREE.MeshStandardMaterial({ map: this.badgeTex, roughness: 0.35, metalness: 0.1 })
+    );
+    badgeCard.rotation.x = -Math.PI / 2 + 0.22;
+    badgeCard.position.set(0, 0.22, -0.02);
+    this.badgeGroup.add(badgeCard);
+
+    // Sweeping laser bar
+    this.laserBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.78, 0.015, 0.025),
+      new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.0 })
+    );
+    this.laserBar.position.set(0, 0.28, 0);
+    this.badgeGroup.add(this.laserBar);
+
+    const badgeHit = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.55, 1.0),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    badgeHit.position.set(0, 0.22, 0);
+    this.badgeGroup.add(badgeHit);
+    registerPick(STATIONS.BADGE, badgeHit);
+    addHalo(STATIONS.BADGE, this.badgeGroup, 0.6, 0, 0.015, 0);
+
+    // === STATION C: PHYSICAL GLASS RESERVE & BRASS SCALE (Right side of room) ===
+    this.scaleGroup = new THREE.Group();
+    this.scaleGroup.position.set(2.55, 0, -1.05);
+    this.scaleGroup.rotation.y = -0.35;
+    scene.add(this.scaleGroup);
+
+    const scaleBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.06, 0.42, 28), steelDark);
+    scaleBase.position.y = 0.21;
+    scaleBase.castShadow = true;
+    scaleBase.receiveShadow = true;
+    this.scaleGroup.add(scaleBase);
+
+    const brassCollar = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.06, 12, 32), brassMat);
+    brassCollar.rotation.x = Math.PI / 2;
+    brassCollar.position.y = 0.44;
+    this.scaleGroup.add(brassCollar);
+
+    // Glass cylinder tank
+    const tankGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.72, 0.72, 2.35, 28, 1, true),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xa7f3d0, transparent: true, opacity: 0.24, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide,
+      })
+    );
+    tankGlass.position.y = 1.62;
+    this.scaleGroup.add(tankGlass);
+
+    const tankCap = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.16, 28), steelBright);
+    tankCap.position.y = 2.84;
+    this.scaleGroup.add(tankCap);
+
+    // Glowing USDC liquid column inside glass tank
+    this.liquidMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.85, roughness: 0.25, transparent: true, opacity: 0.82,
     });
+    this.liquidMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.0, 24), this.liquidMat);
+    this.liquidMesh.position.y = 0.96;
+    this.scaleGroup.add(this.liquidMesh);
+
+    // Lower-front console: digital readout on left, brass dial on right -> upper glass liquid level is 100% clear!
+    const panelBacking = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.72, 0.12), steelDark);
+    panelBacking.position.set(-0.24, 0.52, 0.94);
+    panelBacking.rotation.x = -0.14;
+    this.scaleGroup.add(panelBacking);
+
+    this.scaleCanvas = document.createElement("canvas");
+    this.scaleCanvas.width = 384;
+    this.scaleCanvas.height = 256;
+    this.scaleTex = new THREE.CanvasTexture(this.scaleCanvas);
+    this.scaleTex.colorSpace = THREE.SRGBColorSpace;
+    const scaleScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.02, 0.62),
+      new THREE.MeshBasicMaterial({ map: this.scaleTex })
+    );
+    scaleScreen.position.set(-0.24, 0.53, 1.01);
+    scaleScreen.rotation.x = -0.14;
+    this.scaleGroup.add(scaleScreen);
+
+    // Mechanical brass balance dial mounted cleanly beside the readout (never blocking the glass liquid!)
+    const dialRim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.03, 12, 28), brassMat);
+    dialRim.position.set(0.62, 0.58, 0.86);
+    this.scaleGroup.add(dialRim);
+    const dialFace = new THREE.Mesh(
+      new THREE.CircleGeometry(0.18, 24),
+      new THREE.MeshBasicMaterial({ color: 0x0b161c })
+    );
+    dialFace.position.set(0.62, 0.58, 0.855);
+    this.scaleGroup.add(dialFace);
+    this.scaleNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.16, 0.02), brassMat);
+    this.scaleNeedle.position.set(0.62, 0.58, 0.875);
+    this.scaleGroup.add(this.scaleNeedle);
+
+    const scaleHit = new THREE.Mesh(
+      new THREE.BoxGeometry(1.85, 3.0, 1.85),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    scaleHit.position.set(0, 1.5, 0.15);
+    this.scaleGroup.add(scaleHit);
+    registerPick(STATIONS.SCALE, scaleHit);
+    addHalo(STATIONS.SCALE, this.scaleGroup, 1.15, 0, 0.03, 0);
+
+    // === STATION D: WALL CHAIN LOG MONITOR (Left side of room) ===
+    this.monitorGroup = new THREE.Group();
+    this.monitorGroup.position.set(-2.55, 2.05, -1.15);
+    this.monitorGroup.rotation.y = 0.42;
+    scene.add(this.monitorGroup);
+
+    const monStand = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 2.05, 12), steelDark);
+    monStand.position.set(0, -1.02, -0.18);
+    this.monitorGroup.add(monStand);
+
+    const monCase = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.18, 0.18), steelDark);
+    monCase.castShadow = true;
+    this.monitorGroup.add(monCase);
+
+    this.monitorCanvas = document.createElement("canvas");
+    this.monitorCanvas.width = 448;
+    this.monitorCanvas.height = 288;
+    this.monitorTex = new THREE.CanvasTexture(this.monitorCanvas);
+    this.monitorTex.colorSpace = THREE.SRGBColorSpace;
+    const monScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.56, 1.02),
+      new THREE.MeshBasicMaterial({ map: this.monitorTex })
+    );
+    monScreen.position.z = 0.1;
+    this.monitorGroup.add(monScreen);
+
+    const monHit = new THREE.Mesh(
+      new THREE.BoxGeometry(1.95, 1.45, 0.65),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    this.monitorGroup.add(monHit);
+    registerPick(STATIONS.MONITOR, monHit);
+    addHalo(STATIONS.MONITOR, this.monitorGroup, 0.92, 0, -2.01, -0.15);
+
+    this._redrawAllTextures();
+    this._updateCameraPreset();
   }
 
-  resize() {
-    if (!this.canvas) return;
-    const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(260, Math.round(rect.width || 720));
-    const h = Math.max(155, Math.round(rect.height || 260));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
-      this.canvas.width = Math.round(w * dpr);
-      this.canvas.height = Math.round(h * dpr);
+  _rebuildCashBundles(tier) {
+    if (!this.cashStacks) return;
+    while (this.cashStacks.children.length > 0) {
+      this.cashStacks.remove(this.cashStacks.children[0]);
     }
-    this.w = w;
-    this.h = h;
-    this.dpr = dpr;
+    const counts = [1, 3, 6, 12][Math.max(0, Math.min(3, tier))] || 3;
+    const geo = new THREE.BoxGeometry(0.32, 0.12, 0.18);
+    const bandGeo = new THREE.BoxGeometry(0.08, 0.126, 0.186);
+
+    for (let i = 0; i < counts; i++) {
+      const col = i % 3;
+      const row = Math.floor(i / 3) % 2;
+      const layer = Math.floor(i / 6);
+      const bundle = new THREE.Mesh(geo, this.cashBundleMat);
+      bundle.position.set((col - 1) * 0.36, 0.06 + layer * 0.13, (row - 0.5) * 0.24);
+      bundle.castShadow = true;
+      const band = new THREE.Mesh(bandGeo, this.cashBandMat);
+      bundle.add(band);
+      this.cashStacks.add(bundle);
+    }
   }
 
-  setCase(caseObj, inspectedSet, activeStation) {
-    const isNew = !this.caseObj || !caseObj || this.caseObj.id !== caseObj.id;
+  _redrawAllTextures() {
+    if (this.rendererMode !== "webgl") return;
+    const c = this.caseObj;
+
+    const rCtx = this.receiptCanvas.getContext("2d");
+    if (rCtx) drawReceiptTexture(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, this.inspected.has(STATIONS.RECEIPT));
+    this.receiptTex.needsUpdate = true;
+
+    const bCtx = this.badgeCanvas.getContext("2d");
+    if (bCtx) drawBadgeTexture(bCtx, this.badgeCanvas.width, this.badgeCanvas.height, c, this.inspected.has(STATIONS.BADGE));
+    this.badgeTex.needsUpdate = true;
+
+    const sCtx = this.scaleCanvas.getContext("2d");
+    if (sCtx) drawScaleTexture(sCtx, this.scaleCanvas.width, this.scaleCanvas.height, c, this.inspected.has(STATIONS.SCALE));
+    this.scaleTex.needsUpdate = true;
+
+    const mCtx = this.monitorCanvas.getContext("2d");
+    if (mCtx) drawMonitorTexture(mCtx, this.monitorCanvas.width, this.monitorCanvas.height, c, this.inspected.has(STATIONS.MONITOR));
+    this.monitorTex.needsUpdate = true;
+
+    // Update glass reserve liquid level proportional to balance
+    if (this.liquidMesh && c) {
+      const ratio = Math.max(0.18, Math.min(0.95, (c.scaleUsd || 8000) / 11000));
+      const h = 2.15 * ratio;
+      this.liquidMesh.scale.y = h;
+      this.liquidMesh.position.y = 0.45 + h / 2;
+      if (c.vaultFrozen && this.inspected.has(STATIONS.SCALE)) {
+        this.liquidMat.color.setHex(0xef4444);
+        this.liquidMat.emissive.setHex(0x991b1b);
+      } else {
+        this.liquidMat.color.setHex(0x10b981);
+        this.liquidMat.emissive.setHex(0x059669);
+      }
+    }
+  }
+
+  _updateCameraPreset() {
+    const aspect = this.width / Math.max(1, this.height);
+    const isPortrait = aspect < 0.85;
+    const isWide = aspect > 1.75;
+
+    if (this.camera) {
+      this.camera.fov = isPortrait ? 62 : isWide ? 40 : 44;
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+    }
+
+    // On narrow portrait phones, pull station positions slightly inward so all 4 stations stay 100% framed
+    if (this.monitorGroup && this.scaleGroup) {
+      const sideX = isPortrait ? 2.05 : 2.55;
+      this.monitorGroup.position.x = -sideX;
+      this.scaleGroup.position.x = sideX;
+    }
+
+    const st = this.selectedStation;
+    if (st === STATIONS.RECEIPT) {
+      this.camTargetPos.set(0.84, 2.06, isPortrait ? 3.92 : 3.38);
+      this.camTargetLook.set(0.72, 1.18, 2.55);
+    } else if (st === STATIONS.BADGE) {
+      this.camTargetPos.set(-1.08, 1.96, isPortrait ? 3.95 : 3.38);
+      this.camTargetLook.set(-0.92, 1.24, 2.55);
+    } else if (st === STATIONS.SCALE) {
+      const sx = isPortrait ? 2.05 : 2.55;
+      this.camTargetPos.set(sx - 0.95, 1.72, isPortrait ? 3.15 : 2.25);
+      this.camTargetLook.set(sx, 1.38, -0.95);
+    } else if (st === STATIONS.MONITOR) {
+      const mx = isPortrait ? -2.05 : -2.55;
+      this.camTargetPos.set(mx + 0.9, 2.1, isPortrait ? 2.55 : 1.65);
+      this.camTargetLook.set(mx, 2.05, -1.15);
+    } else {
+      // Overview framing — full room with all 4 stations clearly visible
+      this.camTargetPos.set(0, isPortrait ? 3.18 : 2.58, isPortrait ? 8.85 : 6.18);
+      this.camTargetLook.set(0, isPortrait ? 1.52 : 1.38, -0.55);
+    }
+  }
+
+  // === PUBLIC API ===
+  setCase(caseObj, inspectedSet = new Set()) {
     this.caseObj = caseObj;
-    this.inspected = new Set(inspectedSet || [STATIONS.RECEIPT]);
-    this.setActiveStation(activeStation || STATIONS.RECEIPT);
+    this.inspected = new Set(inspectedSet);
+    this.selectedStation = null;
+    this.alarmMode = "clear";
+    this.feedbackPulse = 0;
 
     if (caseObj) {
-      this.targetBalance = caseObj.scaleUsd;
-      if (isNew) {
-        this.balanceDisplay = caseObj.beforeUsd;
-        this.targetDial += caseObj.direction === "in" ? 1.4 : -1.6;
-        this.spawnPackets(caseObj.direction, Math.abs(caseObj.deltaUsd));
+      const absAmt = Math.abs(Number(caseObj.deltaUsd) || 0);
+      this.traySizeTier = absAmt >= 500 ? 3 : absAmt >= 50 ? 2 : absAmt >= 5 ? 1 : 0;
+      this._rebuildCashBundles(this.traySizeTier);
+
+      // Door opens wide for delivery; cart rolls IN for deposits, OUT for withdrawals
+      this.doorTargetAngle = -0.82;
+      if (caseObj.direction === "in") {
+        this.trayZ = 1.35;
+        this.trayTargetZ = -1.65;
+      } else {
+        this.trayZ = -2.35;
+        this.trayTargetZ = 0.45;
       }
+    } else {
+      this.doorTargetAngle = 0;
+      this.trayTargetZ = -2.0;
     }
-    if (this.reducedMotion) {
-      this.balanceDisplay = this.targetBalance;
-      this.render();
-    }
+
+    this._redrawAllTextures();
+    this._updateCameraPreset();
+    this.wake();
   }
 
-  setActiveStation(station) {
-    this.activeStation = station;
-    const mapX = {
-      [STATIONS.RECEIPT]: 0.22,
-      [STATIONS.BADGE]: 0.22,
-      [STATIONS.SCALE]: 0.80,
-      [STATIONS.CAMERA]: 0.78,
-    };
-    this.targetSpotX = mapX[station] ?? 0.5;
-    if (this.reducedMotion) {
-      this.spotX = this.targetSpotX;
-      this.render();
+  setInspected(inspectedSet, selectedStation = null) {
+    const newlySelected = selectedStation && selectedStation !== this.selectedStation;
+    this.inspected = new Set(inspectedSet);
+    this.selectedStation = selectedStation;
+    if (newlySelected && selectedStation === STATIONS.BADGE) {
+      this.scanSweep = 1.0;
     }
+    this._redrawAllTextures();
+    this._updateCameraPreset();
+    this.wake();
+  }
+
+  focusOverview() {
+    this.selectedStation = null;
+    this.dragYaw = 0;
+    this.dragPitch = 0;
+    this._updateCameraPreset();
+    this.wake();
+  }
+
+  triggerFeedback(correct) {
+    if (correct) {
+      this.feedbackPulse = 1.0;
+      this.alarmMode = "clear";
+      this.doorTargetAngle = 0; // Door closes cleanly
+    } else {
+      this.feedbackPulse = -1.0;
+      this.alarmMode = "alarm";
+      this.shakeTime = reducedMotionPreferred() ? 0 : 0.45;
+    }
+    this.wake();
   }
 
   setPaused(paused) {
     this.paused = Boolean(paused);
-    if (this.reducedMotion) this.render();
+    this.wake();
   }
 
-  triggerFeedback(correct) {
-    this.feedbackFlash = correct ? 1 : -1;
-    this.shake = correct || this.reducedMotion ? 0 : 1;
-    if (this.reducedMotion) this.render();
-  }
-
-  spawnPackets(direction, amountUsd) {
-    if (this.reducedMotion) return;
-    const n = Math.min(20, Math.max(7, Math.round(Math.log10(amountUsd + 2) * 7)));
-    for (let i = 0; i < n; i++) {
-      this.packets.push({
-        dir: direction,
-        t: -i * 0.045,
-        speed: 0.95 + Math.random() * 0.45,
-        arc: (Math.random() - 0.5) * 28,
-        r: 2.2 + Math.random() * 2.4,
-      });
-    }
-  }
-
-  start() {
-    if (this.reducedMotion) {
-      this.balanceDisplay = this.targetBalance;
-      this.render();
-      return;
-    }
-    if (this._raf) return;
-    const tick = (ts) => {
-      const dt = Math.min(0.05, this._lastTs ? (ts - this._lastTs) / 1000 : 0.016);
-      this._lastTs = ts;
-      if (!this.paused) this.update(dt);
-      this.render();
-      this._raf = requestAnimationFrame(tick);
+  getTelemetry() {
+    return {
+      rendererMode: this.rendererMode,
+      rendererInfo: this.rendererInfo,
+      qualityTier: this.qualityTier,
+      selectedStation: this.selectedStation,
+      width: this.width,
+      height: this.height,
     };
-    this._raf = requestAnimationFrame(tick);
-  }
-
-  stop() {
-    if (this._raf) {
-      cancelAnimationFrame(this._raf);
-      this._raf = null;
-    }
-  }
-
-  update(dt) {
-    this.time += dt;
-    this.balanceDisplay += (this.targetBalance - this.balanceDisplay) * Math.min(1, dt * 5.2);
-    this.dialAngle += (this.targetDial - this.dialAngle) * Math.min(1, dt * 4.5);
-    this.spotX += (this.targetSpotX - this.spotX) * Math.min(1, dt * 6);
-    if (this.feedbackFlash > 0) this.feedbackFlash = Math.max(0, this.feedbackFlash - dt * 1.4);
-    else if (this.feedbackFlash < 0) this.feedbackFlash = Math.min(0, this.feedbackFlash + dt * 1.2);
-    this.shake = Math.max(0, this.shake - dt * 3.8);
-
-    for (let i = this.packets.length - 1; i >= 0; i--) {
-      this.packets[i].t += dt * this.packets[i].speed;
-      if (this.packets[i].t > 1.1) this.packets.splice(i, 1);
-    }
   }
 
   render() {
-    this.resize();
-    const g = this.ctx;
-    const w = this.w;
-    const h = this.h;
-    const compact = w < 520 || h < 190;
+    this._resize();
+    this.wake();
+  }
+
+  start() {
+    this.running = true;
+    this.wake();
+  }
+
+  stop() {
+    this.running = false;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  wake() {
+    this.idleSeconds = 0;
+    this.needsRender = true;
+    if (this.running && this.visible && !document.hidden && !this.rafId) {
+      this.lastFrameMs = performance.now();
+      this.rafId = requestAnimationFrame(this._frame);
+    }
+  }
+
+  // === EVENTS ===
+  _bindEvents() {
+    this.canvas.addEventListener("pointerdown", this._onPointerDown);
+    window.addEventListener("pointermove", this._onPointerMove);
+    window.addEventListener("pointerup", this._onPointerUp);
+    this.canvas.addEventListener("pointerleave", this._onPointerLeave);
+    window.addEventListener("resize", this._onResize);
+    document.addEventListener("visibilitychange", this._onVisibility);
+    this.canvas.addEventListener("webglcontextlost", this._onContextLost, false);
+    this.canvas.addEventListener("webglcontextrestored", this._onContextRestored, false);
+
+    if (typeof ResizeObserver !== "undefined") {
+      this._ro = new ResizeObserver(() => this._resize());
+      this._ro.observe(this.canvas);
+    }
+    if (typeof IntersectionObserver !== "undefined") {
+      this._io = new IntersectionObserver((entries) => {
+        const entry = entries[0];
+        this.visible = entry ? entry.isIntersecting : true;
+        if (this.visible) this.wake();
+        else if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+      }, { threshold: 0.02 });
+      this._io.observe(this.canvas);
+    }
+  }
+
+  _onContextLost(e) {
+    e.preventDefault();
+    this._activate2DFallback();
+  }
+
+  _onContextRestored() {
+    this._initRenderer();
+    this.wake();
+  }
+
+  _onVisibility() {
+    if (document.hidden) {
+      if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+    } else {
+      this.wake();
+    }
+  }
+
+  _onResize() {
+    this._resize();
+  }
+
+  _resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(240, Math.round(rect.width || this.canvas.clientWidth || 720));
+    const h = Math.max(180, Math.round(rect.height || this.canvas.clientHeight || 360));
+    if (w === this.width && h === this.height && this.rendererMode === "webgl" && this.renderer) {
+      return;
+    }
+    this.width = w;
+    this.height = h;
+    const isPhone = w <= 720 || h <= 480;
+    const maxDpr = this.qualityTier === "low" ? 1 : (isPhone ? 1.5 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+
+    if (this.rendererMode === "webgl" && this.renderer) {
+      this.renderer.setPixelRatio(dpr);
+      this.renderer.setSize(w, h, false);
+      this._updateCameraPreset();
+    } else if (this.ctx2d) {
+      this.canvas.width = Math.round(w * dpr);
+      this.canvas.height = Math.round(h * dpr);
+      this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    this.wake();
+  }
+
+  _pickAtClient(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    if (this.rendererMode === "2d") {
+      for (const [st, b] of Object.entries(this.hitBoxes2d)) {
+        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return st;
+      }
+      return null;
+    }
+
+    if (!this.camera || !this.raycaster) return null;
+    this.pointerNdc.x = (x / Math.max(1, rect.width)) * 2 - 1;
+    this.pointerNdc.y = -(y / Math.max(1, rect.height)) * 2 + 1;
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.pickables, false);
+    return hits.length > 0 ? hits[0].object.userData.station : null;
+  }
+
+  _onPointerDown(e) {
+    if (this.paused) return;
+    this.pointerDown = true;
+    this.pointerMoved = false;
+    this.downX = e.clientX;
+    this.downY = e.clientY;
+    this.wake();
+  }
+
+  _onPointerMove(e) {
+    if (this.paused) return;
+    if (this.pointerDown) {
+      const dx = e.clientX - this.downX;
+      const dy = e.clientY - this.downY;
+      if (Math.hypot(dx, dy) > 8) {
+        this.pointerMoved = true;
+        this.dragYaw = Math.max(-0.26, Math.min(0.26, this.dragYaw - e.movementX * 0.0022));
+        this.dragPitch = Math.max(-0.12, Math.min(0.12, this.dragPitch - e.movementY * 0.0018));
+        this.wake();
+      }
+      return;
+    }
+    const rect = this.canvas.getBoundingClientRect();
+    if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+      const st = this._pickAtClient(e.clientX, e.clientY);
+      if (st !== this.hoverStation) {
+        this.hoverStation = st;
+        this.canvas.style.cursor = st ? "pointer" : "grab";
+        this.wake();
+      }
+    }
+  }
+
+  _onPointerUp(e) {
+    if (!this.pointerDown) return;
+    this.pointerDown = false;
+    if (!this.pointerMoved) {
+      const st = this._pickAtClient(e.clientX, e.clientY);
+      if (st) {
+        if (typeof this.onSelectStation === "function") this.onSelectStation(st);
+      } else if (this.selectedStation) {
+        this.focusOverview();
+      }
+    }
+    this.wake();
+  }
+
+  _onPointerLeave() {
+    this.hoverStation = null;
+    this.canvas.style.cursor = "default";
+  }
+
+  // === MAIN LOOP (RENDER-ON-DEMAND + AUTO QUALITY) ===
+  _frame(nowMs) {
+    this.rafId = null;
+    if (!this.running || !this.visible || document.hidden) return;
+
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
+    const rawMs = nowMs - this.lastFrameMs;
+    this.lastFrameMs = nowMs;
+
+    // Auto quality reduction on slow devices / software WebGL
+    if (this.rendererMode === "webgl" && rawMs > 44 && rawMs < 500) {
+      this.slowFrames++;
+      if (this.slowFrames === 10 && this.qualityTier === "high") {
+        this.qualityTier = "medium";
+        if (this.renderer) {
+          this.renderer.shadowMap.enabled = false;
+          this.renderer.setPixelRatio(1);
+        }
+      } else if (this.slowFrames === 22 && this.qualityTier === "medium") {
+        this.qualityTier = "low";
+        if (this.renderer) this.renderer.setPixelRatio(1);
+      }
+    } else if (rawMs < 30 && this.slowFrames > 0) {
+      this.slowFrames--;
+    }
+
+    const activeMotion = this._stepAnimation(dt, nowMs * 0.001);
+
+    if (this.rendererMode === "webgl" && this.renderer) {
+      this.renderer.render(this.scene, this.camera);
+    } else if (this.ctx2d) {
+      this._render2D(nowMs * 0.001);
+    }
+
+    if (activeMotion || this.needsRender) {
+      this.needsRender = false;
+      if (!activeMotion) this.idleSeconds += dt;
+      else this.idleSeconds = 0;
+      if (this.idleSeconds < 0.9) {
+        this.rafId = requestAnimationFrame(this._frame);
+      }
+    }
+  }
+
+  _stepAnimation(dt, t) {
+    const instant = reducedMotionPreferred();
+    const k = instant ? 1 : Math.min(1, dt * 6.5);
+    let moving = false;
+
+    // Door & handwheel
+    if (Math.abs(this.doorAngle - this.doorTargetAngle) > 0.003) {
+      this.doorAngle += (this.doorTargetAngle - this.doorAngle) * k;
+      this.wheelAngle += dt * 3.8;
+      moving = true;
+    }
+    if (this.doorPivot) this.doorPivot.rotation.y = this.doorAngle;
+    if (this.doorWheel) this.doorWheel.rotation.z = this.wheelAngle;
+
+    // Rolling cash tray
+    if (Math.abs(this.trayZ - this.trayTargetZ) > 0.005) {
+      this.trayZ += (this.trayTargetZ - this.trayZ) * (instant ? 1 : Math.min(1, dt * 3.2));
+      moving = true;
+    }
+    if (this.trayGroup) this.trayGroup.position.z = this.trayZ;
+
+    // Receipt lift when focused
+    const targetLift = this.selectedStation === STATIONS.RECEIPT ? 1 : 0;
+    if (Math.abs(this.receiptLift - targetLift) > 0.005) {
+      this.receiptLift += (targetLift - this.receiptLift) * k;
+      moving = true;
+    }
+    if (this.receiptGroup) {
+      this.receiptGroup.position.y = 1.04 + this.receiptLift * 0.34;
+      this.receiptGroup.rotation.x = this.receiptLift * 0.62;
+    }
+
+    // Badge laser sweep: sweeps across card once, then parks clear & invisible below text
+    if (this.scanSweep > 0.01) {
+      this.scanSweep = Math.max(0, this.scanSweep - dt * 4.5);
+      moving = true;
+      if (this.laserBar) {
+        this.laserBar.visible = true;
+        this.laserBar.material.opacity = Math.sin(this.scanSweep * Math.PI) * 0.85;
+        this.laserBar.position.z = 0.24 - this.scanSweep * 0.46;
+      }
+    } else if (this.laserBar) {
+      this.laserBar.visible = false;
+      this.laserBar.material.opacity = 0;
+      this.laserBar.position.z = 0.26;
+    }
+
+    // Scale needle wobble when inspected
+    if (this.scaleNeedle && this.caseObj) {
+      const targetRot = this.inspected.has(STATIONS.SCALE)
+        ? (this.caseObj.scaleMatches ? 0 : 0.48)
+        : Math.sin(t * 2.2) * 0.08;
+      this.scaleNeedle.rotation.z += (targetRot - this.scaleNeedle.rotation.z) * k;
+    }
+
+    // Alarm lamp & arch glow
+    if (this.alarmDomeMat && this.alarmLight && this.archGlowMat) {
+      if (this.alarmMode === "alarm") {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 10);
+        this.alarmDomeMat.color.setHex(0xef4444);
+        this.alarmDomeMat.emissive.setHex(0xef4444);
+        this.alarmDomeMat.emissiveIntensity = 1.0 + pulse * 2.2;
+        this.alarmLight.color.setHex(0xef4444);
+        this.alarmLight.intensity = 4 + pulse * 10;
+        this.archGlowMat.color.setHex(0xef4444);
+        this.archGlowMat.emissive.setHex(0xef4444);
+        moving = true;
+      } else {
+        const boost = Math.max(0, this.feedbackPulse);
+        this.alarmDomeMat.color.setHex(0x10b981);
+        this.alarmDomeMat.emissive.setHex(0x10b981);
+        this.alarmDomeMat.emissiveIntensity = 0.8 + boost * 1.4;
+        this.alarmLight.color.setHex(0x10b981);
+        this.alarmLight.intensity = 2.5 + boost * 4;
+        this.archGlowMat.color.setHex(0x10b981);
+        this.archGlowMat.emissive.setHex(0x10b981);
+      }
+    }
+
+    if (this.feedbackPulse !== 0) {
+      this.feedbackPulse = Math.abs(this.feedbackPulse) < 0.02 ? 0 : this.feedbackPulse * Math.pow(0.2, dt);
+      moving = true;
+    }
+
+    // Station halos (emerald = inspected, amber pulse = focus cue, cyan = hover)
+    if (this.stationHalos) {
+      const focus = new Set(this.caseObj?.focusStations || []);
+      for (const [st, obj] of Object.entries(this.stationHalos)) {
+        const isInsp = this.inspected.has(st);
+        const isHover = this.hoverStation === st || this.selectedStation === st;
+        const isFocus = focus.has(st) && !isInsp;
+        if (this.selectedStation === st) {
+          obj.mat.opacity = 0.08;
+        } else if (isInsp) {
+          obj.mat.color.setHex(0x10b981);
+          obj.mat.opacity = isHover ? 0.72 : 0.36;
+        } else if (isFocus) {
+          obj.mat.color.setHex(0xf59e0b);
+          obj.mat.opacity = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4.2));
+          if (!instant) moving = true;
+        } else if (isHover) {
+          obj.mat.color.setHex(0x38bdf8);
+          obj.mat.opacity = 0.72;
+        } else {
+          obj.mat.color.setHex(0x475569);
+          obj.mat.opacity = 0.22;
+        }
+      }
+    }
+
+    // Spring-return gentle drag look when not dragging
+    if (!this.pointerDown && (Math.abs(this.dragYaw) > 0.002 || Math.abs(this.dragPitch) > 0.002)) {
+      this.dragYaw *= Math.pow(0.12, dt);
+      this.dragPitch *= Math.pow(0.12, dt);
+      moving = true;
+    }
+
+    // Smooth camera interpolation + subtle shake on wrong call
+    if (this.camera) {
+      const distPos = this.camPos.distanceTo(this.camTargetPos);
+      const distLook = this.camLook.distanceTo(this.camTargetLook);
+      if (distPos > 0.008 || distLook > 0.008) {
+        this.camPos.lerp(this.camTargetPos, k);
+        this.camLook.lerp(this.camTargetLook, k);
+        moving = true;
+      }
+
+      let sx = 0, sy = 0;
+      if (this.shakeTime > 0) {
+        this.shakeTime = Math.max(0, this.shakeTime - dt);
+        const amp = this.shakeTime * 0.14;
+        sx = Math.sin(t * 58) * amp;
+        sy = Math.cos(t * 47) * amp * 0.6;
+        moving = true;
+      }
+
+      this.camera.position.set(
+        this.camPos.x + this.dragYaw * 2.2 + sx,
+        this.camPos.y + this.dragPitch * 1.4 + sy,
+        this.camPos.z
+      );
+      this.camera.lookAt(this.camLook.x, this.camLook.y, this.camLook.z);
+    }
+
+    return moving;
+  }
+
+  // === ARCHITECTURAL 2D CANVAS FALLBACK (WHEN WEBGL OFF OR CONTEXT LOST) ===
+  _render2D(t) {
+    const ctx = this.ctx2d;
+    if (!ctx) return;
+    const w = this.width;
+    const h = this.height;
     const c = this.caseObj;
+    const vx = w * 0.5;
+    const vy = h * 0.42;
 
-    g.save();
-    g.scale(this.dpr, this.dpr);
+    const bg = ctx.createRadialGradient(vx, vy * 0.55, 20, vx, vy, Math.max(w, h) * 0.72);
+    bg.addColorStop(0, "#152b34");
+    bg.addColorStop(0.55, "#0d1a22");
+    bg.addColorStop(1, "#060c10");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
 
-    // Subtle impact shake on wrong call (never when reduced-motion)
-    if (this.shake > 0 && !this.reducedMotion) {
-      const mag = this.shake * 5;
-      g.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    ctx.fillStyle = "rgba(255,255,255,0.025)";
+    for (let x = 0; x < w; x += 22) ctx.fillRect(x, 0, 8, h * 0.66);
+
+    const floorY = h * 0.64;
+    const floorG = ctx.createLinearGradient(0, floorY, 0, h);
+    floorG.addColorStop(0, "#111b22");
+    floorG.addColorStop(1, "#090f14");
+    ctx.fillStyle = floorG;
+    ctx.fillRect(0, floorY, w, h - floorY);
+
+    ctx.strokeStyle = "rgba(94, 234, 212, 0.16)";
+    ctx.lineWidth = 2;
+    for (const rx of [-0.055, 0.055]) {
+      ctx.beginPath();
+      ctx.moveTo(vx + w * rx, floorY);
+      ctx.lineTo(vx + w * rx * 2.4, h * 0.85);
+      ctx.stroke();
     }
 
-    // 1. Deep Illuminated Vault Chamber Backdrop
-    const bg = g.createRadialGradient(w * this.spotX, h * 0.14, 14, w * 0.5, h * 0.55, Math.max(w, h) * 0.85);
-    bg.addColorStop(0, "#172930");
-    bg.addColorStop(0.5, "#0b1418");
-    bg.addColorStop(1, "#05090c");
-    g.fillStyle = bg;
-    g.fillRect(0, 0, w, h);
+    const r = Math.min(w, h) * 0.19;
+    ctx.save();
+    ctx.translate(vx, vy);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2);
+    ctx.fillStyle = "#1a2833";
+    ctx.fill();
+    ctx.strokeStyle = this.alarmMode === "alarm" ? "#ef4444" : "#2dd4bf";
+    ctx.lineWidth = 4;
+    ctx.stroke();
 
-    // Feedback ambient wash (emerald for right, crimson for wrong)
-    if (Math.abs(this.feedbackFlash) > 0.01) {
-      g.fillStyle = this.feedbackFlash > 0
-        ? `rgba(46, 242, 160, ${(this.feedbackFlash * 0.22).toFixed(3)})`
-        : `rgba(255, 92, 108, ${(Math.abs(this.feedbackFlash) * 0.26).toFixed(3)})`;
-      g.fillRect(0, 0, w, h);
-    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.0, 0, Math.PI * 2);
+    ctx.fillStyle = "#082226";
+    ctx.fill();
 
-    // Chamber floor & steel wall seams
-    const floorY = h * 0.82;
-    g.strokeStyle = "rgba(140, 195, 190, 0.06)";
-    g.lineWidth = 1;
-    for (let x = 64; x < w; x += 64) {
-      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, floorY); g.stroke();
-    }
-    const floorGrad = g.createLinearGradient(0, floorY, 0, h);
-    floorGrad.addColorStop(0, "#0d171c");
-    floorGrad.addColorStop(1, "#040709");
-    g.fillStyle = floorGrad;
-    g.fillRect(0, floorY, w, h - floorY);
-    g.strokeStyle = "rgba(100, 165, 160, 0.16)";
-    g.beginPath(); g.moveTo(0, floorY); g.lineTo(w, floorY); g.stroke();
+    ctx.translate(-r * 0.16, 0);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.84, r * 0.94, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#243440";
+    ctx.fill();
+    ctx.strokeStyle = "#7c93a3";
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
-    // Overhead tracking spotlight cone
-    const sx = w * this.spotX;
-    const beam = g.createLinearGradient(sx, 0, sx, h);
-    beam.addColorStop(0, "rgba(74, 240, 185, 0.15)");
-    beam.addColorStop(0.65, "rgba(46, 242, 160, 0.03)");
-    beam.addColorStop(1, "rgba(0, 0, 0, 0)");
-    g.fillStyle = beam;
-    g.beginPath();
-    g.moveTo(sx - 18, 0);
-    g.lineTo(sx + 18, 0);
-    g.lineTo(sx + (compact ? 115 : 165), h);
-    g.lineTo(sx - (compact ? 115 : 165), h);
-    g.closePath();
-    g.fill();
-
-    // 2. Center Vault Door (armored steel circle + rotating wheel + bolts)
-    const doorCx = w * 0.50;
-    const doorCy = h * 0.49;
-    const doorR = Math.min(w * 0.145, h * 0.34);
-
-    // Armored arch shadow
-    const archGrad = g.createRadialGradient(doorCx, doorCy, doorR * 0.85, doorCx, doorCy, doorR * 1.32);
-    archGrad.addColorStop(0, "rgba(0,0,0,0.85)");
-    archGrad.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = archGrad;
-    g.beginPath(); g.arc(doorCx, doorCy, doorR * 1.32, 0, TWO_PI); g.fill();
-
-    // 8 Steel bolts
-    const boltShift = this.packets.length > 0 ? 0.82 : 1.0;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TWO_PI + Math.PI / 8;
-      g.save();
-      g.translate(doorCx, doorCy);
-      g.rotate(a);
-      g.fillStyle = "#6c848f";
-      g.beginPath();
-      g.roundRect(doorR * 0.86, -3.5, doorR * (0.22 * boltShift), 7, 2.5);
-      g.fill();
-      g.restore();
-    }
-
-    // Status halo ring
-    const ringCol = this.feedbackFlash < -0.1 ? "#ff5c6c"
-      : (c && c.vaultFrozen && this.inspected.has(STATIONS.SCALE) ? "#f2b33d" : "#2ef2a0");
-    g.save();
-    g.strokeStyle = ringCol;
-    g.lineWidth = 2.6;
-    g.shadowColor = ringCol;
-    g.shadowBlur = 12;
-    g.beginPath(); g.arc(doorCx, doorCy, doorR * 0.96, 0, TWO_PI); g.stroke();
-    g.restore();
-
-    // Steel disc
-    const disc = g.createRadialGradient(doorCx - doorR * 0.25, doorCy - doorR * 0.25, 4, doorCx, doorCy, doorR * 0.92);
-    disc.addColorStop(0, "#364b55");
-    disc.addColorStop(0.6, "#1b272e");
-    disc.addColorStop(1, "#0d1418");
-    g.fillStyle = disc;
-    g.beginPath(); g.arc(doorCx, doorCy, doorR * 0.92, 0, TWO_PI); g.fill();
-
-    // Rotating wheel spokes
-    g.save();
-    g.translate(doorCx, doorCy);
-    g.rotate(this.dialAngle);
-    g.strokeStyle = "#9ab3be";
-    g.lineWidth = Math.max(3, doorR * 0.08);
-    g.lineCap = "round";
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 3;
     for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TWO_PI;
-      g.beginPath();
-      g.moveTo(Math.cos(a) * doorR * 0.14, Math.sin(a) * doorR * 0.14);
-      g.lineTo(Math.cos(a) * doorR * 0.56, Math.sin(a) * doorR * 0.56);
-      g.stroke();
+      const a = this.wheelAngle + (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * -r * 0.44, Math.sin(a) * -r * 0.44);
+      ctx.lineTo(Math.cos(a) * r * 0.44, Math.sin(a) * r * 0.44);
+      ctx.stroke();
     }
-    g.beginPath(); g.arc(0, 0, doorR * 0.56, 0, TWO_PI); g.stroke();
-    g.fillStyle = ringCol;
-    g.beginPath(); g.arc(0, 0, Math.max(3.5, doorR * 0.09), 0, TWO_PI); g.fill();
-    g.restore();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.15, 0, Math.PI * 2);
+    ctx.fillStyle = "#c59746";
+    ctx.fill();
+    ctx.restore();
 
-    // Overlapping traffic "NEXT AT DOOR" brass warning indicator (Hour 2 & 3)
-    if (c && c.overlapping && !c.isTutorial) {
-      const blink = this.reducedMotion ? 0.9 : (0.55 + 0.45 * Math.sin(this.time * 5));
-      g.save();
-      g.globalAlpha = blink;
-      g.fillStyle = "rgba(242, 179, 61, 0.18)";
-      g.strokeStyle = "#f2b33d";
-      g.lineWidth = 1.2;
-      const nw = compact ? 92 : 112;
-      g.beginPath(); g.roundRect(doorCx - nw / 2, 8, nw, 20, 6); g.fill(); g.stroke();
-      g.fillStyle = "#ffd98a";
-      g.font = "700 9.5px ui-monospace, Menlo, Consolas, monospace";
-      g.textAlign = "center";
-      g.fillText("NEXT AT DOOR", doorCx, 21);
-      g.restore();
+    ctx.beginPath();
+    ctx.arc(vx, vy - r * 1.36, 10, Math.PI, 0);
+    ctx.fillStyle = this.alarmMode === "alarm" ? "#ef4444" : "#10b981";
+    ctx.fill();
+
+    const trayW = 86;
+    const trayH = 26;
+    ctx.fillStyle = "#1f2e38";
+    ctx.fillRect(vx - trayW / 2, floorY - 6, trayW, trayH);
+    const bundles = [1, 2, 3, 4][this.traySizeTier] || 2;
+    for (let i = 0; i < bundles; i++) {
+      ctx.fillStyle = "#16a34a";
+      ctx.fillRect(vx - trayW / 2 + 8 + i * 18, floorY - 14, 15, 11);
+      ctx.fillStyle = "#eab308";
+      ctx.fillRect(vx - trayW / 2 + 13 + i * 18, floorY - 14, 4, 11);
     }
 
-    // 3. Layout the 4 Interactive Physical Stations around the Vault Door
-    const padX = compact ? 8 : 14;
-    const padY = compact ? 8 : 12;
-    const leftW = Math.max(104, Math.min(188, w * 0.30));
-    const rightW = Math.max(104, Math.min(188, w * 0.30));
-    const topH = Math.max(58, (h - padY * 3) * 0.45);
-    const botH = Math.max(58, (h - padY * 3) * 0.52);
+    ctx.fillStyle = "#16222b";
+    ctx.fillRect(w * 0.06, h * 0.7, w * 0.88, h * 0.28);
+    ctx.fillStyle = "#334e68";
+    ctx.fillRect(w * 0.06, h * 0.7, w * 0.88, 3);
+
+    const pad = Math.max(12, w * 0.03);
+    const cardW = Math.min(220, Math.max(132, w * 0.24));
+    const cardH = Math.min(138, Math.max(92, h * 0.3));
 
     const boxes = {
-      [STATIONS.BADGE]: { x: padX, y: padY, w: leftW, h: topH },
-      [STATIONS.RECEIPT]: { x: padX, y: padY * 2 + topH, w: leftW, h: botH },
-      [STATIONS.CAMERA]: { x: w - rightW - padX, y: padY, w: rightW, h: topH * 0.86 },
-      [STATIONS.SCALE]: { x: w - rightW - padX, y: padY * 2 + topH * 0.86, w: rightW, h: h - (padY * 3 + topH * 0.86) },
+      [STATIONS.MONITOR]: { x: pad, y: h * 0.14, w: cardW, h: cardH },
+      [STATIONS.SCALE]:   { x: w - cardW - pad, y: h * 0.12, w: cardW, h: cardH + 22 },
+      [STATIONS.BADGE]:   { x: w * 0.12, y: h * 0.73, w: cardW, h: h * 0.22 },
+      [STATIONS.RECEIPT]: { x: w * 0.88 - cardW, y: h * 0.73, w: cardW, h: h * 0.22 },
     };
-    this.hotspots = boxes;
+    this.hitBoxes2d = boxes;
 
-    // Animated money packets flying between vault door and scale tank
-    const pipeX1 = doorCx + doorR * 0.98;
-    const pipeX2 = boxes[STATIONS.SCALE].x;
-    const pipeY = doorCy;
-    if (pipeX2 > pipeX1 + 6) {
-      g.strokeStyle = "rgba(120, 175, 175, 0.25)";
-      g.lineWidth = 4;
-      g.beginPath(); g.moveTo(pipeX1, pipeY); g.lineTo(pipeX2, pipeY); g.stroke();
-    }
-    for (const p of this.packets) {
-      if (p.t < 0 || p.t > 1) continue;
-      const px = p.dir === "in" ? pipeX1 + (pipeX2 - pipeX1) * p.t : pipeX2 - (pipeX2 - pipeX1) * p.t;
-      const py = pipeY + Math.sin(p.t * Math.PI) * p.arc * 0.4;
-      const col = p.dir === "in" ? "#2ef2a0" : "#f2b33d";
-      g.save();
-      g.globalAlpha = Math.sin(p.t * Math.PI);
-      g.fillStyle = col;
-      g.shadowColor = col;
-      g.shadowBlur = 8;
-      g.beginPath(); g.arc(px, py, p.r, 0, TWO_PI); g.fill();
-      g.restore();
-    }
+    const focus = new Set(c?.focusStations || []);
+    const drawPanel = (st, b, title, line1, line2, isGlass = false, isPaper = false) => {
+      const isInsp = this.inspected.has(st);
+      const isSel = this.selectedStation === st;
+      const isFoc = focus.has(st) && !isInsp;
 
-    // Helper to draw each interactive station frame
-    const drawStationFrame = (id, title, keyHint, hasAmbientTell) => {
-      const b = boxes[id];
-      const active = this.activeStation === id;
-      const hovered = this.hoveredStation === id;
-      const checked = this.inspected.has(id);
+      ctx.save();
+      ctx.fillStyle = isPaper ? "#ece9df" : isGlass ? "#0b2228" : "#0b161e";
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, 10);
+      ctx.fill();
 
-      g.save();
-      g.fillStyle = active ? "rgba(16, 36, 42, 0.92)" : "rgba(9, 17, 21, 0.86)";
-      g.strokeStyle = active ? "#2ef2a0" : (hovered ? "#63b3a5" : (checked ? "rgba(46,242,160,0.38)" : "rgba(130, 170, 170, 0.24)"));
-      g.lineWidth = active ? 2 : 1.2;
-      g.beginPath();
-      g.roundRect(b.x, b.y, b.w, b.h, 10);
-      g.fill();
-      g.stroke();
-
-      // Title bar
-      g.fillStyle = active ? "#2ef2a0" : "#9cb5ae";
-      g.font = `700 ${compact ? 9.5 : 10.5}px ui-monospace, Menlo, Consolas, monospace`;
-      g.textAlign = "left";
-      g.fillText(title, b.x + 9, b.y + 16);
-
-      // Key hint pill
-      g.fillStyle = "rgba(255,255,255,0.08)";
-      g.beginPath(); g.roundRect(b.x + b.w - 22, b.y + 5, 16, 15, 4); g.fill();
-      g.fillStyle = "#d9ece7";
-      g.font = "700 9px ui-monospace, Menlo, Consolas, monospace";
-      g.textAlign = "center";
-      g.fillText(keyHint, b.x + b.w - 14, b.y + 16);
-
-      // Ambient sensor tell (subtle amber indicator dot on uninspected flagged station in Hour 3 or Tutorial)
-      if (hasAmbientTell && !checked) {
-        const pulse = this.reducedMotion ? 1 : (0.5 + 0.5 * Math.sin(this.time * 5.5));
-        g.globalAlpha = pulse;
-        g.fillStyle = "#f2b33d";
-        g.shadowColor = "#f2b33d";
-        g.shadowBlur = 8;
-        g.beginPath();
-        g.arc(b.x + b.w - 30, b.y + 12, 3.8, 0, TWO_PI);
-        g.fill();
+      if (isGlass) {
+        const fillH = Math.max(18, (b.h - 24) * 0.62);
+        ctx.fillStyle = c?.vaultFrozen && isInsp ? "rgba(239,68,68,0.4)" : "rgba(16,185,129,0.38)";
+        ctx.fillRect(b.x + 8, b.y + b.h - fillH - 8, b.w - 16, fillH);
       }
-      g.restore();
-      return b;
+
+      ctx.strokeStyle = isSel ? "#2ef2a0" : isInsp ? "#10b981" : isFoc ? "#f59e0b" : "#335266";
+      ctx.lineWidth = isSel ? 3 : 2;
+      ctx.stroke();
+
+      ctx.fillStyle = isPaper ? "#162028" : "#6ee7b7";
+      ctx.font = "700 12px ui-monospace, Menlo, monospace";
+      ctx.fillText(title, b.x + 12, b.y + 22);
+
+      ctx.fillStyle = isPaper ? "#111827" : "#f1f5f9";
+      ctx.font = "700 13px system-ui, sans-serif";
+      ctx.fillText(line1, b.x + 12, b.y + 44);
+
+      ctx.fillStyle = isPaper ? "#475569" : "#94a3b8";
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillText(line2, b.x + 12, b.y + 64);
+      ctx.restore();
     };
 
-    // Station 1: BADGE SCANNER (Top-Left) — physical card reader + LED strip
-    const bBadge = drawStationFrame(STATIONS.BADGE, "BADGE", "W", c && (c.hour === 3 || c.isTutorial) && c.roomTell === STATIONS.BADGE);
-    g.textAlign = "left";
-    // Scanner slot visual
-    const slotY = bBadge.y + bBadge.h - 14;
-    g.fillStyle = "rgba(4, 10, 13, 0.9)";
-    g.fillRect(bBadge.x + 9, slotY, bBadge.w - 18, 5);
-    g.fillStyle = (c && this.inspected.has(STATIONS.BADGE)) ? "#2ef2a0" : "rgba(110, 150, 150, 0.35)";
-    g.fillRect(bBadge.x + 9, slotY, (bBadge.w - 18) * ((c && this.inspected.has(STATIONS.BADGE)) ? 0.72 : 0.25), 5);
-    if (c && this.inspected.has(STATIONS.BADGE)) {
-      g.fillStyle = "#edf4f2";
-      g.font = `700 ${compact ? 10.5 : 12.5}px -apple-system, BlinkMacSystemFont, sans-serif`;
-      g.fillText(c.badgeName.slice(0, compact ? 15 : 22), bBadge.x + 9, bBadge.y + 34);
-      g.fillStyle = "#8aa59e";
-      g.font = "600 9px ui-monospace, Menlo, Consolas, monospace";
-      g.fillText(c.badgeCode, bBadge.x + 9, bBadge.y + 47);
-    } else {
-      g.fillStyle = "#7c9992";
-      g.font = "600 10px ui-monospace, Menlo, Consolas, monospace";
-      g.fillText("Tap to scan", bBadge.x + 9, bBadge.y + 36);
-    }
+    drawPanel(
+      STATIONS.MONITOR, boxes[STATIONS.MONITOR], "CHAIN LOG",
+      this.inspected.has(STATIONS.MONITOR) ? (c?.monitorSeqLabel || "Checked") : "Standby",
+      this.inspected.has(STATIONS.MONITOR) ? (c?.monitorGapLabel || "") : "Tap to check order"
+    );
+    drawPanel(
+      STATIONS.SCALE, boxes[STATIONS.SCALE], "RESERVE SCALE",
+      this.inspected.has(STATIONS.SCALE) ? (c?.scaleText || "Checked") : "Glass tank",
+      this.inspected.has(STATIONS.SCALE) ? (c?.vaultFrozen ? "LOCK FROZEN" : "Lock Open") : "Tap to weigh & check lock",
+      true
+    );
+    drawPanel(
+      STATIONS.BADGE, boxes[STATIONS.BADGE], "BADGE SCANNER",
+      this.inspected.has(STATIONS.BADGE) ? (c?.badgeName || "Checked") : "Badge in slot",
+      this.inspected.has(STATIONS.BADGE) ? (c?.badgeCode || "") : "Tap to scan"
+    );
+    drawPanel(
+      STATIONS.RECEIPT, boxes[STATIONS.RECEIPT], "VAULT RECEIPT",
+      this.inspected.has(STATIONS.RECEIPT) ? (c?.deltaText || "Checked") : "Folded slip",
+      this.inspected.has(STATIONS.RECEIPT) ? ("After " + (c?.afterText || "")) : "Tap to read",
+      false, true
+    );
 
-    // Station 2: RECEIPT TRAY (Bottom-Left — ALWAYS visible, free)
-    const bRec = drawStationFrame(STATIONS.RECEIPT, "RECEIPT", "Q", false);
-    if (c) {
-      g.fillStyle = c.direction === "in" ? "#2ef2a0" : "#f2b33d";
-      g.font = `700 ${compact ? 11.5 : 14}px ui-monospace, Menlo, Consolas, monospace`;
-      g.fillText(fmtSignedMoney(c.deltaUsd), bRec.x + 9, bRec.y + 35);
-      g.fillStyle = "#b7ccc6";
-      g.font = `500 ${compact ? 9 : 10.5}px ui-monospace, Menlo, Consolas, monospace`;
-      g.fillText("Bef " + fmtMoney(c.beforeUsd), bRec.x + 9, bRec.y + 50);
-      g.fillText("Aft " + fmtMoney(c.afterUsd), bRec.x + 9, bRec.y + 63);
-    }
-
-    // Station 3: CAMERA LOG (Top-Right) — mini night-vision monitor with scanlines & REC LED
-    const bCam = drawStationFrame(STATIONS.CAMERA, "CAMERA", "R", c && (c.hour === 3 || c.isTutorial) && c.roomTell === STATIONS.CAMERA);
-    const monX = bCam.x + 9;
-    const monY = bCam.y + 23;
-    const monW = bCam.w - 18;
-    const monH = Math.max(24, bCam.h - 32);
-    g.fillStyle = "rgba(4, 11, 14, 0.92)";
-    g.strokeStyle = "rgba(110, 160, 155, 0.22)";
-    g.lineWidth = 1;
-    g.beginPath(); g.roundRect(monX, monY, monW, monH, 5); g.fill(); g.stroke();
-    // Subtle scanlines
-    g.strokeStyle = "rgba(46, 242, 160, 0.06)";
-    for (let sy = monY + 4; sy < monY + monH - 2; sy += 4) {
-      g.beginPath(); g.moveTo(monX + 2, sy); g.lineTo(monX + monW - 2, sy); g.stroke();
-    }
-    if (c && this.inspected.has(STATIONS.CAMERA)) {
-      g.fillStyle = c.cameraClear ? "#2ef2a0" : "#f2b33d";
-      g.beginPath(); g.arc(monX + 8, monY + 11, 3, 0, TWO_PI); g.fill();
-      g.font = `700 ${compact ? 9.5 : 11}px ui-monospace, Menlo, Consolas, monospace`;
-      g.fillText(c.cameraClear ? "FEED CLEAR" : "FEED CUT", monX + 16, monY + 15);
-      g.fillStyle = "#8aa59e";
-      g.font = "500 8.5px ui-monospace, Menlo, Consolas, monospace";
-      g.fillText(c.timeLabel.slice(0, compact ? 14 : 20), monX + 7, monY + Math.min(monH - 5, 29));
-    } else {
-      g.fillStyle = "#7c9992";
-      g.font = "600 9.5px ui-monospace, Menlo, Consolas, monospace";
-      g.fillText("Tap to check", monX + 8, monY + Math.min(monH - 6, 17));
-    }
-
-    // Station 4: VAULT SCALE & LOCK (Bottom-Right) — illuminated glass liquid tank + $6,504 line + lock/seal
-    const bScale = drawStationFrame(STATIONS.SCALE, "SCALE & LOCK", "E", c && (c.hour === 3 || c.isTutorial) && c.roomTell === STATIONS.SCALE);
-    const tankX = bScale.x + 9;
-    const tankY = bScale.y + 23;
-    const tankW = bScale.w - 18;
-    const tankH = Math.max(22, bScale.h - 54);
-
-    // Glass tank shell
-    g.fillStyle = "rgba(5, 11, 15, 0.94)";
-    g.strokeStyle = "rgba(140, 190, 185, 0.28)";
-    g.lineWidth = 1;
-    g.beginPath(); g.roundRect(tankX, tankY, tankW, tankH, 6); g.fill(); g.stroke();
-
-    // Luminous gradient liquid fill (vertical fill inside glass chamber!)
-    const fillPct = Math.max(0.08, Math.min(1, this.balanceDisplay / 10000));
-    const fillH = Math.max(4, (tankH - 6) * fillPct);
-    const fillY = tankY + tankH - 3 - fillH;
-    const tankGrad = g.createLinearGradient(0, fillY, 0, tankY + tankH);
-    if (c && c.vaultFrozen && this.inspected.has(STATIONS.SCALE)) {
-      tankGrad.addColorStop(0, "rgba(242, 179, 61, 0.85)");
-      tankGrad.addColorStop(1, "rgba(145, 92, 20, 0.35)");
-    } else {
-      tankGrad.addColorStop(0, "rgba(46, 242, 160, 0.85)");
-      tankGrad.addColorStop(0.55, "rgba(22, 156, 112, 0.52)");
-      tankGrad.addColorStop(1, "rgba(10, 80, 62, 0.30)");
-    }
-    g.fillStyle = tankGrad;
-    g.beginPath(); g.roundRect(tankX + 3, fillY, tankW - 6, fillH, 4); g.fill();
-
-    // Horizontal glass measurement ticks
-    g.strokeStyle = "rgba(5, 12, 15, 0.42)";
-    g.lineWidth = 1;
-    for (let ly = tankY + tankH - 10; ly > fillY + 2; ly -= 8) {
-      g.beginPath(); g.moveTo(tankX + 4, ly); g.lineTo(tankX + tankW - 4, ly); g.stroke();
-    }
-
-    // Specular glass highlight strip on left edge
-    g.fillStyle = "rgba(255, 255, 255, 0.08)";
-    g.fillRect(tankX + 5, tankY + 4, 4, tankH - 8);
-
-    // $6,504 start line
-    const prizeLineY = tankY + tankH - 3 - (tankH - 6) * 0.6504;
-    g.save();
-    g.strokeStyle = "#f2b33d";
-    g.lineWidth = 1;
-    g.setLineDash([3, 3]);
-    g.beginPath(); g.moveTo(tankX + 2, prizeLineY); g.lineTo(tankX + tankW - 2, prizeLineY); g.stroke();
-    g.restore();
-
-    if (c && this.inspected.has(STATIONS.SCALE)) {
-      g.fillStyle = "#edf4f2";
-      g.font = `700 ${compact ? 9.5 : 11}px ui-monospace, Menlo, Consolas, monospace`;
-      g.fillText("Tank " + fmtMoney(c.scaleUsd), bScale.x + 9, bScale.y + bScale.h - 18);
-      g.fillStyle = (c.vaultFrozen || !c.sealIntact) ? "#ff8895" : "#8aa59e";
-      g.font = "600 8.5px ui-monospace, Menlo, Consolas, monospace";
-      const stTxt = (c.vaultFrozen ? "FROZEN" : "OPEN") + " · " + (c.sealIntact ? "SEAL OK" : "BROKEN");
-      g.fillText(stTxt, bScale.x + 9, bScale.y + bScale.h - 6);
-    } else {
-      g.fillStyle = "#7c9992";
-      g.font = "600 9.5px ui-monospace, Menlo, Consolas, monospace";
-      g.fillText("Tap to weigh", bScale.x + 9, bScale.y + bScale.h - 9);
-    }
-
-    // Pause scrim
-    if (this.paused) {
-      g.fillStyle = "rgba(5, 10, 13, 0.72)";
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = "#edf4f2";
-      g.font = "800 18px ui-monospace, Menlo, Consolas, monospace";
-      g.textAlign = "center";
-      g.fillText("SHIFT PAUSED", w / 2, h / 2 + 6);
-    }
-
-    g.restore();
+    ctx.fillStyle = "rgba(8, 16, 22, 0.88)";
+    ctx.beginPath();
+    ctx.roundRect(vx - 72, 8, 144, 24, 6);
+    ctx.fill();
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 12px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("2D VAULT VIEW", vx, 24);
+    ctx.textAlign = "start";
   }
 }

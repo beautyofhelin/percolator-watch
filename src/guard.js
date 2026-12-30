@@ -1,7 +1,8 @@
-// Procedural Night Guard shift engine for Percolator Watch (Round 2).
-// Draws real movements across all 308 Round 17 transactions and procedurally
-// generates fair, independent, plain-English training changes.
-// Changed cases NEVER expose real signatures, real addresses, or explorer links.
+// Procedural Night Guard shift engine for Percolator Watch (Round 3).
+// Draws real movements across all 308 Round 17 mainnet movements and procedurally
+// builds fair, plain-English training shifts where every station matters.
+// Real unchanged cases contain ONLY real Solana mainnet facts; changed training
+// cases NEVER expose real signatures, real addresses, or explorer links.
 
 export const VERDICTS = {
   NORMAL: "normal",
@@ -13,38 +14,49 @@ export const STATIONS = {
   RECEIPT: "receipt",
   BADGE: "badge",
   SCALE: "scale",
-  CAMERA: "camera",
+  MONITOR: "monitor",
 };
 
-export const TRAINING_NOTICE =
-  "Training shift. Some records were changed on purpose. After each call you see which.";
-
-export const APPROVED_BADGES = [
-  { id: "core", name: "Core", role: "Main vault & trader accounts", tag: "BADGE-01" },
-  { id: "insurance", name: "Insurance pools", role: "Safety & buffer reserves", tag: "BADGE-02" },
-  { id: "reward", name: "Reward auctions", role: "Fee auction desk", tag: "BADGE-03" },
-  { id: "oracle", name: "Oracle adapter", role: "Price feed bridge", tag: "BADGE-04" },
-  { id: "propamm", name: "PropAMM", role: "Market maker desk", tag: "BADGE-05" },
+export const STATION_LIST = [
+  STATIONS.RECEIPT,
+  STATIONS.BADGE,
+  STATIONS.SCALE,
+  STATIONS.MONITOR,
 ];
 
-const APPROVED_NAMES = new Set(APPROVED_BADGES.map((b) => b.name));
+export const TRAINING_NOTICE =
+  "Training shift. Some records were changed on purpose. Real cases show only Solana facts; after each call you see which.";
 
-const SYNTHETIC_BADGES = [
-  { name: "Shadow Router", tag: "TRN-901", role: "Not on the approved 5-badge list" },
-  { name: "QuickSwap Relay", tag: "TRN-904", role: "Not on the approved 5-badge list" },
-  { name: "Bridge Proxy", tag: "TRN-908", role: "Not on the approved 5-badge list" },
-  { name: "Night Courier", tag: "TRN-912", role: "Not on the approved 5-badge list" },
-  { name: "Side Vault Desk", tag: "TRN-917", role: "Not on the approved 5-badge list" },
-  { name: "External Sweeper", tag: "TRN-923", role: "Not on the approved 5-badge list" },
+export const APPROVED_BADGES = [
+  { id: "core", name: "Main Vault Desk", techName: "Core", role: "Handles trader deposits and withdrawals", tag: "GUEST-01", allowedKinds: ["deposit", "withdraw"] },
+  { id: "insurance", name: "Safety Pool Desk", techName: "Insurance pools", role: "Handles safety-pool deposits and payouts", tag: "GUEST-02", allowedKinds: ["pool-deposit", "pool-withdraw"] },
+  { id: "reward", name: "Fee Auction Desk", techName: "Reward auctions", role: "Handles fee auction payouts", tag: "GUEST-03", allowedKinds: ["reward-auction"] },
+  { id: "oracle", name: "Price Feed Desk", techName: "Oracle adapter", role: "Checks prices only — never moves vault money", tag: "GUEST-04", allowedKinds: [] },
+  { id: "propamm", name: "Quote Desk", techName: "PropAMM", role: "Sets trade quotes only — never moves vault money", tag: "GUEST-05", allowedKinds: [] },
+];
+
+export const APPROVED_NAMES = new Set(APPROVED_BADGES.map((b) => b.name));
+
+// Clearly invented training badge names verified not to match real companies or protocols.
+export const SYNTHETIC_BADGES = [
+  { name: "Drill Courier 01", tag: "TRN-901", role: "Not on the approved guest list" },
+  { name: "Practice Desk West", tag: "TRN-904", role: "Not on the approved guest list" },
+  { name: "Training Gate 08", tag: "TRN-908", role: "Not on the approved guest list" },
+  { name: "Mock Teller North", tag: "TRN-912", role: "Not on the approved guest list" },
+  { name: "Test Counter 17", tag: "TRN-917", role: "Not on the approved guest list" },
+  { name: "Sample Pass South", tag: "TRN-923", role: "Not on the approved guest list" },
 ];
 
 export const CHANGE_KINDS = [
-  "math-mismatch",
-  "scale-discrepancy",
-  "unlisted-badge",
-  "seal-broken",
-  "vault-frozen",
-  "missing-evidence",
+  "receipt-math",      // Receipt alone: Before + Change != After
+  "scale-mismatch",    // Combined (Receipt + Scale): Receipt adds up, Scale balance disagrees
+  "unlisted-badge",    // Badge alone: Clearly invented training badge not on approved list
+  "role-mismatch",     // Combined (Receipt + Badge): Approved badge whose role cannot make this movement
+  "vault-frozen",      // Scale alone: Vault account freeze lock active
+  "seal-broken",       // Scale alone: Program upgrade key unlocked instead of burned
+  "order-break",       // Combined (Receipt + Monitor): Previous balance or time order disagrees with Chain Log
+  "log-gap",           // Monitor alone: Missing Chain Log record -> Unknown
+  "badge-unreadable",  // Badge alone: Badge scanner read failed -> Unknown
 ];
 
 // Deterministic PRNG (Mulberry32)
@@ -72,18 +84,93 @@ function shuffle(arr, rng) {
   return out;
 }
 
-export function fmtMoney(val) {
-  const n = Number(val);
+/**
+ * Exact half-away-from-zero rounding of an integer micro-USDC value to d decimals (2..6).
+ * Returns an integer scaled by 10^d.
+ */
+function roundMicroToScale(microInt, decimals) {
+  const factor = Math.pow(10, 6 - decimals);
+  if (factor === 1) return microInt;
+  const sign = microInt < 0 ? -1 : 1;
+  const abs = Math.abs(microInt);
+  const rounded = Math.floor((abs + factor / 2) / factor);
+  return sign * rounded;
+}
+
+/**
+ * Pick the smallest decimal count d in [2..6] so that:
+ * - A non-zero movement never rounds to $0.00
+ * - True math (before + delta === after) ALSO adds up visually at d decimals
+ * - Intentional math error (before + delta !== after) ALSO disagrees visually at d decimals
+ * - Scale match/mismatch is preserved visually at d decimals
+ * - Previous balance match/mismatch (for Chain Log) is preserved visually at d decimals
+ */
+export function pickDisplayPrecision({
+  beforeMicro,
+  deltaMicro,
+  afterMicro,
+  scaleMicro = afterMicro,
+  prevAfterMicro = beforeMicro,
+}) {
+  const b = Math.round(Number(beforeMicro));
+  const dl = Math.round(Number(deltaMicro));
+  const a = Math.round(Number(afterMicro));
+  const sc = Math.round(Number(scaleMicro));
+  const pr = Math.round(Number(prevAfterMicro));
+
+  const trueMath = (b + dl === a);
+  const trueScaleMatch = (sc === a);
+  const truePrevMatch = (pr === b);
+
+  for (let d = 2; d <= 6; d++) {
+    const rb = roundMicroToScale(b, d);
+    const rd = roundMicroToScale(dl, d);
+    const ra = roundMicroToScale(a, d);
+    const rsc = roundMicroToScale(sc, d);
+    const rpr = roundMicroToScale(pr, d);
+
+    if (dl !== 0 && rd === 0) continue;
+    if (trueMath && (rb + rd !== ra)) continue;
+    if (!trueMath && (rb + rd === ra)) continue;
+    if (trueScaleMatch && (rsc !== ra)) continue;
+    if (!trueScaleMatch && (rsc === ra)) continue;
+    if (truePrevMatch && (rpr !== rb)) continue;
+    if (!truePrevMatch && (rpr === rb)) continue;
+    return d;
+  }
+  return 6;
+}
+
+export function fmtMoneyAt(valUsd, decimals = 2) {
+  const n = Number(valUsd);
   if (!Number.isFinite(n)) return "$0.00";
-  return "$" + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const d = Math.max(2, Math.min(6, decimals));
+  return "$" + Math.abs(n).toLocaleString("en-US", {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  });
+}
+
+export function fmtSignedMoneyAt(valUsd, decimals = 2) {
+  const n = Number(valUsd);
+  if (!Number.isFinite(n) || Math.abs(n) < 0.0000005) return "$0.00";
+  const d = Math.max(2, Math.min(6, decimals));
+  const body = Math.abs(n).toLocaleString("en-US", {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  });
+  return (n > 0 ? "+$" : "-$") + body;
+}
+
+export function fmtMoney(val) {
+  return fmtMoneyAt(val, 2);
 }
 
 export function fmtSignedMoney(val) {
   const n = Number(val);
   if (!Number.isFinite(n) || Math.abs(n) < 0.0000005) return "$0.00";
-  const decimals = Math.abs(n) < 1 ? 4 : 2;
-  const body = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  return (n > 0 ? "+$" : "-$") + body;
+  const d = Math.abs(n) < 0.01 ? 6 : Math.abs(n) < 1 ? 4 : 2;
+  return fmtSignedMoneyAt(n, d);
 }
 
 function plainMovementTitle(ev) {
@@ -95,28 +182,96 @@ function plainMovementTitle(ev) {
   return amt >= 50 ? "Large trader withdrawal" : "Trader withdrawal";
 }
 
-function hourConfig(caseNum) {
-  // 12 cases: Hour 1 (1-4), Hour 2 (5-8), Hour 3 (9-12)
-  if (caseNum <= 4) {
-    return { hour: 1, hourLabel: "01:00 AM · Hour 1", timeLimitSec: 36, inspectionBudget: 3, overlapping: false };
-  }
-  if (caseNum <= 8) {
-    return { hour: 2, hourLabel: "02:00 AM · Hour 2", timeLimitSec: 27, inspectionBudget: 3, overlapping: caseNum >= 6 };
-  }
-  return { hour: 3, hourLabel: "03:00 AM · Hour 3", timeLimitSec: 21, inspectionBudget: 2, overlapping: true };
+function plainKindRole(kind) {
+  if (kind === "pool-deposit") return "Safety-pool deposit";
+  if (kind === "pool-withdraw") return "Safety-pool payout";
+  if (kind === "reward-auction") return "Fee auction payout";
+  if (kind === "deposit") return "Trader deposit";
+  return "Trader withdrawal";
 }
 
 function shortTime(utcStr) {
-  if (!utcStr) return "01:15 UTC";
-  const m = utcStr.match(/(d{4})-(d{2})-(d{2})T(d{2}:d{2}:d{2})/);
-  if (!m) return utcStr;
-  return `Dec ${Number(m[3])}, ${m[4]} UTC`;
+  if (!utcStr) return "Dec 25, 04:59 UTC";
+  const m = String(utcStr).match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}:\d{2})/);
+  if (!m) return String(utcStr);
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const mon = months[Math.max(0, Math.min(11, Number(m[2]) - 1))];
+  return `${mon} ${Number(m[3])}, ${m[4]} UTC`;
+}
+
+function formatGapSec(sec) {
+  if (!Number.isFinite(sec)) return "first record";
+  if (sec < 0) return `${Math.abs(Math.round(sec))}s BEFORE previous record`;
+  if (sec < 60) return `+${Math.round(sec)}s after previous`;
+  if (sec < 3600) {
+    const m = Math.floor(sec / 60);
+    const s = Math.round(sec % 60);
+    return `+${m}m ${s}s after previous`;
+  }
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return `+${h}h ${m}m after previous`;
+}
+
+function hourConfig(caseNum) {
+  // 12 cases across 3 escalating hours:
+  // Hour 1 (1-4): 3 checks, 40s, explicit station hints in dispatch note
+  // Hour 2 (5-8): 2 checks, 32s, natural room cues (must choose your 2 checks wisely)
+  // Hour 3 (9-12): 2 checks, 26s, combined clues + unusual real movements + judgment calls
+  if (caseNum <= 4) {
+    return { hour: 1, hourLabel: "01:00 AM · Hour 1", timeLimitSec: 40, inspectionBudget: 3, overlapping: false };
+  }
+  if (caseNum <= 8) {
+    return { hour: 2, hourLabel: "02:00 AM · Hour 2", timeLimitSec: 32, inspectionBudget: 2, overlapping: caseNum >= 6 };
+  }
+  return { hour: 3, hourLabel: "03:00 AM · Hour 3", timeLimitSec: 26, inspectionBudget: 2, overlapping: true };
+}
+
+// Natural room cues mapped to each 2-station focus pair.
+// Used identically for BOTH Normal real cases and Changed training cases,
+// so the cue tells you WHICH instruments are relevant to check, NEVER the verdict.
+const FOCUS_PAIR_CUES = {
+  "receipt+scale": {
+    hour1: "Hint: Check the Receipt and the Tank Scale to see if their totals match.",
+    late: "The glass tank rippled as the tray stopped — check the Tank Scale and Receipt.",
+  },
+  "receipt+badge": {
+    hour1: "Hint: Check the Badge and the Receipt to see if this desk is allowed to do this job.",
+    late: "The badge reader blinked as the slip printed — check the Badge and Receipt.",
+  },
+  "receipt+monitor": {
+    hour1: "Hint: Check the Receipt and the Chain Log to see if the starting total and time connect.",
+    late: "The wall Chain Log chimed as the slip printed — check the Chain Log and Receipt.",
+  },
+  "badge+scale": {
+    hour1: "Hint: Check the Badge guest list and the Tank Scale lock.",
+    late: "The vault lock rattled right after the badge tapped — check the Tank Scale and Badge.",
+  },
+  "monitor+scale": {
+    hour1: "Hint: Check the Chain Log and the Tank Scale lock.",
+    late: "The wall monitor flickered while the tank settled — check the Chain Log and Tank Scale.",
+  },
+  "badge+monitor": {
+    hour1: "Hint: Check the Badge guest list and the Chain Log.",
+    late: "Both the badge reader and wall monitor pinged — check the Badge and Chain Log.",
+  },
+};
+
+function pairKey(a, b) {
+  return [a, b].sort().join("+");
+}
+
+function getCueText(focusStations, hour) {
+  const key = pairKey(focusStations[0], focusStations[1]);
+  const entry = FOCUS_PAIR_CUES[key] || FOCUS_PAIR_CUES["receipt+scale"];
+  return hour <= 1 ? entry.hour1 : entry.late;
 }
 
 /**
- * Interactive Case 0 tutorial: teaches the player to inspect a station and make a call.
+ * Interactive Case 0 practice guide: teaches inspecting stations in the 3D room.
  */
 export function createTutorialCase() {
+  const precision = 2;
   return {
     id: "tutorial-0",
     caseNum: 0,
@@ -129,40 +284,94 @@ export function createTutorialCase() {
     isChanged: true,
     changeKind: "unlisted-badge",
     expected: VERDICTS.SUSPICIOUS,
-    headline: "Practice delivery at the vault door",
+    headline: "Practice withdrawal at the vault door",
+    movementKind: "withdraw",
+    movementRole: "Trader withdrawal",
     timeLabel: "Practice · 12:00 AM",
     direction: "out",
+    precision,
     beforeUsd: 8959.98,
     deltaUsd: -120.00,
     afterUsd: 8839.98,
+    beforeText: fmtMoneyAt(8959.98, 2),
+    deltaText: fmtSignedMoneyAt(-120.00, 2),
+    afterText: fmtMoneyAt(8839.98, 2),
     receiptAddsUp: true,
-    badgeName: "Shadow Router",
+    receiptSlotLabel: "Practice slot",
+    badgeName: "Practice Badge 00",
     badgeApproved: false,
-    badgeCode: "TRN-PRACTICE",
+    badgeRoleMatches: false,
+    badgeReadable: true,
+    badgeCode: "Practice pass",
+    badgeRole: "Not on the approved guest list",
     scaleUsd: 8839.98,
+    scaleText: fmtMoneyAt(8839.98, 2),
     scaleMatches: true,
     vaultFrozen: false,
     sealIntact: true,
-    cameraClear: true,
-    cameraNote: "Clear video feed · movement logged at vault door",
+    monitorAvailable: true,
+    monitorOrderOk: true,
+    monitorSeqLabel: "Practice record",
+    monitorSlotLabel: "Practice slot",
+    monitorTimeLabel: "Practice · 12:00 AM",
+    monitorPrevLabel: "Previous ended at $8,959.98",
+    monitorGapLabel: "+42s after previous",
+    monitorNote: "Practice log matches receipt order and balance.",
+    focusStations: [STATIONS.BADGE, STATIONS.RECEIPT],
+    roomCue: "Guide: Tap the Badge Scanner on the desk to see who requested this delivery.",
     roomTell: STATIONS.BADGE,
     signature: null,
     explorerUrl: null,
-    changeSummary: "The program badge was swapped to 'Shadow Router', which is NOT on the 5-badge approved list.",
-    clueShort: "Unlisted badge (practice)",
-    explanation: "The receipt math adds up ($8,959.98 - $120.00 = $8,839.98), and the tank scale matches. Checking the Badge Scanner reveals 'Shadow Router' — not one of the 5 approved badges. So the right call is Suspicious!",
-    techDetail: "Practice case (synthetic). Real cases in your shift link directly to Solana Explorer after your call.",
+    changeSummary: "The badge was replaced with 'Practice Badge 00', which is not on the 5-badge approved list.",
+    clueShort: "Unlisted training badge (practice)",
+    takeaway: "What gave it away: 'Practice Badge 00' is not on the approved guest list.",
+    explanation: "The receipt math adds up ($8,959.98 - $120.00 = $8,839.98), but the badge belongs to 'Practice Badge 00', which is not on the approved guest list.",
+    solanaFacts: [],
+    techDetail: "Practice drill only — not a real Solana record. Real movements in your shift list exact Solana facts and Explorer links after your call.",
   };
 }
 
 /**
  * Build a REAL, unchanged case from a real Round 17 mainnet event.
+ * Contains ZERO invented evidence: every single station fact comes directly from Solana mainnet.
  */
-function buildRealCase(ev, caseNum, cfg) {
-  const beforeUsd = Number(ev.balanceBeforeMicro) / 1e6;
-  const deltaUsd = Number(ev.deltaMicro) / 1e6;
-  const afterUsd = Number(ev.balanceAfterMicro) / 1e6;
-  const badgeObj = APPROVED_BADGES.find((b) => b.name === ev.programName) || APPROVED_BADGES[0];
+function buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng) {
+  const beforeMicro = Number(ev.balanceBeforeMicro);
+  const deltaMicro = Number(ev.deltaMicro);
+  const afterMicro = Number(ev.balanceAfterMicro);
+  const prevAfterMicro = prevEv ? Number(prevEv.balanceAfterMicro) : beforeMicro;
+
+  const precision = pickDisplayPrecision({
+    beforeMicro,
+    deltaMicro,
+    afterMicro,
+    scaleMicro: afterMicro,
+    prevAfterMicro,
+  });
+
+  const beforeUsd = beforeMicro / 1e6;
+  const deltaUsd = deltaMicro / 1e6;
+  const afterUsd = afterMicro / 1e6;
+  const prevAfterUsd = prevAfterMicro / 1e6;
+
+  const badgeObj = APPROVED_BADGES.find((b) => b.techName === ev.programName || b.name === ev.programName) || APPROVED_BADGES[0];
+  const gapSec = prevEv ? (Number(ev.blockTime) - Number(prevEv.blockTime)) : null;
+
+  // Pick a natural 2-station focus pair evenly across all 4 stations so cues never leak the verdict
+  const normalPairs = [
+    [STATIONS.RECEIPT, STATIONS.SCALE],
+    [STATIONS.RECEIPT, STATIONS.BADGE],
+    [STATIONS.RECEIPT, STATIONS.MONITOR],
+    [STATIONS.BADGE, STATIONS.SCALE],
+    [STATIONS.MONITOR, STATIONS.SCALE],
+    [STATIONS.BADGE, STATIONS.MONITOR],
+  ];
+  const focusStations = pick(normalPairs, rng);
+
+  const beforeText = fmtMoneyAt(beforeUsd, precision);
+  const deltaText = fmtSignedMoneyAt(deltaUsd, precision);
+  const afterText = fmtMoneyAt(afterUsd, precision);
+  const prevAfterText = fmtMoneyAt(prevAfterUsd, precision);
 
   return {
     id: `c${caseNum}-real-${ev.index}`,
@@ -174,243 +383,415 @@ function buildRealCase(ev, caseNum, cfg) {
     changeKind: null,
     expected: VERDICTS.NORMAL,
     headline: plainMovementTitle(ev),
+    movementKind: ev.kind,
+    movementRole: plainKindRole(ev.kind),
     timeLabel: shortTime(ev.utc),
     direction: ev.direction,
+    precision,
     beforeUsd,
     deltaUsd,
     afterUsd,
+    beforeText,
+    deltaText,
+    afterText,
     receiptAddsUp: true,
+    receiptSlotLabel: `Slot ${Number(ev.slot).toLocaleString("en-US")}`,
     badgeName: badgeObj.name,
     badgeApproved: true,
+    badgeRoleMatches: true,
+    badgeReadable: true,
     badgeCode: badgeObj.tag,
+    badgeRole: badgeObj.role,
     scaleUsd: afterUsd,
+    scaleText: afterText,
     scaleMatches: true,
     vaultFrozen: false,
     sealIntact: true,
-    cameraClear: true,
-    cameraNote: "Clear video feed · timestamp & badge confirmed",
+    monitorAvailable: true,
+    monitorOrderOk: true,
+    monitorSeqLabel: `Movement #${ev.index} of ${totalCount}`,
+    monitorSlotLabel: `Slot ${Number(ev.slot).toLocaleString("en-US")}`,
+    monitorTimeLabel: shortTime(ev.utc),
+    monitorPrevLabel: prevEv
+      ? `Prev #${prevEv.index} ended at ${prevAfterText}`
+      : `Opening balance ${beforeText}`,
+    monitorGapLabel: gapSec === null ? "First recorded movement" : formatGapSec(gapSec),
+    monitorNote: `Arrived cleanly after delivery #${prevEv ? prevEv.index : 0}.`,
+    focusStations,
+    roomCue: getCueText(focusStations, cfg.hour),
     roomTell: null,
     signature: ev.signature,
     explorerUrl: "https://explorer.solana.com/tx/" + ev.signature,
     changeSummary: null,
     clueShort: "Cleared a normal real movement",
-    explanation: `REAL, unchanged mainnet movement. Before (${fmtMoney(beforeUsd)}) ${deltaUsd >= 0 ? "+" : "-"} ${fmtMoney(Math.abs(deltaUsd))} = ${fmtMoney(afterUsd)}, the tank scale matches, the lock is open with seal intact, and '${badgeObj.name}' is on the approved 5-badge list.`,
-    techDetail: `Mainnet slot ${ev.slot} · Program ${ev.programName} (${ev.programId.slice(0, 6)}…${ev.programId.slice(-4)}) · ${ev.instructionType} (${ev.instructionCode})`,
+    takeaway: `What confirmed it: Every number matched Solana, '${badgeObj.name}' is approved for this job, and the vault stayed open and sealed.`,
+    explanation: `Real, unchanged Solana movement. ${beforeText} ${deltaText} equals ${afterText}, the tank scale matches, the vault is open with its code locked, '${badgeObj.name}' is on the guest list for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.`,
+    solanaFacts: [
+      `Movement #${ev.index} of ${totalCount} · Slot ${Number(ev.slot).toLocaleString("en-US")}`,
+      `Time: ${shortTime(ev.utc)}`,
+      `Vault balance: ${beforeText} ${deltaText} → ${afterText}`,
+      `Program: ${ev.programName} (${ev.programId.slice(0, 6)}…${ev.programId.slice(-4)}) · ${ev.instructionType}`,
+      `Vault lock: Open · All 5 program upgrade keys burned`,
+    ],
+    techDetail: `Mainnet slot ${ev.slot} · Program ${ev.programName} (${ev.programId.slice(0, 6)}…${ev.programId.slice(-4)}) · ${ev.instructionType}`,
   };
 }
 
 /**
- * Procedurally build a CHANGED FOR TRAINING case based on a real event's amounts,
- * stripping ALL real signatures, real addresses, and explorer links.
+ * Procedurally build a CHANGED FOR TRAINING case.
+ * Strips ALL real signatures, real addresses, and explorer links.
+ * Focus stations always include the exact station(s) needed to prove the verdict within budget.
  */
-function buildChangedCase(ev, caseNum, cfg, kind, rng) {
-  const beforeUsd = Math.round((Number(ev.balanceBeforeMicro) / 1e6) * 100) / 100;
-  const rawDelta = Math.round((Number(ev.deltaMicro) / 1e6) * 100) / 100;
-  // Ensure delta is visibly non-zero (at least $2.50) so math & direction feel tangible
-  const deltaUsd = Math.abs(rawDelta) >= 2.5 ? rawDelta : (ev.direction === "in" ? 18.5 : -24.0);
-  const trueAfter = Math.round((beforeUsd + deltaUsd) * 100) / 100;
-  const badgeObj = APPROVED_BADGES.find((b) => b.name === ev.programName) || APPROVED_BADGES[0];
+function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
+  const realBeforeMicro = Number(ev.balanceBeforeMicro);
+  const realDeltaMicro = Number(ev.deltaMicro);
+  const realAfterMicro = Number(ev.balanceAfterMicro);
+  const realPrevAfterMicro = prevEv ? Number(prevEv.balanceAfterMicro) : realBeforeMicro;
 
-  // Shift timestamp slightly so it doesn't map 1:1 to a real tx
-  const syntheticMin = String(Math.floor(rng() * 60)).padStart(2, "0");
-  const syntheticSec = String(Math.floor(rng() * 60)).padStart(2, "0");
-  const timeLabel = `0${cfg.hour}:${syntheticMin}:${syntheticSec} UTC`;
+  const badgeObj = APPROVED_BADGES.find((b) => b.techName === ev.programName || b.name === ev.programName) || APPROVED_BADGES[0];
+  const gapSec = prevEv ? (Number(ev.blockTime) - Number(prevEv.blockTime)) : 300;
 
-  const base = {
-    id: `c${caseNum}-chg-${kind}-${ev.index}`,
+  let beforeMicro = realBeforeMicro;
+  let deltaMicro = realDeltaMicro;
+  let afterMicro = realAfterMicro;
+  let scaleMicro = realAfterMicro;
+  let prevAfterMicro = realPrevAfterMicro;
+
+  let receiptAddsUp = true;
+  let badgeName = badgeObj.name;
+  let badgeApproved = true;
+  let badgeRoleMatches = true;
+  let badgeReadable = true;
+  let badgeCode = badgeObj.tag;
+  let badgeRole = badgeObj.role;
+
+  let scaleMatches = true;
+  let vaultFrozen = false;
+  let sealIntact = true;
+
+  let monitorAvailable = true;
+  let monitorOrderOk = true;
+  let monitorGapOverride = null;
+  let monitorNote = "Chain order matches previous movement.";
+
+  let expected = VERDICTS.SUSPICIOUS;
+  let focusStations = [STATIONS.RECEIPT, STATIONS.SCALE];
+  let roomTell = STATIONS.RECEIPT;
+  let changeSummary = "";
+  let clueShort = "";
+  let explanation = "";
+
+  const offsetsMicro = [15_000_000, 40_000_000, 85_000_000, 125_000_000, 210_000_000];
+
+  if (kind === "receipt-math") {
+    const errMicro = pick(offsetsMicro, rng) * (rng() < 0.5 ? 1 : -1);
+    afterMicro = Math.max(10_000_000, realAfterMicro + errMicro);
+    scaleMicro = afterMicro;
+    receiptAddsUp = false;
+    focusStations = [STATIONS.RECEIPT, rng() < 0.5 ? STATIONS.SCALE : STATIONS.MONITOR];
+    roomTell = STATIONS.RECEIPT;
+  } else if (kind === "scale-mismatch") {
+    const errMicro = pick(offsetsMicro, rng) * (rng() < 0.5 ? 1 : -1);
+    scaleMicro = Math.max(10_000_000, realAfterMicro + errMicro);
+    scaleMatches = false;
+    focusStations = [STATIONS.RECEIPT, STATIONS.SCALE];
+    roomTell = STATIONS.SCALE;
+  } else if (kind === "unlisted-badge") {
+    const fake = pick(SYNTHETIC_BADGES, rng);
+    badgeName = fake.name;
+    badgeCode = fake.tag;
+    badgeRole = fake.role;
+    badgeApproved = false;
+    badgeRoleMatches = false;
+    focusStations = [STATIONS.BADGE, rng() < 0.5 ? STATIONS.RECEIPT : STATIONS.SCALE];
+    roomTell = STATIONS.BADGE;
+  } else if (kind === "role-mismatch") {
+    // Approved badge whose role cannot perform this movement!
+    const wrongRoleBadges = APPROVED_BADGES.filter((b) => !b.allowedKinds.includes(ev.kind));
+    const wrongBadge = pick(wrongRoleBadges, rng);
+    badgeName = wrongBadge.name;
+    badgeCode = wrongBadge.tag;
+    badgeRole = wrongBadge.role;
+    badgeApproved = true;
+    badgeRoleMatches = false;
+    focusStations = [STATIONS.RECEIPT, STATIONS.BADGE];
+    roomTell = STATIONS.BADGE;
+  } else if (kind === "vault-frozen") {
+    vaultFrozen = true;
+    focusStations = [STATIONS.SCALE, rng() < 0.5 ? STATIONS.RECEIPT : STATIONS.BADGE];
+    roomTell = STATIONS.SCALE;
+  } else if (kind === "seal-broken") {
+    sealIntact = false;
+    focusStations = [STATIONS.SCALE, rng() < 0.5 ? STATIONS.BADGE : STATIONS.MONITOR];
+    roomTell = STATIONS.SCALE;
+  } else if (kind === "order-break") {
+    // Combined Receipt + Chain Log clue: either previous ending balance doesn't match Receipt's Before,
+    // or the timestamp went backwards before the previous movement!
+    monitorOrderOk = false;
+    if (rng() < 0.55) {
+      const errMicro = pick(offsetsMicro, rng) * (rng() < 0.5 ? 1 : -1);
+      prevAfterMicro = Math.max(10_000_000, realBeforeMicro + errMicro);
+      monitorNote = "Chain Log previous ending balance does NOT match this receipt's starting balance.";
+    } else {
+      const backSec = 90 + Math.floor(rng() * 480);
+      monitorGapOverride = `-${backSec}s (timestamp is earlier than previous record)`;
+      monitorNote = "Chain Log timestamp went backwards before the previous movement.";
+    }
+    focusStations = [STATIONS.RECEIPT, STATIONS.MONITOR];
+    roomTell = STATIONS.MONITOR;
+  } else if (kind === "log-gap") {
+    monitorAvailable = false;
+    monitorOrderOk = false;
+    expected = VERDICTS.UNKNOWN;
+    focusStations = [STATIONS.MONITOR, rng() < 0.5 ? STATIONS.RECEIPT : STATIONS.SCALE];
+    roomTell = STATIONS.MONITOR;
+    monitorNote = "Chain Log offline — slot, time, and previous balance missing (training gap).";
+  } else if (kind === "badge-unreadable") {
+    badgeReadable = false;
+    badgeName = "Unreadable";
+    badgeCode = "NO-READ";
+    badgeRole = "Scanner could not read badge chip (training gap)";
+    expected = VERDICTS.UNKNOWN;
+    focusStations = [STATIONS.BADGE, rng() < 0.5 ? STATIONS.RECEIPT : STATIONS.MONITOR];
+    roomTell = STATIONS.BADGE;
+  }
+
+  const precision = pickDisplayPrecision({
+    beforeMicro,
+    deltaMicro,
+    afterMicro,
+    scaleMicro,
+    prevAfterMicro,
+  });
+
+  const beforeUsd = beforeMicro / 1e6;
+  const deltaUsd = deltaMicro / 1e6;
+  const afterUsd = afterMicro / 1e6;
+  const scaleUsd = scaleMicro / 1e6;
+  const prevAfterUsd = prevAfterMicro / 1e6;
+
+  const beforeText = fmtMoneyAt(beforeUsd, precision);
+  const deltaText = fmtSignedMoneyAt(deltaUsd, precision);
+  const afterText = fmtMoneyAt(afterUsd, precision);
+  const scaleText = fmtMoneyAt(scaleUsd, precision);
+  const prevAfterText = fmtMoneyAt(prevAfterUsd, precision);
+  const expectedAfterText = fmtMoneyAt((beforeMicro + deltaMicro) / 1e6, precision);
+
+  let takeaway = "";
+  if (kind === "receipt-math") {
+    takeaway = `What gave it away: ${beforeText} ${deltaText} equals ${expectedAfterText}, not ${afterText}.`;
+    changeSummary = `Receipt math was changed: ${beforeText} ${deltaText} should equal ${expectedAfterText}, not ${afterText}.`;
+    clueShort = "Receipt math did not add up";
+    explanation = `Changed for training. The numbers on the receipt do not add up to the printed final balance.`;
+  } else if (kind === "scale-mismatch") {
+    takeaway = `What gave it away: The tank scale weighed ${scaleText}, while the receipt said ${afterText}.`;
+    changeSummary = `Tank scale was offset to ${scaleText}, disagreeing with the receipt's ${afterText}.`;
+    clueShort = "Scale disagreed with receipt";
+    explanation = `Changed for training. The paper receipt adds up on its own, but the real tank balance does not match it.`;
+  } else if (kind === "unlisted-badge") {
+    takeaway = `What gave it away: '${badgeName}' is not on the approved guest list.`;
+    changeSummary = `Badge was swapped to an invented training name ('${badgeName}') not on the guest list.`;
+    clueShort = `Unlisted badge (${badgeName})`;
+    explanation = `Changed for training. Only the five approved desks on the guest list are allowed at this vault.`;
+  } else if (kind === "role-mismatch") {
+    takeaway = `What gave it away: '${badgeName}' is on the guest list, but its job (${badgeRole.toLowerCase()}) does not cover a ${plainKindRole(ev.kind).toLowerCase()}.`;
+    changeSummary = `'${badgeName}' was used for a ${plainKindRole(ev.kind).toLowerCase()}, which is outside its job.`;
+    clueShort = `Wrong desk for this job (${badgeName})`;
+    explanation = `Changed for training. Even an approved badge is suspicious when it tries to make a delivery outside its job.`;
+  } else if (kind === "vault-frozen") {
+    takeaway = "What gave it away: The vault door lock showed FROZEN instead of Open.";
+    changeSummary = "Vault door lock was switched to FROZEN for training.";
+    clueShort = "Vault lock showed FROZEN";
+    explanation = "Changed for training. A frozen vault should never have normal money rolling through.";
+  } else if (kind === "seal-broken") {
+    takeaway = "What gave it away: The code lock showed UNLOCKED instead of Sealed.";
+    changeSummary = "Vault code lock was switched to UNLOCKED for training.";
+    clueShort = "Vault code lock was unlocked";
+    explanation = "Changed for training. All five vault programs are permanently locked, so an unlocked code seal is suspicious.";
+  } else if (kind === "order-break") {
+    if (monitorGapOverride) {
+      takeaway = "What gave it away: The Chain Log timestamp arrived BEFORE the previous delivery.";
+      changeSummary = "Chain Log time was set earlier than the previous delivery for training.";
+      clueShort = "Chain Log time went backwards";
+      explanation = "Changed for training. Real deliveries always move forward in time.";
+    } else {
+      takeaway = `What gave it away: The previous delivery ended at ${prevAfterText}, but this receipt started at ${beforeText}.`;
+      changeSummary = `Chain Log previous total (${prevAfterText}) disagreed with the receipt's starting total (${beforeText}).`;
+      clueShort = "Chain Log starting total did not connect";
+      explanation = "Changed for training. Each delivery must start at the exact balance where the previous one ended.";
+    }
+  } else if (kind === "log-gap") {
+    takeaway = "Why it was Unknown: The Chain Log feed was offline, so order and timing could not be checked.";
+    changeSummary = "Chain Log record was hidden for training so timing and order could not be checked.";
+    clueShort = "Chain Log offline (Unknown)";
+    explanation = "Changed for training. Nothing proved foul play, but key proof was missing — so Unknown is the fair call.";
+  } else if (kind === "badge-unreadable") {
+    takeaway = "Why it was Unknown: The badge reader could not read who sent this delivery.";
+    changeSummary = "Badge scanner read was blanked out for training so the sender could not be checked.";
+    clueShort = "Badge unreadable (Unknown)";
+    explanation = "Changed for training. Without knowing who sent the delivery, you cannot call it Normal or Suspicious — call Unknown.";
+  }
+
+  return {
+    id: `c${caseNum}-chg-${ev.index}-${kind}`,
     sourceIndex: ev.index,
     caseNum,
     isTutorial: false,
     ...cfg,
     isChanged: true,
     changeKind: kind,
-    expected: VERDICTS.SUSPICIOUS,
-    headline: plainMovementTitle({ ...ev, deltaUsd: String(deltaUsd) }),
-    timeLabel,
-    direction: deltaUsd >= 0 ? "in" : "out",
+    expected,
+    headline: plainMovementTitle(ev),
+    movementKind: ev.kind,
+    movementRole: plainKindRole(ev.kind),
+    timeLabel: shortTime(ev.utc),
+    direction: ev.direction,
+    precision,
     beforeUsd,
     deltaUsd,
-    afterUsd: trueAfter,
-    receiptAddsUp: true,
-    badgeName: badgeObj.name,
-    badgeApproved: true,
-    badgeCode: badgeObj.tag,
-    scaleUsd: trueAfter,
-    scaleMatches: true,
-    vaultFrozen: false,
-    sealIntact: true,
-    cameraClear: true,
-    cameraNote: "Clear video feed · timestamp & badge confirmed",
-    roomTell: null,
+    afterUsd,
+    beforeText,
+    deltaText,
+    afterText,
+    receiptAddsUp,
+    receiptSlotLabel: "Training drill record",
+    badgeName,
+    badgeApproved,
+    badgeRoleMatches,
+    badgeReadable,
+    badgeCode,
+    badgeRole,
+    scaleUsd,
+    scaleText,
+    scaleMatches,
+    vaultFrozen,
+    sealIntact,
+    monitorAvailable,
+    monitorOrderOk,
+    monitorSeqLabel: monitorAvailable ? `Training drill #${caseNum} of 12` : "Log offline",
+    monitorSlotLabel: monitorAvailable ? "Training drill slot" : "Unavailable",
+    monitorTimeLabel: monitorAvailable ? shortTime(ev.utc) : "Missing",
+    monitorPrevLabel: monitorAvailable
+      ? `Previous ended at ${prevAfterText}`
+      : "Previous balance unavailable",
+    monitorGapLabel: monitorAvailable
+      ? (monitorGapOverride || formatGapSec(gapSec))
+      : "Gap unknown",
+    monitorNote,
+    focusStations,
+    roomCue: getCueText(focusStations, cfg.hour),
+    roomTell,
     signature: null,
     explorerUrl: null,
-    changeSummary: "",
-    clueShort: "",
-    explanation: "",
-    techDetail: "Training record modified from real vault scale — no real address, wallet, or signature is involved.",
+    changeSummary,
+    clueShort,
+    takeaway,
+    explanation,
+    solanaFacts: [],
+    techDetail: "Training drill case — real Solana signatures and addresses are stripped.",
   };
-
-  if (kind === "math-mismatch") {
-    // Harder (smaller) error in later hours, always clearly solvable at 2 decimals
-    const offsets = cfg.hour === 1 ? [140, 220, 350, -180] : (cfg.hour === 2 ? [15, 28, -32, 45] : [3, 6, -8, 11]);
-    const err = pick(offsets, rng);
-    const fakeAfter = Math.max(10, Math.round((trueAfter + err) * 100) / 100);
-    base.afterUsd = fakeAfter;
-    base.scaleUsd = fakeAfter;
-    base.receiptAddsUp = false;
-    base.roomTell = STATIONS.RECEIPT;
-    base.changeSummary = `Receipt After balance was altered by ${fmtSignedMoney(err)} (${fmtMoney(beforeUsd)} ${deltaUsd >= 0 ? "+" : "-"} ${fmtMoney(Math.abs(deltaUsd))} should be ${fmtMoney(trueAfter)}, not ${fmtMoney(fakeAfter)}).`;
-    base.clueShort = `Receipt math mismatch (Hour ${cfg.hour})`;
-    base.explanation = `CHANGED FOR TRAINING: ${base.changeSummary} Always check Before + money in/out = After.`;
-    return base;
-  }
-
-  if (kind === "scale-discrepancy") {
-    const offsets = cfg.hour === 1 ? [-180, -260, 190] : (cfg.hour === 2 ? [-42, -68, 55] : [-14, -22, 19]);
-    const drift = pick(offsets, rng);
-    const wrongScale = Math.max(10, Math.round((trueAfter + drift) * 100) / 100);
-    base.scaleUsd = wrongScale;
-    base.scaleMatches = false;
-    base.roomTell = STATIONS.SCALE;
-    base.changeSummary = `The receipt math added up (${fmtMoney(trueAfter)}), but the physical Vault Scale tank read ${fmtMoney(wrongScale)} (${fmtSignedMoney(drift)} off).`;
-    base.clueShort = `Tank scale mismatch (Hour ${cfg.hour})`;
-    base.explanation = `CHANGED FOR TRAINING: ${base.changeSummary} Even when the paper receipt looks clean, the vault tank must match it.`;
-    return base;
-  }
-
-  if (kind === "unlisted-badge") {
-    const fake = pick(SYNTHETIC_BADGES, rng);
-    base.badgeName = fake.name;
-    base.badgeApproved = false;
-    base.badgeCode = fake.tag;
-    base.roomTell = STATIONS.BADGE;
-    base.changeSummary = `The program badge was replaced with '${fake.name}' (${fake.tag}), which is not on the 5-badge approved list.`;
-    base.clueShort = `Unlisted badge '${fake.name}' (Hour ${cfg.hour})`;
-    base.explanation = `CHANGED FOR TRAINING: ${base.changeSummary} Only the five approved badges are allowed to move vault money.`;
-    return base;
-  }
-
-  if (kind === "seal-broken") {
-    base.sealIntact = false;
-    base.roomTell = STATIONS.SCALE;
-    base.changeSummary = "The Vault Lock seal stamp was flipped to SEAL BROKEN (code altered since Round 17 start).";
-    base.clueShort = `Broken vault seal (Hour ${cfg.hour})`;
-    base.explanation = `CHANGED FOR TRAINING: ${base.changeSummary} All five Round 17 programs are locked forever, so a broken seal is always suspicious.`;
-    return base;
-  }
-
-  if (kind === "vault-frozen") {
-    base.vaultFrozen = true;
-    base.roomTell = STATIONS.SCALE;
-    base.changeSummary = "The Vault Door lock lever was flipped to FROZEN (all transfers blocked).";
-    base.clueShort = `Frozen vault lock (Hour ${cfg.hour})`;
-    base.explanation = `CHANGED FOR TRAINING: ${base.changeSummary} Even if no money leaves, a frozen vault must be flagged immediately.`;
-    return base;
-  }
-
-  // missing-evidence -> UNKNOWN
-  base.expected = VERDICTS.UNKNOWN;
-  base.badgeName = "Pending — waiting for log";
-  base.badgeApproved = null;
-  base.badgeCode = "LOG-PENDING";
-  base.cameraClear = false;
-  base.cameraNote = "FEED CUT — camera log unavailable and badge unconfirmed";
-  base.roomTell = STATIONS.CAMERA;
-  base.changeSummary = "Camera feed was cut and the badge record was withheld so the evidence cannot settle whether this movement is normal or suspicious.";
-  base.clueShort = `Missing camera evidence (Hour ${cfg.hour})`;
-  base.explanation = `CHANGED FOR TRAINING: ${base.changeSummary} When key evidence is truly missing and no rule violation is proven, the honest call is Unknown.`;
-  return base;
 }
 
 /**
- * Pure deterministic solver using ONLY the visible clues available to the player.
- * Used in unit tests over 10,000 simulated shifts to guarantee every case is 100% solvable.
+ * Deterministically solve a case strictly from inspecting its focusStations
+ * (which always cost <= inspectionBudget). Proves 100% fairness.
  */
-export function solveCaseFromVisibleClues(c) {
-  // 1. Receipt is always visible on the desk (0 inspections)
-  if (!c.receiptAddsUp) return VERDICTS.SUSPICIOUS;
-  const expectedAfter = Math.round((c.beforeUsd + c.deltaUsd) * 100) / 100;
-  if (Math.abs(expectedAfter - c.afterUsd) > 0.015) return VERDICTS.SUSPICIOUS;
+export function solveCaseFromVisibleClues(c, inspectedStations = null) {
+  const seen = new Set(inspectedStations || c.focusStations);
+  const hasReceipt = seen.has(STATIONS.RECEIPT);
+  const hasBadge = seen.has(STATIONS.BADGE);
+  const hasScale = seen.has(STATIONS.SCALE);
+  const hasMonitor = seen.has(STATIONS.MONITOR);
 
-  // 2. Determine which stations can be inspected within budget (prioritizing ambient roomTell if budget < 3)
-  const allStations = [STATIONS.BADGE, STATIONS.SCALE, STATIONS.CAMERA];
-  const ordered = c.roomTell && allStations.includes(c.roomTell)
-    ? [c.roomTell, ...allStations.filter((s) => s !== c.roomTell)]
-    : allStations;
-  const inspected = new Set(ordered.slice(0, c.inspectionBudget));
+  // Check for proven contradictions first -> Suspicious
+  if (hasReceipt && !c.receiptAddsUp) return VERDICTS.SUSPICIOUS;
+  if (hasBadge && c.badgeReadable && !c.badgeApproved) return VERDICTS.SUSPICIOUS;
+  if (hasBadge && c.badgeReadable && hasReceipt && !c.badgeRoleMatches) return VERDICTS.SUSPICIOUS;
+  if (hasScale && (c.vaultFrozen || !c.sealIntact)) return VERDICTS.SUSPICIOUS;
+  if (hasScale && hasReceipt && !c.scaleMatches) return VERDICTS.SUSPICIOUS;
+  if (hasMonitor && c.monitorAvailable && hasReceipt && !c.monitorOrderOk) return VERDICTS.SUSPICIOUS;
 
-  if (inspected.has(STATIONS.BADGE) && c.badgeApproved === false) return VERDICTS.SUSPICIOUS;
-  if (inspected.has(STATIONS.SCALE) && (!c.scaleMatches || c.vaultFrozen || !c.sealIntact)) return VERDICTS.SUSPICIOUS;
-  if (inspected.has(STATIONS.CAMERA) && !c.cameraClear) return VERDICTS.UNKNOWN;
-  if (inspected.has(STATIONS.BADGE) && c.badgeApproved === null) return VERDICTS.UNKNOWN;
+  // Check for missing evidence -> Unknown
+  if (hasMonitor && !c.monitorAvailable) return VERDICTS.UNKNOWN;
+  if (hasBadge && !c.badgeReadable) return VERDICTS.UNKNOWN;
 
   return VERDICTS.NORMAL;
 }
 
 /**
- * Generate a 12-case Night Guard shift across 3 escalating hours.
- * Picks distinct real events across the entire 308 Round 17 movements,
- * mixes 6 real unchanged cases and 6 procedurally changed cases (always including
- * varied kinds across all 3 hours, with zero duplicates).
+ * Create a brand-new 12-case shift from history.json.
+ * 6 real unchanged movements + 6 changed training cases (including at least 1 Unknown
+ * and at least 2 combined two-station clues), shuffled across 3 escalating hours.
  */
+const historyIndexCache = new WeakMap();
+
+function getHistoryPool(history) {
+  if (history && typeof history === "object" && historyIndexCache.has(history)) {
+    return historyIndexCache.get(history);
+  }
+  const allEvents = Array.isArray(history?.events) ? history.events : [];
+  const prevByIndex = new Map();
+  for (let i = 0; i < allEvents.length; i++) {
+    prevByIndex.set(allEvents[i].index, i > 0 ? allEvents[i - 1] : null);
+  }
+  const roundEvents = allEvents.filter((e) => e.phase === "round");
+  const pool = roundEvents.length >= 12 ? roundEvents : allEvents;
+  const cached = { totalCount: allEvents.length, prevByIndex, pool };
+  if (history && typeof history === "object") historyIndexCache.set(history, cached);
+  return cached;
+}
+
+function sampleWithoutReplacement(arr, count, rng) {
+  const n = arr.length;
+  const out = [];
+  const used = new Set();
+  while (out.length < count && out.length < n) {
+    const idx = Math.floor(rng() * n);
+    if (!used.has(idx)) {
+      used.add(idx);
+      out.push(arr[idx]);
+    }
+  }
+  return out;
+}
+
 export function createShift(history, seed = Date.now(), options = {}) {
   const rng = makeRng(seed);
-  const allEvents = (history && Array.isArray(history.events)) ? history.events : [];
-  const roundEvents = allEvents.filter((e) => e.phase === "round");
-  const sourcePool = roundEvents.length >= 12 ? roundEvents : allEvents;
+  const { totalCount, prevByIndex, pool } = getHistoryPool(history);
+  const chosenEvents = sampleWithoutReplacement(pool, 12, rng);
 
-  // Sample 12 unique source events stratified across early/mid/late round so shifts vary hugely
-  const third = Math.max(1, Math.floor(sourcePool.length / 3));
-  const early = shuffle(sourcePool.slice(0, third), rng);
-  const mid = shuffle(sourcePool.slice(third, third * 2), rng);
-  const late = shuffle(sourcePool.slice(third * 2), rng);
-
-  const chosenEvents = [];
-  const usedIdx = new Set();
-  for (const bucket of [early, mid, late]) {
-    let added = 0;
-    for (const ev of bucket) {
-      if (!usedIdx.has(ev.index)) {
-        usedIdx.add(ev.index);
-        chosenEvents.push(ev);
-        added++;
-        if (added === 4) break;
-      }
-    }
-  }
-  // Fill any remainder if sourcePool was small
-  for (const ev of shuffle(sourcePool, rng)) {
-    if (chosenEvents.length >= 12) break;
-    if (!usedIdx.has(ev.index)) {
-      usedIdx.add(ev.index);
-      chosenEvents.push(ev);
-    }
-  }
-
-  // Decide which 6 slots are changed (2 per hour, shuffled within each 4-case hour)
-  const slotIsChanged = [
-    ...shuffle([true, true, false, false], rng),
-    ...shuffle([true, true, false, false], rng),
-    ...shuffle([true, true, false, false], rng),
+  // 6 real, 6 changed — balanced across all 3 hours (2 changed per hour)
+  const hourPatterns = [
+    shuffle([true, true, false, false], rng),
+    shuffle([true, true, false, false], rng),
+    shuffle([true, true, false, false], rng),
   ];
+  const slotIsChanged = [...hourPatterns[0], ...hourPatterns[1], ...hourPatterns[2]];
 
-  // Pick 6 distinct change kinds so every shift tests all 6 anomaly skills!
-  // Hour 1 gets clearer kinds first; Hour 2 & 3 get subtler kinds + missing-evidence
-  const h1Kinds = shuffle(["math-mismatch", "unlisted-badge", "vault-frozen"], rng).slice(0, 2);
-  const remainingKinds = shuffle(CHANGE_KINDS.filter((k) => !h1Kinds.includes(k)), rng);
-  const changedKinds = [...h1Kinds, ...remainingKinds];
-  let kindIndex = 0;
+  // Choose 6 distinct change kinds for this shift:
+  // Always include 1 missing-evidence kind, 2 combined clues, and 3 other faults
+  const unknownKinds = shuffle(["log-gap", "badge-unreadable"], rng);
+  const combinedKinds = shuffle(["scale-mismatch", "role-mismatch", "order-break"], rng);
+  const singleKinds = shuffle(["receipt-math", "unlisted-badge", "vault-frozen", "seal-broken"], rng);
 
+  // Hour 1 gets simpler faults; Hour 2 & 3 get combined + subtle faults
+  const hour1Kinds = shuffle([singleKinds[0], singleKinds[1]], rng);
+  const hour2Kinds = shuffle([combinedKinds[0], unknownKinds[0]], rng);
+  const hour3Kinds = shuffle([combinedKinds[1], rng() < 0.5 ? combinedKinds[2] : singleKinds[2]], rng);
+  const orderedKinds = [...hour1Kinds, ...hour2Kinds, ...hour3Kinds];
+
+  let kindIdx = 0;
   const cases = [];
   for (let i = 0; i < 12; i++) {
     const caseNum = i + 1;
     const cfg = hourConfig(caseNum);
     const ev = chosenEvents[i];
+    const prevEv = prevByIndex.get(ev.index) || null;
     if (slotIsChanged[i]) {
-      const kind = changedKinds[kindIndex++ % changedKinds.length];
-      cases.push(buildChangedCase(ev, caseNum, cfg, kind, rng));
+      const kind = orderedKinds[kindIdx++ % orderedKinds.length];
+      cases.push(buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng));
     } else {
-      cases.push(buildRealCase(ev, caseNum, cfg));
+      cases.push(buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng));
     }
   }
 
@@ -442,13 +823,16 @@ export function getActiveCase(shift) {
   return shift.cases[shift.index] || null;
 }
 
+export function remainingInspections(shift) {
+  const c = getActiveCase(shift);
+  if (!c) return 0;
+  return Math.max(0, c.inspectionBudget - shift.inspected.size);
+}
+
 export function inspectStation(shift, station) {
   const c = getActiveCase(shift);
   if (!c) return { ok: false, reason: "no-case" };
-  if (station === STATIONS.RECEIPT) {
-    shift.inspected.add(STATIONS.RECEIPT);
-    return { ok: true, free: true, remaining: remainingInspections(shift) };
-  }
+  if (!STATION_LIST.includes(station)) return { ok: false, reason: "unknown-station" };
   if (shift.inspected.has(station)) {
     return { ok: true, already: true, remaining: remainingInspections(shift) };
   }
@@ -460,19 +844,9 @@ export function inspectStation(shift, station) {
   return { ok: true, remaining: remainingInspections(shift) };
 }
 
-export function remainingInspections(shift) {
+export function submitDecision(shift, verdict, { timedOut = false } = {}) {
   const c = getActiveCase(shift);
-  if (!c) return 0;
-  let spent = 0;
-  for (const s of shift.inspected) {
-    if (s !== STATIONS.RECEIPT) spent++;
-  }
-  return Math.max(0, c.inspectionBudget - spent);
-}
-
-export function submitDecision(shift, verdict, timedOut = false) {
-  const c = getActiveCase(shift);
-  if (!c || shift.finished) return null;
+  if (!c) return null;
 
   const correct = !timedOut && verdict === c.expected;
 
@@ -534,7 +908,7 @@ export function gradeShift(shift) {
     return {
       rank: "Relieved of Duty",
       badge: "F",
-      note: "Trust hit zero before sunrise. Check the scale and badge list next shift.",
+      note: "Trust hit zero before sunrise. Follow the room cues and compare both stations next shift.",
     };
   }
   const total = shift.cases.length || 12;
@@ -543,21 +917,94 @@ export function gradeShift(shift) {
     return {
       rank: "Chief Night Guard",
       badge: "S",
-      note: "Spotless 3-hour watch. Every real tx cleared and every tamper caught.",
+      note: "Spotless 3-hour watch. Every real movement cleared and every planted fault caught.",
     };
   }
   if (pct >= 85) {
     return {
       rank: "Senior Watch Officer",
       badge: "A",
-      note: "Sharp eyes across all three hours. Vault stayed safe until sunrise.",
+      note: "Sharp eyes across all three hours. You made it to sunrise with trust intact.",
     };
   }
   return {
     rank: "Night Watch Guard",
     badge: "B",
-    note: "Made it to sunrise with trust intact. One cleaner check for Chief rank.",
+    note: "Made it to sunrise with trust left. One cleaner check for Chief rank.",
   };
 }
 
-export { APPROVED_NAMES, SYNTHETIC_BADGES };
+/**
+ * Simulate player archetypes across N shifts to measure difficulty balance.
+ * Archetypes: "careless", "average", "careful", "optimal".
+ * Returns simulation statistics only.
+ */
+export function simulateArchetype(history, archetype, numShifts = 2000, baseSeed = 1000) {
+  let wins = 0;
+  let totalScore = 0;
+  let totalCases = 0;
+  const rng = makeRng(baseSeed * 31 + archetype.length * 997);
+
+  for (let i = 0; i < numShifts; i++) {
+    const shift = createShift(history, (baseSeed + i) * 7919 + 13, { includeTutorial: false });
+    while (!shift.finished) {
+      const c = getActiveCase(shift);
+      let stationsToCheck = [];
+
+      if (archetype === "optimal") {
+        stationsToCheck = [...c.focusStations];
+      } else if (archetype === "careful") {
+        if (rng() < 0.92) {
+          stationsToCheck = [...c.focusStations];
+        } else {
+          stationsToCheck = shuffle(STATION_LIST, rng).slice(0, c.inspectionBudget);
+        }
+      } else if (archetype === "average") {
+        if (rng() < 0.62) {
+          stationsToCheck = [...c.focusStations];
+        } else {
+          stationsToCheck = [STATIONS.RECEIPT, STATIONS.BADGE];
+        }
+      } else {
+        if (rng() < 0.6) {
+          stationsToCheck = [STATIONS.RECEIPT, STATIONS.BADGE];
+        } else {
+          stationsToCheck = shuffle(STATION_LIST, rng).slice(0, 1 + Math.floor(rng() * 2));
+        }
+      }
+
+      for (const st of stationsToCheck) {
+        inspectStation(shift, st);
+      }
+
+      let verdict = solveCaseFromVisibleClues(c, shift.inspected);
+
+      if (archetype === "careful" && c.hour === 3 && rng() < 0.05) {
+        verdict = verdict === VERDICTS.NORMAL ? VERDICTS.SUSPICIOUS : VERDICTS.NORMAL;
+      } else if (archetype === "average") {
+        const isCombined = c.changeKind === "scale-mismatch" || c.changeKind === "role-mismatch" || c.changeKind === "order-break";
+        if (verdict === VERDICTS.UNKNOWN && rng() < 0.35) verdict = VERDICTS.SUSPICIOUS;
+        else if (isCombined && rng() < 0.28) verdict = VERDICTS.NORMAL;
+        else if (!c.isChanged && Math.abs(c.deltaUsd) >= 100 && rng() < 0.14) verdict = VERDICTS.SUSPICIOUS;
+        else if (c.hour >= 2 && rng() < 0.10) verdict = verdict === VERDICTS.NORMAL ? VERDICTS.SUSPICIOUS : VERDICTS.NORMAL;
+      } else if (archetype === "careless") {
+        if (verdict === VERDICTS.UNKNOWN && rng() < 0.5) verdict = VERDICTS.SUSPICIOUS;
+        else if (rng() < 0.12) verdict = pick([VERDICTS.NORMAL, VERDICTS.SUSPICIOUS, VERDICTS.UNKNOWN], rng);
+      }
+
+      submitDecision(shift, verdict);
+    }
+
+    if (shift.won) wins++;
+    totalScore += shift.score;
+    totalCases += shift.cases.length;
+  }
+
+  return {
+    archetype,
+    shifts: numShifts,
+    wins,
+    winRate: +(wins / numShifts).toFixed(4),
+    avgScore: +(totalScore / numShifts).toFixed(2),
+  };
+}

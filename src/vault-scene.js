@@ -1,6 +1,6 @@
 // High-DPI interactive canvas visuals for Percolator Watch Night Guard:
 // 1. Richly lit 3D-feel Night Vault Chamber scene (VaultScene)
-// 2. Interactive reconciled Balance Replay Chart (drawReplayChart)
+// 2. Interactive matched Balance Replay Chart (drawReplayChart)
 // 3. Shareable Night Guard Shift Result Card PNG (drawShiftCard)
 
 const TWO_PI = Math.PI * 2;
@@ -430,29 +430,42 @@ export class VaultScene {
     }
     g.restore();
 
-    // $6,504 Start Prize threshold dashed line
+    // $6,504 Start Prize threshold dashed line with crisp non-overlapping badge
     const prizeRatio = this.startPrizeUsd / this.maxUsd;
     const prizeY = tankTop + tankH - 6 - (tankH - 12) * prizeRatio;
     g.save();
     g.strokeStyle = "#f2b33d";
-    g.lineWidth = 1.4;
-    g.setLineDash([4, 4]);
+    g.lineWidth = 1.6;
+    g.setLineDash([5, 4]);
     g.beginPath();
     g.moveTo(tankX - 6, prizeY);
     g.lineTo(tankX + tankW + 6, prizeY);
     g.stroke();
     g.setLineDash([]);
-    g.fillStyle = "#f2b33d";
-    g.font = "600 10px ui-monospace, Menlo, Consolas, monospace";
-    g.textAlign = "right";
-    g.fillText("$6,504 START", tankX + tankW - 6, prizeY - 5);
+
+    const startLabel = "$6,504 START";
+    g.font = "700 12px ui-monospace, Menlo, Consolas, monospace";
+    const labelW = g.measureText(startLabel).width + 14;
+    const labelH = 22;
+    const labelX = Math.max(tankX + 4, tankX + (tankW - labelW) / 2);
+    const labelY = prizeY - labelH - 7;
+    g.fillStyle = "rgba(8, 16, 20, 0.94)";
+    g.strokeStyle = "rgba(242, 179, 61, 0.85)";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.roundRect(labelX, labelY, labelW, labelH, 6);
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#fcd34d";
+    g.textAlign = "center";
+    g.fillText(startLabel, labelX + labelW / 2, labelY + 15);
     g.restore();
 
     // Chamber top & bottom labels
     g.fillStyle = "#9ab2ac";
-    g.font = "600 10px ui-monospace, Menlo, Consolas, monospace";
+    g.font = "600 12px ui-monospace, Menlo, Consolas, monospace";
     g.textAlign = "left";
-    g.fillText("USDC RESERVE", tankX + 4, tankTop - 8);
+    g.fillText("USDC RESERVE", tankX + 2, tankTop - 10);
 
     const balStr = "$" + this.displayBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     g.fillStyle = "#edf4f2";
@@ -537,7 +550,7 @@ export class VaultScene {
 }
 
 /**
- * High-DPI reconciled vault balance timeline chart for Time Replay.
+ * High-DPI matched vault balance timeline chart for Time Replay.
  */
 export function drawReplayChart(canvas, events, currentIndex) {
   if (!canvas || !events || events.length === 0) return;

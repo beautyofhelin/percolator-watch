@@ -48,7 +48,7 @@
             <span class="alarm-pill" id="alarm-pill" data-severity="ok">WATCH CLEAR</span>
           </div>
           <h1 id="hero-title">You are the night guard of a $9,000 vault.</h1>
-          <p class="lead">Real money moves in and out of a public Solana vault while anyone on Earth tries to break its code. Spot what is normal, catch what looks off, or scrub the entire round from minute one.</p>
+          <p class="lead">Real money rolls in and out of a public Solana vault while anyone on Earth tries to break its code. Step inside the 3D vault room, inspect the clues, and catch what looks off.</p>
 
           <div class="hero-balance-card">
             <div class="hero-balance-main">
@@ -58,7 +58,7 @@
                 <span class="hero-unit">USDC</span>
               </div>
               <span class="hero-sub">
-                Start prize $6,504.00 · <span id="hero-reconciled">317 real movements reconciled</span>
+                Start prize $6,504.00 · <span id="hero-reconciled">All 317 real movements · exact match</span>
               </span>
             </div>
             <div class="hero-uptime">
@@ -91,7 +91,7 @@
       <div class="section-head">
         <div>
           <h2 id="guard-title">Night Guard Shift</h2>
-          <p class="section-sub">Step inside the vault room. Twelve movements across three escalating hours: inspect the receipt, badge scanner, tank scale, and security camera to keep trust above zero until sunrise.</p>
+          <p class="section-sub">Step inside the 3D vault room. Twelve movements across three escalating hours: inspect the receipt, badge scanner, glass reserve scale, and Solana chain log to keep trust above zero until sunrise.</p>
         </div>
       </div>
 
@@ -100,14 +100,14 @@
         <div class="guard-idle" id="guard-idle">
           <div class="guard-idle-body">
             <div class="training-notice-banner">
-              <strong>Training shift.</strong> Some records were changed on purpose. After each call you see which.
+              <strong>Training shift.</strong> Some records were changed on purpose. Real cases show only Solana facts; after each call you see which.
             </div>
             <h3>Ready to take the night watch?</h3>
-            <p>Money moves through the vault door. You inspect four stations right inside the room — <strong>Receipt</strong>, <strong>Badge</strong>, <strong>Scale &amp; Lock</strong>, and <strong>Camera</strong> — then call <strong>Normal</strong>, <strong>Suspicious</strong>, or <strong>Unknown</strong> (only when evidence is missing).</p>
+            <p>Money rolls through the vault door. Every station costs a check — <strong>Receipt</strong>, <strong>Badge</strong>, <strong>Scale &amp; Lock</strong>, and <strong>Chain Log</strong>. Follow the room cues, cross-check clues, and call <strong>Normal</strong>, <strong>Suspicious</strong>, or <strong>Unknown</strong> when evidence is missing.</p>
             <ul class="guard-rules-list">
-              <li><strong>Three escalating hours (12 movements):</strong> faster pace, overlapping knocks at the door, subtler clues, and limited checks in Hour 3.</li>
+              <li><strong>Three escalating hours (12 movements):</strong> 3 checks in Hour 1, then only 2 checks in Hours 2–3 with combined clues that require real judgment.</li>
               <li><strong>Trust meter:</strong> starts at 100%. Three mistakes end your shift early; survive all 12 movements to win.</li>
-              <li><strong>No crypto jargon required:</strong> check <em>Before + money in = After?</em>, <em>Is this badge on the 5-badge list?</em>, and <em>Does the tank match?</em></li>
+              <li><strong>Plain checks, real Solana facts:</strong> check if the Receipt adds up, if the Badge is on the guest list for that job, if the Tank Scale matches, and if the Chain Log connects.</li>
               <li><strong>Controls:</strong> click or tap stations inside the vault room, or use <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> to inspect, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to decide, <kbd>P</kbd> to pause.</li>
             </ul>
             <div class="shift-launch-controls">
@@ -124,7 +124,7 @@
         <!-- Active Vault Room Play Desk (Focus Mode: zero page scroll on phone & desktop!) -->
         <div class="guard-active" id="guard-active" hidden>
           <div class="play-topbar">
-            <div class="play-notice" id="play-notice">Training shift. Some records were changed on purpose. After each call you see which.</div>
+            <div class="play-notice" id="play-notice">Training shift · Some records changed on purpose · Real cases use only Solana facts</div>
             <div class="play-topbar-btns">
               <button class="btn btn-chip" id="shift-untimed-btn" type="button" aria-pressed="false">Timed</button>
               <button class="btn btn-chip" id="shift-pause-btn" type="button" aria-pressed="false">Pause</button>
@@ -145,19 +145,19 @@
             <span class="hud-chip mono" id="hud-checks">Checks 3/3</span>
           </div>
 
-          <div class="tutorial-banner" id="tutorial-banner" hidden>
-            <span><strong>Quick Guide:</strong> Tap <strong>Badge [W]</strong> inside the room to scan who sent this delivery, then make your call.</span>
-            <button class="btn btn-chip" id="skip-tutorial-btn" type="button">Skip guide</button>
-          </div>
-
           <div class="room-stage-wrap">
-            <canvas id="room-canvas" class="room-canvas" aria-label="Interactive vault room showing the vault door, receipt tray, badge scanner, tank scale and lock, and ceiling camera."></canvas>
+            <canvas id="room-canvas" class="room-canvas" aria-label="Interactive 3D vault room showing the heavy vault door, rolling cash tray, receipt clipboard, badge scanner, glass reserve scale and lock, and Solana chain log monitor."></canvas>
+            <button class="btn btn-chip room-overview-btn" id="room-overview-btn" type="button" hidden>Room view <kbd>0</kbd></button>
+            <div class="tutorial-banner" id="tutorial-banner" hidden>
+              <span><strong>Guide:</strong> Tap <strong>Badge</strong> in the room to scan who sent this delivery, then choose your call.</span>
+              <button class="btn btn-chip" id="skip-tutorial-btn" type="button">Skip</button>
+            </div>
           </div>
 
           <!-- Accessible Station Bar + Readable Plain-English Clue Strip -->
           <div class="play-controls-dock" id="play-controls-dock">
             <div class="station-tabs" role="tablist" aria-label="Inspect vault room stations">
-              <button class="btn btn-chip station-tab active" type="button" role="tab" data-station="receipt" aria-selected="true">
+              <button class="btn btn-chip station-tab" type="button" role="tab" data-station="receipt" aria-selected="false">
                 <span>Receipt</span> <kbd>Q</kbd>
               </button>
               <button class="btn btn-chip station-tab" type="button" role="tab" data-station="badge" aria-selected="false">
@@ -166,8 +166,8 @@
               <button class="btn btn-chip station-tab" type="button" role="tab" data-station="scale" aria-selected="false">
                 <span>Scale &amp; Lock</span> <kbd>E</kbd>
               </button>
-              <button class="btn btn-chip station-tab" type="button" role="tab" data-station="camera" aria-selected="false">
-                <span>Camera</span> <kbd>R</kbd>
+              <button class="btn btn-chip station-tab" type="button" role="tab" data-station="monitor" aria-selected="false">
+                <span>Chain Log</span> <kbd>R</kbd>
               </button>
             </div>
 
@@ -198,7 +198,9 @@
               <strong id="feedback-verdict">—</strong>
               <span class="source-badge" id="feedback-source-badge">—</span>
             </div>
+            <p class="feedback-takeaway" id="feedback-takeaway">—</p>
             <p id="feedback-evidence">—</p>
+            <div class="feedback-facts" id="feedback-facts" hidden></div>
             <details class="tech-footnote">
               <summary>Technical details</summary>
               <p class="mono" id="feedback-tech">—</p>
@@ -245,10 +247,10 @@
       <div class="section-head">
         <div>
           <h2 id="replay-title">Full Round 17 Time Replay</h2>
-          <p class="section-sub" id="replay-subtitle">Every balance-changing mainnet transaction on the USDC vault from $0.00 to today, reconciled to the exact micro-USDC with zero gaps.</p>
+          <p class="section-sub" id="replay-subtitle">Every balance-changing mainnet movement on the USDC vault from $0.00 to today, matching the live balance to the last decimal.</p>
         </div>
         <div class="replay-badges">
-          <span class="pill-ok mono" id="replay-reconciled-pill">0 gaps · exact match</span>
+          <span class="pill-ok mono" id="replay-reconciled-pill">Every movement accounted for</span>
         </div>
       </div>
 

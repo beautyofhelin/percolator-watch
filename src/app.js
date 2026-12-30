@@ -344,8 +344,13 @@ function updatePlayHud() {
   if (!sh) return;
 
   const inTutReveal = state.awaitingNext && sh.index === 0 && sh.tutorialDone && sh.includeTutorial;
-  $("hud-hour").textContent = inTutReveal ? "Practice · Done" : (c ? c.hourLabel : "Shift over");
-  $("hud-case").textContent = (inTutReveal || (c && c.isTutorial)) ? "Guide" : `${Math.min(sh.index + 1, sh.cases.length)} / ${sh.cases.length}`;
+  const narrow = typeof window !== "undefined" && window.innerWidth <= 520;
+  const isGuide = inTutReveal || (c && c.isTutorial);
+  $("hud-hour").textContent = narrow
+    ? (isGuide ? "Guide" : (c ? "H" + c.hour : "Done"))
+    : (inTutReveal ? "Practice · Done" : (c ? c.hourLabel : "Shift over"));
+  $("hud-case").hidden = narrow && isGuide;
+  $("hud-case").textContent = isGuide ? "Guide" : (narrow ? `${Math.min(sh.index + 1, sh.cases.length)}/${sh.cases.length}` : `${Math.min(sh.index + 1, sh.cases.length)} / ${sh.cases.length}`);
   $("hud-streak").textContent = "Streak " + sh.streak;
 
   const fill = $("hud-trust-fill");
@@ -365,7 +370,7 @@ function updatePlayHud() {
   const checksEl = $("hud-checks");
   const rem = remainingInspections(sh);
   const maxB = c ? c.inspectionBudget : 3;
-  checksEl.textContent = `Checks ${rem}/${maxB}`;
+  checksEl.textContent = (typeof window !== "undefined" && window.innerWidth <= 380) ? `${rem}/${maxB} left` : `Checks ${rem}/${maxB}`;
   checksEl.className = "hud-chip mono" + (rem === 0 ? " warn" : "");
 
   const untimedBtn = $("shift-untimed-btn");
@@ -384,13 +389,18 @@ function renderStationReadout(station, blockedMsg = null) {
 
   const titleEl = $("clue-readout-title");
   const bodyEl = $("clue-readout-body");
+  const overviewBtn = $("room-overview-btn");
+  if (overviewBtn) overviewBtn.hidden = !station;
 
+  const focusSet = new Set(c.focusStations || []);
   document.querySelectorAll(".station-tab").forEach((b) => {
     const st = b.dataset.station;
     const isAct = st === station;
     const isChk = sh.inspected.has(st);
+    const isCue = focusSet.has(st) && !isChk;
     b.classList.toggle("active", isAct);
     b.classList.toggle("checked", isChk);
+    b.classList.toggle("cued", isCue);
     b.setAttribute("aria-selected", String(isAct));
   });
 
@@ -400,32 +410,56 @@ function renderStationReadout(station, blockedMsg = null) {
     return;
   }
 
+  if (!station) {
+    const dirWord = c.direction === "in" ? "Deposit IN" : "Withdrawal OUT";
+    titleEl.textContent = `${c.headline} · ${dirWord}`;
+    bodyEl.textContent = c.roomCue + ` (You have ${remainingInspections(sh)} checks — tap any glowing object in the 3D room or a station tab.)`;
+    return;
+  }
+
   if (station === STATIONS.RECEIPT) {
     const dirWord = c.direction === "in" ? "Money in" : "Money out";
-    titleEl.textContent = `Receipt slip · ${c.headline} (free check)`;
-    bodyEl.textContent = `Before ${fmtMoney(c.beforeUsd)} · ${dirWord} ${fmtSignedMoney(c.deltaUsd)} · After ${fmtMoney(c.afterUsd)} — Does Before + money in/out equal After?`;
+    titleEl.textContent = `Receipt · ${c.movementRole}`;
+    bodyEl.textContent = `Before ${c.beforeText} · ${dirWord} ${c.deltaText} · After ${c.afterText}. Check if Before + Change equals After.`;
     return;
   }
 
   if (station === STATIONS.BADGE) {
-    titleEl.textContent = `Badge scanner · ${c.badgeName} (${c.badgeCode})`;
-    bodyEl.textContent = `Is '${c.badgeName}' on the 5-badge approved list? Approved badges: ${APPROVED_LIST_TEXT}.`;
+    if (!c.badgeReadable) {
+      titleEl.textContent = "Badge scanner · Unreadable";
+      bodyEl.textContent = "The scanner could not read this badge. Without proof either way, call Unknown.";
+      return;
+    }
+    const listText = c.badgeApproved
+      ? "This badge is on the approved guest list."
+      : "This badge is NOT on the approved guest list.";
+    titleEl.textContent = `Badge · ${c.badgeName}`;
+    bodyEl.textContent = `${listText} Job: ${c.badgeRole}. This delivery is a ${c.movementRole.toLowerCase()}.`;
     return;
   }
 
   if (station === STATIONS.SCALE) {
-    const lockText = c.vaultFrozen ? "FROZEN (transfers locked)" : "Open (active)";
-    const sealText = c.sealIntact ? "Seal intact" : "SEAL BROKEN (code altered)";
-    titleEl.textContent = `Vault tank scale & door lock`;
-    bodyEl.textContent = `Physical tank reads ${fmtMoney(c.scaleUsd)} (Receipt says ${fmtMoney(c.afterUsd)}). Door lock: ${lockText}. Seal stamp: ${sealText}.`;
+    const lockText = c.vaultFrozen ? "FROZEN" : "Open";
+    const sealText = c.sealIntact ? "Sealed" : "UNLOCKED";
+    titleEl.textContent = "Tank scale & vault lock";
+    const compareText = sh.inspected.has(STATIONS.RECEIPT)
+      ? `Receipt After says ${c.afterText}.`
+      : "Check the Receipt to see if both totals match.";
+    bodyEl.textContent = `Tank holds ${c.scaleText}. ${compareText} Door lock: ${lockText}. Code lock: ${sealText}.`;
     return;
   }
 
-  // Camera
-  titleEl.textContent = `Ceiling camera log · ${c.timeLabel}`;
-  bodyEl.textContent = c.cameraClear
-    ? `${c.cameraNote}. All records arrived cleanly.`
-    : `${c.cameraNote}. Key proof is missing — without it, you cannot confirm normal or suspicious.`;
+  // Chain Log Monitor
+  if (!c.monitorAvailable) {
+    titleEl.textContent = "Chain Log · Offline";
+    bodyEl.textContent = "The previous total and time are missing for this training delivery. Call Unknown.";
+    return;
+  }
+  titleEl.textContent = `Chain Log · ${c.monitorTimeLabel}`;
+  const startCompare = sh.inspected.has(STATIONS.RECEIPT)
+    ? `Receipt starts at ${c.beforeText}.`
+    : "Check the Receipt to see if the starting total connects.";
+  bodyEl.textContent = `${c.monitorPrevLabel}. ${startCompare} Timing: ${c.monitorGapLabel}.`;
 }
 
 function handleSelectStation(station) {
@@ -434,17 +468,25 @@ function handleSelectStation(station) {
   const res = inspectStation(sh, station);
   if (!res.ok) {
     sound.playWrong();
-    renderStationReadout(state.activeStation, "You used all available room checks for this Hour 3 movement. Use the clues you already inspected (and the receipt) to make your call.");
+    renderStationReadout(state.activeStation, "You used all available checks for this movement. Use the clues you already inspected to make your call.");
     updatePlayHud();
     return;
   }
   state.activeStation = station;
   sound.playTick();
   if (state.room) {
-    state.room.setCase(getActiveCase(sh), sh.inspected, station);
+    state.room.setInspected(sh.inspected, station);
   }
   renderStationReadout(station);
   updatePlayHud();
+}
+
+function handleRoomOverview() {
+  const sh = state.shift;
+  if (!sh || sh.finished || state.awaitingNext) return;
+  state.activeStation = null;
+  if (state.room) state.room.focusOverview();
+  renderStationReadout(null);
 }
 
 function startCaseClock() {
@@ -478,37 +520,38 @@ function renderActiveCase() {
   }
 
   const c = getActiveCase(sh);
+  if (state.revealTimer) { clearTimeout(state.revealTimer); state.revealTimer = null; }
   state.awaitingNext = false;
-  state.activeStation = STATIONS.RECEIPT;
-  sh.inspected.add(STATIONS.RECEIPT);
+  state.activeStation = null;
 
   $("guard-summary").hidden = true;
   $("guard-active").hidden = false;
-  $("play-controls-dock").hidden = false;
   $("case-feedback").hidden = true;
+  $("play-controls-dock").hidden = false;
   $("tutorial-banner").hidden = !c.isTutorial;
 
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = false; });
 
   if (state.room) {
     state.room.setPaused(sh.paused);
-    state.room.setCase(c, sh.inspected, STATIONS.RECEIPT);
+    state.room.setCase(c, sh.inspected);
   }
 
-  renderStationReadout(STATIONS.RECEIPT);
+  state.caseSecondsLeft = c.timeLimitSec;
+  renderStationReadout(null);
   updatePlayHud();
-  startCaseClock();
 
-  if (c.direction === "in") sound.playInflow();
-  else sound.playOutflow();
+  if (sh.timedMode && !c.isTutorial) startCaseClock();
+  else stopCaseTimer();
 }
 
 function handleVerdict(verdict, timedOut = false) {
   const sh = state.shift;
   if (!sh || sh.finished || state.awaitingNext) return;
+  if (sh.paused && !timedOut) return;
   stopCaseTimer();
 
-  const out = submitDecision(sh, verdict, timedOut);
+  const out = submitDecision(sh, verdict, { timedOut });
   if (!out) return;
 
   state.awaitingNext = true;
@@ -516,16 +559,33 @@ function handleVerdict(verdict, timedOut = false) {
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = true; });
   $("play-controls-dock").hidden = true;
   $("tutorial-banner").hidden = true;
+  const overviewBtn = $("room-overview-btn");
+  if (overviewBtn) overviewBtn.hidden = true;
 
   if (state.room) {
-    // Reveal all stations visually on the room canvas after decision
-    state.room.setCase(c, new Set([STATIONS.RECEIPT, STATIONS.BADGE, STATIONS.SCALE, STATIONS.CAMERA]), state.activeStation);
+    state.room.setInspected(new Set([STATIONS.RECEIPT, STATIONS.BADGE, STATIONS.SCALE, STATIONS.MONITOR]), null);
     state.room.triggerFeedback(out.correct);
   }
 
   const fb = $("case-feedback");
-  fb.hidden = false;
   fb.className = "case-feedback " + (out.correct ? "correct" : "wrong");
+  const takeawayEl = $("feedback-takeaway");
+  if (takeawayEl) takeawayEl.textContent = c.takeaway || c.explanation;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const revealDelay = reduced ? 0 : 340;
+  if (state.revealTimer) clearTimeout(state.revealTimer);
+  if (revealDelay === 0) {
+    fb.hidden = false;
+  } else {
+    fb.hidden = true;
+    state.revealTimer = setTimeout(() => {
+      if (state.awaitingNext) {
+        fb.hidden = false;
+        const nb = $("next-case-btn");
+        if (nb) nb.focus();
+      }
+    }, revealDelay);
+  }
 
   if (out.timedOut) {
     $("feedback-verdict").textContent = `Time ran out — Expected ${out.expected.toUpperCase()} (-34% trust)`;
@@ -544,11 +604,23 @@ function handleVerdict(verdict, timedOut = false) {
     badge.textContent = "CHANGED FOR TRAINING";
     badge.className = "source-badge drill";
   } else {
-    badge.textContent = "REAL, unchanged";
+    badge.textContent = "REAL · SOLANA MAINNET";
     badge.className = "source-badge real";
   }
 
   $("feedback-evidence").textContent = c.explanation;
+  const factsEl = $("feedback-facts");
+  if (factsEl) {
+    if (!c.isChanged && Array.isArray(c.solanaFacts) && c.solanaFacts.length > 0) {
+      factsEl.hidden = false;
+      factsEl.innerHTML = "<strong>Facts from Solana mainnet:</strong><ul>" +
+        c.solanaFacts.map((f) => "<li>" + esc(f) + "</li>").join("") +
+        "</ul>";
+    } else {
+      factsEl.hidden = false;
+      factsEl.innerHTML = "<strong>Training drill:</strong> " + esc(c.changeSummary || "Changed for practice — no real Solana record.");
+    }
+  }
   $("feedback-tech").textContent = c.techDetail;
 
   // NEVER show a real signature or explorer link on a changed case!
@@ -744,7 +816,7 @@ function initReplay() {
     sub.textContent = `All ${events.length} real balance-changing mainnet transactions (${state.history.summary.setupCount} setup + ${state.history.summary.roundCount} Round 17), reconciled from $0.00 to $${grouped(state.history.liveBalanceUsd)} with ${state.history.summary.gaps.length} gaps.`;
   }
   const heroRec = $("hero-reconciled");
-  if (heroRec) heroRec.textContent = `${events.length} real movements reconciled · 0 gaps`;
+  if (heroRec) heroRec.textContent = `All ${events.length} real movements · exact match`;
 
   const slider = $("replay-slider");
   slider.addEventListener("input", () => { stopReplay(); renderReplayAt(Number(slider.value), true); });
@@ -980,6 +1052,8 @@ function bindEvents() {
     b.addEventListener("click", () => handleVerdict(b.dataset.verdict));
   });
   $("next-case-btn").addEventListener("click", () => { sound.playTick(); renderActiveCase(); });
+  const ovBtn = $("room-overview-btn");
+  if (ovBtn) ovBtn.addEventListener("click", () => { sound.playTick(); handleRoomOverview(); });
 
   $("download-shift-card").addEventListener("click", () => {
     if (!state.shift || !state.data) return;
@@ -1052,13 +1126,14 @@ function bindEvents() {
 
     if (state.shift && !$("guard-active").hidden) {
       if (k === "p" && !state.shift.finished) { e.preventDefault(); setPaused(!state.shift.paused); return; }
-      if (e.key === "Escape") { e.preventDefault(); exitShift(); return; }
+      if (e.key === "Escape") { e.preventDefault(); if (state.activeStation) handleRoomOverview(); else exitShift(); return; }
 
       if (!state.shift.paused && !state.awaitingNext) {
         if (k === "q") { e.preventDefault(); handleSelectStation(STATIONS.RECEIPT); }
         else if (k === "w") { e.preventDefault(); handleSelectStation(STATIONS.BADGE); }
         else if (k === "e") { e.preventDefault(); handleSelectStation(STATIONS.SCALE); }
-        else if (k === "r") { e.preventDefault(); handleSelectStation(STATIONS.CAMERA); }
+        else if (k === "r") { e.preventDefault(); handleSelectStation(STATIONS.MONITOR); }
+        else if (k === "0") { e.preventDefault(); handleRoomOverview(); }
         else if (k === "1" || k === "n") { e.preventDefault(); handleVerdict(VERDICTS.NORMAL); }
         else if (k === "2" || k === "s") { e.preventDefault(); handleVerdict(VERDICTS.SUSPICIOUS); }
         else if (k === "3" || k === "u") { e.preventDefault(); handleVerdict(VERDICTS.UNKNOWN); }
