@@ -1,12 +1,26 @@
 import { scanMainnet, validSnapshot } from "./chain.js";
 import { formatElapsed, vaultStatus, countdownLabel } from "./status.js";
 import { evaluateAlarm, ALARM_FIXTURES } from "./alarm.js";
-import { createShift, submitDecision, gradeShift, fmtUsdSigned, fmtUsdPlain, VERDICTS } from "./guard.js";
+import {
+  createShift,
+  getActiveCase,
+  inspectStation,
+  remainingInspections,
+  submitDecision,
+  gradeShift,
+  fmtMoney,
+  fmtSignedMoney,
+  VERDICTS,
+  STATIONS,
+  APPROVED_BADGES,
+} from "./guard.js";
 import { VaultScene, drawReplayChart, drawShiftCard } from "./vault-scene.js";
+import { VaultRoomStage } from "./vault-room.js";
 import { sound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = "https://explorer.solana.com";
+const APPROVED_LIST_TEXT = APPROVED_BADGES.map((b) => b.name).join(", ");
 
 const state = {
   round: null,
@@ -19,12 +33,16 @@ const state = {
   failures: [],
   alarmFixtureId: "live",
   shift: null,
+  activeStation: STATIONS.RECEIPT,
   awaitingNext: false,
+  caseSecondsLeft: 0,
+  caseTimer: null,
   replayIndex: 0,
   replayPlaying: false,
   replaySpeed: 1,
   replayTimer: null,
   scene: null,
+  room: null,
 };
 
 const short = (s, a = 4, b = 4) => (s && s.length > a + b + 1 ? s.slice(0, a) + "…" + s.slice(-b) : s || "—");
@@ -97,14 +115,12 @@ function renderAlarm() {
     details.innerHTML = (al.details || []).map((d) => "<li>" + esc(d) + "</li>").join("");
   }
 
-  // Update fixture button states
   document.querySelectorAll(".fixture-btn").forEach((b) => {
     const on = b.dataset.fixture === state.alarmFixtureId;
     b.classList.toggle("active", on);
     b.setAttribute("aria-pressed", String(on));
   });
 
-  // Update vault scene visual state
   if (state.scene) {
     state.scene.setAlarmState(al.state, al.simulated);
     if (al.simulated && al.state === "unexplained-outflow") {
@@ -209,9 +225,7 @@ function renderPrograms() {
   const wrap = $("program-list");
   if (!d || !wrap) return;
   wrap.innerHTML = d.programs.map((p) => {
-    const badge = p.burned
-      ? '<span class="badge ok">BURNED</span>'
-      : '<span class="badge bad">UPGRADEABLE</span>';
+    const badge = p.burned ? '<span class="badge ok">BURNED</span>' : '<span class="badge bad">UPGRADEABLE</span>';
     const hashLine = p.hashMatches
       ? '<span style="color:var(--green)">SHA-256 matches certified commit</span>'
       : '<span style="color:var(--red)">SHA-256 MISMATCH</span>';
@@ -307,116 +321,251 @@ function renderAll() {
   renderAlarm();
 }
 
-/* ==================== NIGHT GUARD SHIFT ==================== */
-function updateShiftHud() {
-  const sh = state.shift;
-  const prog = $("shift-progress");
-  const sc = $("shift-score");
-  const st = $("shift-streak");
-  const tr = $("shift-tier");
-  if (!sh) {
-    if (prog) prog.textContent = "0 / 6";
-    if (sc) sc.textContent = "0";
-    if (st) st.textContent = "0";
-    if (tr) tr.textContent = "—";
-    return;
+/* ==================== ROUND 2: VAULT ROOM NIGHT GUARD GAME ==================== */
+function stopCaseTimer() {
+  if (state.caseTimer) {
+    clearInterval(state.caseTimer);
+    state.caseTimer = null;
   }
-  const curIdx = Math.min(sh.index + (sh.finished ? 0 : 1), sh.cases.length);
-  if (prog) prog.textContent = `${curIdx} / ${sh.cases.length}`;
-  if (sc) sc.textContent = String(sh.score);
-  if (st) st.textContent = String(sh.streak);
-  const currentCase = sh.cases[Math.min(sh.index, sh.cases.length - 1)];
-  if (tr) tr.textContent = currentCase ? "Tier " + currentCase.tier : "—";
 }
 
-function renderCurrentCase() {
+function setFocusMode(on) {
+  const consoleEl = $("guard-console");
+  if (consoleEl) consoleEl.classList.toggle("is-playing", on);
+  document.body.classList.toggle("shift-locked", on);
+  if (on && state.room) {
+    setTimeout(() => state.room.render(), 40);
+  }
+}
+
+function updatePlayHud() {
+  const sh = state.shift;
+  const c = getActiveCase(sh);
+  if (!sh) return;
+
+  const inTutReveal = state.awaitingNext && sh.index === 0 && sh.tutorialDone && sh.includeTutorial;
+  $("hud-hour").textContent = inTutReveal ? "Practice · Done" : (c ? c.hourLabel : "Shift over");
+  $("hud-case").textContent = (inTutReveal || (c && c.isTutorial)) ? "Guide" : `${Math.min(sh.index + 1, sh.cases.length)} / ${sh.cases.length}`;
+  $("hud-streak").textContent = "Streak " + sh.streak;
+
+  const fill = $("hud-trust-fill");
+  fill.style.width = sh.trust + "%";
+  fill.className = "trust-fill" + (sh.trust <= 34 ? " bad" : (sh.trust <= 67 ? " warn" : ""));
+  $("hud-trust-val").textContent = sh.trust + "%";
+
+  const timerEl = $("hud-timer");
+  if (!sh.timedMode || !c || c.isTutorial || inTutReveal) {
+    timerEl.textContent = "Untimed";
+    timerEl.className = "hud-chip mono";
+  } else {
+    timerEl.textContent = Math.max(0, state.caseSecondsLeft) + "s";
+    timerEl.className = "hud-chip mono" + (state.caseSecondsLeft <= 6 ? " bad" : (state.caseSecondsLeft <= 12 ? " warn" : ""));
+  }
+
+  const checksEl = $("hud-checks");
+  const rem = remainingInspections(sh);
+  const maxB = c ? c.inspectionBudget : 3;
+  checksEl.textContent = `Checks ${rem}/${maxB}`;
+  checksEl.className = "hud-chip mono" + (rem === 0 ? " warn" : "");
+
+  const untimedBtn = $("shift-untimed-btn");
+  untimedBtn.textContent = sh.timedMode ? "Timed" : "Untimed";
+  untimedBtn.setAttribute("aria-pressed", String(!sh.timedMode));
+
+  const pauseBtn = $("shift-pause-btn");
+  pauseBtn.textContent = sh.paused ? "Resume" : "Pause";
+  pauseBtn.setAttribute("aria-pressed", String(sh.paused));
+}
+
+function renderStationReadout(station, blockedMsg = null) {
+  const sh = state.shift;
+  const c = getActiveCase(sh);
+  if (!c) return;
+
+  const titleEl = $("clue-readout-title");
+  const bodyEl = $("clue-readout-body");
+
+  document.querySelectorAll(".station-tab").forEach((b) => {
+    const st = b.dataset.station;
+    const isAct = st === station;
+    const isChk = sh.inspected.has(st);
+    b.classList.toggle("active", isAct);
+    b.classList.toggle("checked", isChk);
+    b.setAttribute("aria-selected", String(isAct));
+  });
+
+  if (blockedMsg) {
+    titleEl.textContent = "No checks left for this movement";
+    bodyEl.textContent = blockedMsg;
+    return;
+  }
+
+  if (station === STATIONS.RECEIPT) {
+    const dirWord = c.direction === "in" ? "Money in" : "Money out";
+    titleEl.textContent = `Receipt slip · ${c.headline} (free check)`;
+    bodyEl.textContent = `Before ${fmtMoney(c.beforeUsd)} · ${dirWord} ${fmtSignedMoney(c.deltaUsd)} · After ${fmtMoney(c.afterUsd)} — Does Before + money in/out equal After?`;
+    return;
+  }
+
+  if (station === STATIONS.BADGE) {
+    titleEl.textContent = `Badge scanner · ${c.badgeName} (${c.badgeCode})`;
+    bodyEl.textContent = `Is '${c.badgeName}' on the 5-badge approved list? Approved badges: ${APPROVED_LIST_TEXT}.`;
+    return;
+  }
+
+  if (station === STATIONS.SCALE) {
+    const lockText = c.vaultFrozen ? "FROZEN (transfers locked)" : "Open (active)";
+    const sealText = c.sealIntact ? "Seal intact" : "SEAL BROKEN (code altered)";
+    titleEl.textContent = `Vault tank scale & door lock`;
+    bodyEl.textContent = `Physical tank reads ${fmtMoney(c.scaleUsd)} (Receipt says ${fmtMoney(c.afterUsd)}). Door lock: ${lockText}. Seal stamp: ${sealText}.`;
+    return;
+  }
+
+  // Camera
+  titleEl.textContent = `Ceiling camera log · ${c.timeLabel}`;
+  bodyEl.textContent = c.cameraClear
+    ? `${c.cameraNote}. All records arrived cleanly.`
+    : `${c.cameraNote}. Key proof is missing — without it, you cannot confirm normal or suspicious.`;
+}
+
+function handleSelectStation(station) {
+  const sh = state.shift;
+  if (!sh || sh.finished || state.awaitingNext || sh.paused) return;
+  const res = inspectStation(sh, station);
+  if (!res.ok) {
+    sound.playWrong();
+    renderStationReadout(state.activeStation, "You used all available room checks for this Hour 3 movement. Use the clues you already inspected (and the receipt) to make your call.");
+    updatePlayHud();
+    return;
+  }
+  state.activeStation = station;
+  sound.playTick();
+  if (state.room) {
+    state.room.setCase(getActiveCase(sh), sh.inspected, station);
+  }
+  renderStationReadout(station);
+  updatePlayHud();
+}
+
+function startCaseClock() {
+  stopCaseTimer();
+  const sh = state.shift;
+  const c = getActiveCase(sh);
+  if (!sh || !c || !sh.timedMode || c.isTutorial) return;
+  state.caseSecondsLeft = c.timeLimitSec;
+  updatePlayHud();
+  state.caseTimer = setInterval(() => {
+    if (!state.shift || state.shift.paused || state.awaitingNext || state.shift.finished) return;
+    state.caseSecondsLeft -= 1;
+    updatePlayHud();
+    if (state.caseSecondsLeft <= 0) {
+      stopCaseTimer();
+      handleVerdict("timeout", true);
+    }
+  }, 1000);
+}
+
+function renderActiveCase() {
   const sh = state.shift;
   if (!sh) return;
   $("guard-idle").hidden = true;
+
   if (sh.finished) {
+    stopCaseTimer();
     $("guard-active").hidden = true;
     renderShiftSummary();
     return;
   }
 
+  const c = getActiveCase(sh);
+  state.awaitingNext = false;
+  state.activeStation = STATIONS.RECEIPT;
+  sh.inspected.add(STATIONS.RECEIPT);
+
   $("guard-summary").hidden = true;
   $("guard-active").hidden = false;
+  $("play-controls-dock").hidden = false;
   $("case-feedback").hidden = true;
-  state.awaitingNext = false;
+  $("tutorial-banner").hidden = !c.isTutorial;
 
-  const c = sh.cases[sh.index];
-  updateShiftHud();
-
-  const srcBadge = $("case-source-badge");
-  srcBadge.textContent = c.isDrill ? "DRILL, NOT REAL" : "REAL MAINNET TX";
-  srcBadge.className = "source-badge " + (c.isDrill ? "drill" : "real");
-
-  $("case-tier-badge").textContent = "Tier " + c.tier;
-  $("case-utc").textContent = c.utc;
-  $("drill-warning-bar").hidden = !c.isDrill;
-  $("case-headline").textContent = c.headline;
-  $("case-clue-note").textContent = c.clueNote;
-
-  const deltaEl = $("clue-delta");
-  deltaEl.textContent = fmtUsdSigned(c.deltaUsd);
-  deltaEl.className = "clue-val mono " + (Number(c.deltaUsd) > 0 ? "in" : "out");
-  $("clue-direction").textContent = Number(c.deltaUsd) > 0 ? "Inflow into vault" : (Number(c.deltaUsd) < 0 ? "Outflow from vault" : "Zero balance change");
-
-  // Show neutral raw clues so the guard investigates rather than reading color giveaways
-  const mathEl = $("clue-math");
-  mathEl.textContent = fmtUsdPlain(c.balanceBeforeUsd) + " → " + fmtUsdPlain(c.balanceAfterUsd);
-  mathEl.className = "clue-val mono";
-  $("clue-before-after").textContent = "Freeze state: " + (c.freezeState || "Active (not frozen)");
-
-  const progEl = $("clue-program");
-  progEl.textContent = c.programName;
-  progEl.className = "clue-val";
-  $("clue-program-id").textContent = c.isDrill ? c.programId : short(c.programId, 8, 6);
-
-  $("clue-ix-type").textContent = c.instructionType;
-  $("clue-ix-code").textContent = "Log tag: " + c.instructionCode;
-
-  // Enable verdict buttons
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = false; });
 
-  // Animate vault scene for this movement
-  if (state.scene && state.alarmFixtureId === "live") {
-    state.scene.setBalance(Number(c.balanceAfterUsd), Number(c.deltaUsd));
+  if (state.room) {
+    state.room.setPaused(sh.paused);
+    state.room.setCase(c, sh.inspected, STATIONS.RECEIPT);
   }
-  if (Number(c.deltaUsd) > 0) sound.playInflow();
+
+  renderStationReadout(STATIONS.RECEIPT);
+  updatePlayHud();
+  startCaseClock();
+
+  if (c.direction === "in") sound.playInflow();
   else sound.playOutflow();
 }
 
-function handleVerdict(verdict) {
+function handleVerdict(verdict, timedOut = false) {
   const sh = state.shift;
   if (!sh || sh.finished || state.awaitingNext) return;
-  const current = sh.cases[sh.index];
-  const out = submitDecision(sh, verdict);
+  stopCaseTimer();
+
+  const out = submitDecision(sh, verdict, timedOut);
   if (!out) return;
 
   state.awaitingNext = true;
+  const c = out.caseObj;
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = true; });
-  updateShiftHud();
+  $("play-controls-dock").hidden = true;
+  $("tutorial-banner").hidden = true;
+
+  if (state.room) {
+    // Reveal all stations visually on the room canvas after decision
+    state.room.setCase(c, new Set([STATIONS.RECEIPT, STATIONS.BADGE, STATIONS.SCALE, STATIONS.CAMERA]), state.activeStation);
+    state.room.triggerFeedback(out.correct);
+  }
 
   const fb = $("case-feedback");
   fb.hidden = false;
   fb.className = "case-feedback " + (out.correct ? "correct" : "wrong");
 
-  $("feedback-verdict").textContent = out.correct
-    ? `Correct — ${out.expected.toUpperCase()}`
-    : `Not quite — Expected ${out.expected.toUpperCase()} (you chose ${out.chosen.toUpperCase()})`;
+  if (out.timedOut) {
+    $("feedback-verdict").textContent = `Time ran out — Expected ${out.expected.toUpperCase()} (-34% trust)`;
+  } else if (out.correct) {
+    $("feedback-verdict").textContent = out.isTutorial
+      ? `Spot on! You passed the practice case (${out.expected.toUpperCase()}).`
+      : `Right call — ${out.expected.toUpperCase()}`;
+  } else {
+    $("feedback-verdict").textContent = out.isTutorial
+      ? `Good practice — Expected ${out.expected.toUpperCase()} (no trust lost in guide)`
+      : `Wrong call — Expected ${out.expected.toUpperCase()} (you chose ${out.chosen.toUpperCase()}, -34% trust)`;
+  }
 
-  const fbadge = $("feedback-source-badge");
-  fbadge.textContent = current.isDrill ? "DRILL, NOT REAL" : "REAL MAINNET TX";
-  fbadge.className = "source-badge " + (current.isDrill ? "drill" : "real");
+  const badge = $("feedback-source-badge");
+  if (c.isChanged) {
+    badge.textContent = "CHANGED FOR TRAINING";
+    badge.className = "source-badge drill";
+  } else {
+    badge.textContent = "REAL, unchanged";
+    badge.className = "source-badge real";
+  }
 
-  $("feedback-evidence").textContent = current.evidence;
-  $("feedback-explorer").innerHTML = current.signature
-    ? "Verify on chain: " + txLink(current.signature, "Open in Solana Explorer →")
-    : '<span class="fine">Drill, not real — synthetic training scenario (no mainnet transaction).</span>';
+  $("feedback-evidence").textContent = c.explanation;
+  $("feedback-tech").textContent = c.techDetail;
+
+  // NEVER show a real signature or explorer link on a changed case!
+  $("feedback-explorer").innerHTML = (!c.isChanged && c.signature)
+    ? "Verified mainnet proof: " + txLink(c.signature, "Open in Solana Explorer →")
+    : '<span class="fine">Changed for training — no real signature or address involved.</span>';
 
   const nextBtn = $("next-case-btn");
-  nextBtn.textContent = sh.finished ? "View shift report →" : "Next movement →";
+  if (sh.finished) {
+    nextBtn.textContent = sh.won ? "View winning shift report →" : "View shift report (Trust 0%) →";
+  } else if (out.isTutorial) {
+    nextBtn.textContent = "Start Hour 1 (12 movements) →";
+  } else {
+    nextBtn.textContent = "Next movement →";
+  }
+
+  updatePlayHud();
   nextBtn.focus();
 
   if (out.correct) sound.playCorrect();
@@ -427,44 +576,74 @@ function renderShiftSummary() {
   const sh = state.shift;
   if (!sh) return;
   const info = gradeShift(sh);
-  $("guard-summary").hidden = false;
-  $("summary-badge").textContent = info.badge;
-  $("summary-grade").textContent = info.grade;
-  $("summary-note").textContent = info.note;
 
-  const realHits = sh.results.filter((r) => !r.isDrill && r.correct).length;
-  const realTot = sh.results.filter((r) => !r.isDrill).length;
-  const drillHits = sh.results.filter((r) => r.isDrill && r.correct).length;
-  const drillTot = sh.results.filter((r) => r.isDrill).length;
+  $("guard-summary").hidden = false;
+  const badgeEl = $("summary-badge");
+  badgeEl.textContent = info.badge;
+  badgeEl.className = "grade-circle mono" + (sh.won ? "" : " loss");
+
+  $("summary-eyebrow").textContent = sh.won ? "Sunrise Reached · Shift Won" : "Trust Hit 0% · Shift Lost";
+  $("summary-grade").textContent = info.rank;
+  $("summary-note").textContent = info.note;
 
   $("summary-score").textContent = `${sh.score} / ${sh.cases.length}`;
   $("summary-streak").textContent = String(sh.bestStreak);
-  $("summary-real").textContent = `${realHits} / ${realTot}`;
-  $("summary-drills").textContent = `${drillHits} / ${drillTot}`;
+  $("summary-trust").textContent = sh.trust + "%";
+  $("summary-missed").textContent = sh.missedClues.length > 0 ? sh.missedClues[0] : "None — spotless watch";
 
-  $("summary-log").innerHTML = sh.results.map((r, idx) => {
-    const c = sh.cases[idx];
-    const badge = c.isDrill
-      ? '<span class="source-badge drill">DRILL, NOT REAL</span>'
-      : '<span class="source-badge real">REAL TX</span>';
-    const mark = r.correct ? '<span style="color:var(--green)">✓ Correct</span>' : '<span style="color:var(--red)">✗ Expected ' + esc(r.expected) + "</span>";
-    const link = c.signature ? " · " + txLink(c.signature, "Explorer") : "";
-    return '<div class="summary-row"><span>' + badge + " " + esc(c.headline) + link + "</span><span>" + mark + "</span></div>";
-  }).join("");
-
-  // Restore live vault balance on scene
-  if (state.scene && state.data && state.alarmFixtureId === "live") {
-    state.scene.setBalance(Number(state.data.vault.amountText), 0);
+  // Render inline preview of the Shareable Result Card PNG
+  if (state.data) {
+    const cardCanvas = drawShiftCard({
+      shift: sh,
+      gradeInfo: info,
+      vaultText: grouped(state.data.vault.amountText),
+      slotText: Number(state.data.slot).toLocaleString("en-US"),
+    });
+    const imgEl = $("summary-card-img");
+    if (imgEl) imgEl.src = cardCanvas.toDataURL("image/png");
   }
+
+  $("summary-log").innerHTML = sh.results.map((r) => {
+    const c = r.caseObj;
+    const tag = c.isChanged
+      ? '<span class="source-badge drill">CHANGED</span>'
+      : '<span class="source-badge real">REAL</span>';
+    const mark = r.correct
+      ? '<span style="color:var(--green)">✓ Right</span>'
+      : '<span style="color:var(--red)">✗ ' + esc(r.timedOut ? "Timed out" : "Expected " + r.expected) + "</span>";
+    const link = (!c.isChanged && c.signature) ? " · " + txLink(c.signature, "Explorer") : "";
+    return '<div class="summary-row"><span>' + tag + " H" + c.hour + " · " + esc(c.headline) + link + "</span><span>" + mark + "</span></div>";
+  }).join("");
 }
 
-function startNewShift(scrollToGuard = false) {
+function setPaused(paused) {
+  const sh = state.shift;
+  if (!sh || sh.finished) return;
+  sh.paused = Boolean(paused);
+  if (state.room) state.room.setPaused(sh.paused);
+  document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = sh.paused || state.awaitingNext; });
+  updatePlayHud();
+}
+
+function startNewShift({ includeTutorial = true } = {}) {
   if (!state.history) return;
-  state.shift = createShift(state.history, Date.now() ^ Math.floor(Math.random() * 1e9));
-  renderCurrentCase();
-  if (scrollToGuard) {
-    $("guard").scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  stopCaseTimer();
+  const untimedChecked = $("untimed-checkbox") ? $("untimed-checkbox").checked : false;
+  state.shift = createShift(state.history, Date.now() ^ Math.floor(Math.random() * 1e9), {
+    timedMode: !untimedChecked,
+    includeTutorial,
+  });
+  setFocusMode(true);
+  renderActiveCase();
+}
+
+function exitShift() {
+  stopCaseTimer();
+  setFocusMode(false);
+  $("guard-active").hidden = true;
+  $("guard-summary").hidden = true;
+  $("guard-idle").hidden = false;
+  state.shift = null;
 }
 
 /* ==================== TIME REPLAY ==================== */
@@ -487,7 +666,7 @@ function renderReplayAt(idx, animateVault = true) {
   $("rp-phase").textContent = ev.phase === "setup" ? "Pre-round setup deposit" : "Round 17 live movement";
 
   const deltaEl = $("rp-delta");
-  deltaEl.textContent = fmtUsdSigned(ev.deltaUsd);
+  deltaEl.textContent = fmtSignedMoney(ev.deltaUsd);
   deltaEl.style.color = ev.direction === "in" ? "var(--green)" : "var(--amber)";
   $("rp-balance").textContent = "Balance: $" + grouped(ev.balanceAfterUsd);
 
@@ -507,15 +686,14 @@ function renderReplayAt(idx, animateVault = true) {
 
   drawReplayChart($("replay-canvas"), events, safe);
 
-  // Sync integrated Replay Vault Fill Meter
   const fillBar = $("replay-fill-bar");
   const fillVal = $("replay-fill-val");
   const deltaPill = $("replay-delta-pill");
   const pct = Math.max(2, Math.min(100, (Number(ev.balanceAfterUsd) / 10000) * 100));
   if (fillBar) fillBar.style.setProperty("--fill", pct.toFixed(1) + "%");
-  if (fillVal) fillVal.textContent = "$" + Number(ev.balanceAfterUsd).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (fillVal) fillVal.textContent = fmtMoney(ev.balanceAfterUsd);
   if (deltaPill) {
-    deltaPill.textContent = fmtUsdSigned(ev.deltaUsd);
+    deltaPill.textContent = fmtSignedMoney(ev.deltaUsd);
     deltaPill.style.color = ev.direction === "in" ? "var(--green)" : "var(--amber)";
   }
 
@@ -539,9 +717,7 @@ function stopReplay() {
 
 function startReplay() {
   if (!state.history || !state.history.events.length) return;
-  if (state.replayIndex >= state.history.events.length - 1) {
-    renderReplayAt(0, true);
-  }
+  if (state.replayIndex >= state.history.events.length - 1) renderReplayAt(0, true);
   state.replayPlaying = true;
   const btn = $("replay-play");
   if (btn) {
@@ -568,33 +744,13 @@ function initReplay() {
     sub.textContent = `All ${events.length} real balance-changing mainnet transactions (${state.history.summary.setupCount} setup + ${state.history.summary.roundCount} Round 17), reconciled from $0.00 to $${grouped(state.history.liveBalanceUsd)} with ${state.history.summary.gaps.length} gaps.`;
   }
   const heroRec = $("hero-reconciled");
-  if (heroRec) {
-    heroRec.textContent = `${events.length} real movements reconciled · 0 gaps`;
-  }
+  if (heroRec) heroRec.textContent = `${events.length} real movements reconciled · 0 gaps`;
 
   const slider = $("replay-slider");
-  slider.addEventListener("input", () => {
-    stopReplay();
-    renderReplayAt(Number(slider.value), true);
-  });
-
-  $("replay-play").addEventListener("click", () => {
-    if (state.replayPlaying) stopReplay();
-    else startReplay();
-    sound.playTick();
-  });
-
-  $("replay-prev").addEventListener("click", () => {
-    stopReplay();
-    renderReplayAt(state.replayIndex - 1, true);
-    sound.playTick();
-  });
-
-  $("replay-next").addEventListener("click", () => {
-    stopReplay();
-    renderReplayAt(state.replayIndex + 1, true);
-    sound.playTick();
-  });
+  slider.addEventListener("input", () => { stopReplay(); renderReplayAt(Number(slider.value), true); });
+  $("replay-play").addEventListener("click", () => { if (state.replayPlaying) stopReplay(); else startReplay(); sound.playTick(); });
+  $("replay-prev").addEventListener("click", () => { stopReplay(); renderReplayAt(state.replayIndex - 1, true); sound.playTick(); });
+  $("replay-next").addEventListener("click", () => { stopReplay(); renderReplayAt(state.replayIndex + 1, true); sound.playTick(); });
 
   document.querySelectorAll(".speed-btn").forEach((b) => {
     b.addEventListener("click", () => {
@@ -608,7 +764,6 @@ function initReplay() {
     });
   });
 
-  // Milestones
   const findMilestone = (name) => {
     if (name === "setup") return Math.max(0, state.history.summary.setupCount - 1);
     if (name === "round-start") return Math.max(0, events.findIndex((e) => e.phase === "round"));
@@ -617,14 +772,9 @@ function initReplay() {
     return events.length - 1;
   };
   document.querySelectorAll(".milestone-btn").forEach((b) => {
-    b.addEventListener("click", () => {
-      stopReplay();
-      renderReplayAt(findMilestone(b.dataset.milestone), true);
-      sound.playTick();
-    });
+    b.addEventListener("click", () => { stopReplay(); renderReplayAt(findMilestone(b.dataset.milestone), true); sound.playTick(); });
   });
 
-  // Direct pointer drag & keyboard scrubbing on chart canvas
   const canvas = $("replay-canvas");
   let dragging = false;
   const scrubFromClientX = (clientX) => {
@@ -632,18 +782,11 @@ function initReplay() {
     const padL = 54;
     const padR = 16;
     const rel = Math.max(0, Math.min(1, (clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR)));
-    const idx = Math.round(rel * (events.length - 1));
     stopReplay();
-    renderReplayAt(idx, true);
+    renderReplayAt(Math.round(rel * (events.length - 1)), true);
   };
-  canvas.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    canvas.setPointerCapture(e.pointerId);
-    scrubFromClientX(e.clientX);
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (dragging) scrubFromClientX(e.clientX);
-  });
+  canvas.addEventListener("pointerdown", (e) => { dragging = true; canvas.setPointerCapture(e.pointerId); scrubFromClientX(e.clientX); });
+  canvas.addEventListener("pointermove", (e) => { if (dragging) scrubFromClientX(e.clientX); });
   canvas.addEventListener("pointerup", () => { dragging = false; });
   canvas.addEventListener("pointercancel", () => { dragging = false; });
   canvas.addEventListener("keydown", (e) => {
@@ -657,7 +800,7 @@ function initReplay() {
   renderReplayAt(events.length - 1, false);
 }
 
-/* ==================== SNAPSHOT EXPORT & SHAREABLE CARDS ==================== */
+/* ==================== SNAPSHOT EXPORT & CARDS ==================== */
 function exportJson() {
   const d = state.data;
   if (!d) return "{}";
@@ -747,8 +890,7 @@ async function scanLive() {
   if (rescanBtn) rescanBtn.disabled = true;
   state.failures = [];
   try {
-    const liveRes = await scanMainnet(state.round, state.customRpc ? { rpcUrl: state.customRpc } : {});
-    const live = liveRes && liveRes.snapshot ? liveRes.snapshot : liveRes;
+    const live = await scanMainnet(state.round, state.customRpc ? { rpc: state.customRpc } : {});
     state.data = live;
     state.mode = "live";
     setBanner("", "");
@@ -790,7 +932,6 @@ function toggleAuto() {
 
 /* ==================== GLOBAL KEYBOARD & BOOTSTRAP ==================== */
 function bindEvents() {
-  // Sound toggle (OFF by default)
   const soundBtn = $("sound-toggle");
   const toggleSound = () => {
     sound.setEnabled(!sound.enabled);
@@ -801,31 +942,45 @@ function bindEvents() {
   soundBtn.addEventListener("click", toggleSound);
 
   // Hero CTAs
-  $("start-shift-btn").addEventListener("click", () => {
+  $("start-shift-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: true }); });
+  $("jump-replay-btn").addEventListener("click", () => { sound.playTick(); $("replay").scrollIntoView({ behavior: "smooth", block: "start" }); });
+
+  // Shift launch & controls
+  $("guard-begin-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: true }); });
+  $("guard-begin-fast-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false }); });
+  $("new-shift-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false }); });
+  $("shift-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
+  $("summary-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
+  $("skip-tutorial-btn").addEventListener("click", () => {
+    if (!state.shift) return;
+    state.shift.tutorialDone = true;
+    state.shift.inspected = new Set();
     sound.playTick();
-    startNewShift(true);
-  });
-  $("jump-replay-btn").addEventListener("click", () => {
-    sound.playTick();
-    $("replay").scrollIntoView({ behavior: "smooth", block: "start" });
+    renderActiveCase();
   });
 
-  // Guard shift buttons
-  $("guard-begin-btn").addEventListener("click", () => {
+  $("shift-pause-btn").addEventListener("click", () => {
+    if (!state.shift || state.shift.finished) return;
+    setPaused(!state.shift.paused);
     sound.playTick();
-    startNewShift(false);
   });
-  $("new-shift-btn").addEventListener("click", () => {
+  $("shift-untimed-btn").addEventListener("click", () => {
+    if (!state.shift || state.shift.finished) return;
+    state.shift.timedMode = !state.shift.timedMode;
+    if (state.shift.timedMode) startCaseClock();
+    else stopCaseTimer();
+    updatePlayHud();
     sound.playTick();
-    startNewShift(false);
+  });
+
+  document.querySelectorAll(".station-tab").forEach((b) => {
+    b.addEventListener("click", () => handleSelectStation(b.dataset.station));
   });
   document.querySelectorAll(".verdict-btn").forEach((b) => {
     b.addEventListener("click", () => handleVerdict(b.dataset.verdict));
   });
-  $("next-case-btn").addEventListener("click", () => {
-    sound.playTick();
-    renderCurrentCase();
-  });
+  $("next-case-btn").addEventListener("click", () => { sound.playTick(); renderActiveCase(); });
+
   $("download-shift-card").addEventListener("click", () => {
     if (!state.shift || !state.data) return;
     const canvas = drawShiftCard({
@@ -837,6 +992,13 @@ function bindEvents() {
     downloadCanvasPng(canvas, "percolator-night-guard-shift.png", $("shift-card-note"));
   });
 
+  // Auto-pause on window blur so switching tabs never unfairly drains the timer
+  window.addEventListener("blur", () => {
+    if (state.shift && !state.shift.finished && state.shift.timedMode && !state.shift.paused && !state.awaitingNext) {
+      setPaused(true);
+    }
+  });
+
   // Existing controls
   $("rescan").addEventListener("click", scanLive);
   $("auto").addEventListener("click", toggleAuto);
@@ -846,7 +1008,6 @@ function bindEvents() {
     downloadCanvasPng(drawSnapshotCard(), "percolator-watch-snapshot.png", $("action-note"));
   });
 
-  // Custom RPC toggle
   const rpcToggle = $("rpc-toggle");
   const rpcBox = $("rpc-box");
   rpcToggle.addEventListener("click", () => {
@@ -868,12 +1029,10 @@ function bindEvents() {
     scanLive();
   });
 
-  // Audit filters
   document.querySelectorAll(".filter").forEach((b) => {
     b.addEventListener("click", () => applyFilter(b.dataset.filter));
   });
 
-  // Community token copy button (preserved verbatim)
   const copyCaBtn = $("copy-ca");
   if (copyCaBtn) {
     copyCaBtn.addEventListener("click", () => {
@@ -882,34 +1041,37 @@ function bindEvents() {
     });
   }
 
-  // Global keyboard shortcuts (ignore when typing in an input)
+  // Global keyboard controls (Q/W/E/R inspect, 1/2/3 decide, Enter next, P pause, M sound, Escape exit)
   window.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     const k = e.key.toLowerCase();
-    if (k === "m") {
-      toggleSound();
-      return;
-    }
+    if (k === "m") { toggleSound(); return; }
 
-    // Active Guard Shift shortcuts
-    if (state.shift && !state.shift.finished && !$("guard-active").hidden) {
-      if (!state.awaitingNext) {
-        if (k === "1" || k === "n") { e.preventDefault(); handleVerdict(VERDICTS.NORMAL); }
+    if (state.shift && !$("guard-active").hidden) {
+      if (k === "p" && !state.shift.finished) { e.preventDefault(); setPaused(!state.shift.paused); return; }
+      if (e.key === "Escape") { e.preventDefault(); exitShift(); return; }
+
+      if (!state.shift.paused && !state.awaitingNext) {
+        if (k === "q") { e.preventDefault(); handleSelectStation(STATIONS.RECEIPT); }
+        else if (k === "w") { e.preventDefault(); handleSelectStation(STATIONS.BADGE); }
+        else if (k === "e") { e.preventDefault(); handleSelectStation(STATIONS.SCALE); }
+        else if (k === "r") { e.preventDefault(); handleSelectStation(STATIONS.CAMERA); }
+        else if (k === "1" || k === "n") { e.preventDefault(); handleVerdict(VERDICTS.NORMAL); }
         else if (k === "2" || k === "s") { e.preventDefault(); handleVerdict(VERDICTS.SUSPICIOUS); }
         else if (k === "3" || k === "u") { e.preventDefault(); handleVerdict(VERDICTS.UNKNOWN); }
-      } else if (e.key === "Enter") {
+      } else if (state.awaitingNext && e.key === "Enter") {
         e.preventDefault();
-        renderCurrentCase();
+        renderActiveCase();
       }
     }
   });
 
-  // Responsive canvas redraw on resize
   window.addEventListener("resize", () => {
     if (state.scene) state.scene.render();
+    if (state.room) state.room.render();
     if (state.history) drawReplayChart($("replay-canvas"), state.history.events, state.replayIndex);
   });
 }
@@ -920,6 +1082,9 @@ async function boot() {
 
   state.scene = new VaultScene($("vault-canvas"));
   state.scene.start();
+
+  state.room = new VaultRoomStage($("room-canvas"), handleSelectStation);
+  state.room.start();
 
   initAlarmFixtures();
   bindEvents();
@@ -944,7 +1109,6 @@ async function boot() {
   renderAll();
   initReplay();
 
-  // Attempt live mainnet RPC read on load
   scanLive();
 }
 

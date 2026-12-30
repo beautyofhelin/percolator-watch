@@ -701,101 +701,114 @@ export function drawShiftCard({ shift, gradeInfo, vaultText, slotText }) {
   const mono = "ui-monospace, Menlo, Consolas, monospace";
   const sans = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
-  // Dark vault gradient background
-  const bg = g.createLinearGradient(0, 0, 1200, 630);
-  bg.addColorStop(0, "#0b1418");
-  bg.addColorStop(0.55, "#0d1a1f");
-  bg.addColorStop(1, "#060b0d");
+  const won = Boolean(shift.won);
+  const accent = won ? "#2ef2a0" : "#ff5c6c";
+
+  // Rich illuminated vault card backdrop
+  const bg = g.createRadialGradient(960, 290, 30, 600, 315, 760);
+  bg.addColorStop(0, won ? "#132928" : "#2a1419");
+  bg.addColorStop(0.55, "#0b1418");
+  bg.addColorStop(1, "#05090c");
   g.fillStyle = bg;
   g.fillRect(0, 0, 1200, 630);
 
-  // Subtle vault ring decoration on right
-  g.strokeStyle = "rgba(46, 242, 160, 0.14)";
+  // Decorative vault door rings on right
+  g.strokeStyle = won ? "rgba(46, 242, 160, 0.16)" : "rgba(255, 92, 108, 0.18)";
   g.lineWidth = 3;
-  g.beginPath();
-  g.arc(980, 315, 190, 0, TWO_PI);
-  g.stroke();
-  g.strokeStyle = "rgba(46, 242, 160, 0.08)";
-  g.lineWidth = 18;
-  g.beginPath();
-  g.arc(980, 315, 145, 0, TWO_PI);
-  g.stroke();
+  g.beginPath(); g.arc(975, 295, 175, 0, TWO_PI); g.stroke();
+  g.lineWidth = 14;
+  g.strokeStyle = won ? "rgba(46, 242, 160, 0.08)" : "rgba(255, 92, 108, 0.09)";
+  g.beginPath(); g.arc(975, 295, 132, 0, TWO_PI); g.stroke();
 
-  // Outer border
-  g.strokeStyle = "#1f3238";
+  // Outer metallic frame
+  g.strokeStyle = "#223840";
   g.lineWidth = 2;
   g.strokeRect(24, 24, 1152, 582);
 
-  // Header
-  g.fillStyle = "#2ef2a0";
-  g.font = "700 18px " + mono;
-  g.fillText("PERCOLATOR WATCH · NIGHT GUARD SHIFT REPORT", 64, 82);
+  // Header eyebrow
+  g.fillStyle = accent;
+  g.font = "700 17px " + mono;
+  g.fillText(won ? "PERCOLATOR WATCH · NIGHT SHIFT SURVIVED" : "PERCOLATOR WATCH · SHIFT ENDED EARLY", 62, 78);
 
-  g.fillStyle = "#edf4f2";
-  g.font = "800 52px " + sans;
-  g.fillText(gradeInfo.grade, 64, 152);
+  // Rank title
+  g.fillStyle = "#f2faf7";
+  g.font = "800 54px " + sans;
+  g.fillText(gradeInfo.rank, 62, 146);
 
   g.fillStyle = "#9ab2ac";
-  g.font = "400 22px " + sans;
-  g.fillText(gradeInfo.note, 64, 194);
+  g.font = "400 21px " + sans;
+  g.fillText(gradeInfo.note, 62, 186);
 
-  // Grade badge circle on right
-  g.fillStyle = "rgba(46, 242, 160, 0.12)";
-  g.strokeStyle = "#2ef2a0";
+  // Rank Emblem Circle
+  g.fillStyle = won ? "rgba(46, 242, 160, 0.14)" : "rgba(255, 92, 108, 0.14)";
+  g.strokeStyle = accent;
   g.lineWidth = 4;
-  g.beginPath();
-  g.arc(980, 315, 92, 0, TWO_PI);
-  g.fill();
-  g.stroke();
-  g.fillStyle = "#2ef2a0";
+  g.beginPath(); g.arc(975, 295, 86, 0, TWO_PI); g.fill(); g.stroke();
+  g.fillStyle = accent;
   g.font = "800 84px " + mono;
   g.textAlign = "center";
-  g.fillText(gradeInfo.badge, 980, 344);
+  g.fillText(gradeInfo.badge, 975, 324);
   g.textAlign = "left";
 
-  // Metrics row
-  const realHits = shift.results.filter((r) => !r.isDrill && r.correct).length;
-  const realTot = shift.results.filter((r) => !r.isDrill).length;
-  const drillHits = shift.results.filter((r) => r.isDrill && r.correct).length;
-  const drillTot = shift.results.filter((r) => r.isDrill).length;
+  // 4 Key Stat Tiles
+  const realHits = shift.results.filter((r) => !r.isChanged && r.correct).length;
+  const realTot = shift.results.filter((r) => !r.isChanged).length;
+  const chgHits = shift.results.filter((r) => r.isChanged && r.correct).length;
+  const chgTot = shift.results.filter((r) => r.isChanged).length;
 
   const stats = [
     ["SCORE", `${shift.score} / ${shift.cases.length}`],
     ["BEST STREAK", String(shift.bestStreak)],
-    ["REAL TXS CLEARED", `${realHits} / ${realTot}`],
-    ["DRILLS CAUGHT", `${drillHits} / ${drillTot}`],
+    ["TRUST LEFT", `${shift.trust}%`],
+    ["REAL / CHANGED", `${realHits}/${realTot} · ${chgHits}/${chgTot}`],
   ];
 
   stats.forEach(([label, val], idx) => {
-    const sx = 64 + idx * 195;
-    g.fillStyle = "#101c21";
-    g.strokeStyle = "#203339";
+    const sx = 62 + idx * 194;
+    g.fillStyle = "rgba(12, 24, 29, 0.92)";
+    g.strokeStyle = "#233940";
     g.lineWidth = 1.5;
-    g.beginPath();
-    g.roundRect(sx, 246, 178, 114, 10);
-    g.fill();
-    g.stroke();
+    g.beginPath(); g.roundRect(sx, 224, 180, 102, 10); g.fill(); g.stroke();
     g.fillStyle = "#8aa39d";
-    g.font = "600 13px " + mono;
-    g.fillText(label, sx + 16, 278);
+    g.font = "600 12.5px " + mono;
+    g.fillText(label, sx + 14, 254);
     g.fillStyle = "#edf4f2";
-    g.font = "700 32px " + mono;
-    g.fillText(val, sx + 16, 330);
+    g.font = "700 28px " + mono;
+    g.fillText(val, sx + 14, 302);
   });
 
-  // Live vault line
-  g.fillStyle = "#8aa39d";
-  g.font = "600 15px " + mono;
-  g.fillText("LIVE MAINNET VAULT BALANCE", 64, 430);
-  g.fillStyle = "#2ef2a0";
-  g.font = "700 38px " + mono;
-  g.fillText("$" + vaultText + " USDC", 64, 476);
+  // Missed Clue Box (honest, concrete takeaway)
+  const missedText = shift.missedClues && shift.missedClues.length > 0
+    ? shift.missedClues[0]
+    : "None — spotless watch across all 12 movements";
+  g.fillStyle = "rgba(12, 22, 26, 0.92)";
+  g.strokeStyle = shift.missedClues.length > 0 ? "rgba(242, 179, 61, 0.55)" : "rgba(46, 242, 160, 0.45)";
+  g.lineWidth = 1.5;
+  g.beginPath(); g.roundRect(62, 348, 762, 74, 10); g.fill(); g.stroke();
+  g.fillStyle = shift.missedClues.length > 0 ? "#f2b33d" : "#2ef2a0";
+  g.font = "700 12.5px " + mono;
+  g.fillText("MISSED CLUE", 80, 375);
+  g.fillStyle = "#edf4f2";
+  g.font = "600 20px " + sans;
+  g.fillText(missedText.slice(0, 62), 80, 405);
 
-  // Footer
+  // Live vault balance + clear site address
+  g.fillStyle = "#8aa39d";
+  g.font = "600 14px " + mono;
+  g.fillText("LIVE SOLANA MAINNET VAULT · SLOT " + slotText, 62, 474);
+  g.fillStyle = "#2ef2a0";
+  g.font = "800 38px " + mono;
+  g.fillText("$" + vaultText + " USDC", 62, 520);
+
+  g.fillStyle = "#d9ece7";
+  g.font = "700 20px " + mono;
+  g.fillText("beautyofhelin.github.io/percolator-watch", 62, 578);
+
   g.fillStyle = "#7e9691";
-  g.font = "500 15px " + mono;
-  g.fillText(`Solana mainnet · Slot ${slotText} · Real txs + labelled training drills · Read-only`, 64, 558);
-  g.fillText("beautyofhelin.github.io/percolator-watch", 64, 584);
+  g.font = "500 14px " + mono;
+  g.textAlign = "right";
+  g.fillText(shift.timedMode ? "Timed Night Shift · Read-only" : "Untimed Night Shift · Read-only", 1138, 578);
+  g.textAlign = "left";
 
   return c;
 }

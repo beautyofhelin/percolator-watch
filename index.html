@@ -91,104 +91,118 @@
       <div class="section-head">
         <div>
           <h2 id="guard-title">Night Guard Shift</h2>
-          <p class="section-sub">Six movements per shift: three real mainnet transactions and three clearly marked training drills. Difficulty rises from Tier 1 to Tier 3.</p>
-        </div>
-        <div class="shift-hud" aria-label="Shift progress">
-          <div class="hud-stat"><span class="hud-label">Case</span><strong class="mono" id="shift-progress">0 / 6</strong></div>
-          <div class="hud-stat"><span class="hud-label">Score</span><strong class="mono" id="shift-score">0</strong></div>
-          <div class="hud-stat"><span class="hud-label">Streak</span><strong class="mono" id="shift-streak">0</strong></div>
-          <div class="hud-stat"><span class="hud-label">Tier</span><strong class="mono" id="shift-tier">—</strong></div>
+          <p class="section-sub">Step inside the vault room. Twelve movements across three escalating hours: inspect the receipt, badge scanner, tank scale, and security camera to keep trust above zero until sunrise.</p>
         </div>
       </div>
 
       <div class="guard-console" id="guard-console">
-        <!-- Idle / Intro state -->
+        <!-- Idle / Launch Screen -->
         <div class="guard-idle" id="guard-idle">
           <div class="guard-idle-body">
-            <h3>Ready for watch duty?</h3>
-            <p>Each movement arrives with four clues: <strong>amount &amp; direction</strong>, <strong>time</strong>, <strong>which program called the vault</strong>, and <strong>whether the balance adds up</strong>. Decide whether it is <strong>Normal</strong>, <strong>Suspicious</strong>, or <strong>Unknown</strong> (when the evidence cannot settle it).</p>
+            <div class="training-notice-banner">
+              <strong>Training shift.</strong> Some records were changed on purpose. After each call you see which.
+            </div>
+            <h3>Ready to take the night watch?</h3>
+            <p>Money moves through the vault door. You inspect four stations right inside the room — <strong>Receipt</strong>, <strong>Badge</strong>, <strong>Scale &amp; Lock</strong>, and <strong>Camera</strong> — then call <strong>Normal</strong>, <strong>Suspicious</strong>, or <strong>Unknown</strong> (only when evidence is missing).</p>
             <ul class="guard-rules-list">
-              <li>Real cases link directly to Solana Explorer. We never call any real person or account a thief.</li>
-              <li>Practice anomalies are always badged <strong>DRILL, NOT REAL</strong> before and after your decision, using synthetic placeholder IDs.</li>
-              <li>Keyboard shortcuts: <kbd>1</kbd> Normal · <kbd>2</kbd> Suspicious · <kbd>3</kbd> Unknown · <kbd>Enter</kbd> Next.</li>
+              <li><strong>Three escalating hours (12 movements):</strong> faster pace, overlapping knocks at the door, subtler clues, and limited checks in Hour 3.</li>
+              <li><strong>Trust meter:</strong> starts at 100%. Three mistakes end your shift early; survive all 12 movements to win.</li>
+              <li><strong>No crypto jargon required:</strong> check <em>Before + money in = After?</em>, <em>Is this badge on the 5-badge list?</em>, and <em>Does the tank match?</em></li>
+              <li><strong>Controls:</strong> click or tap stations inside the vault room, or use <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> to inspect, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to decide, <kbd>P</kbd> to pause.</li>
             </ul>
-            <button class="btn btn-primary btn-lg" id="guard-begin-btn" type="button">Begin 6-case shift</button>
+            <div class="shift-launch-controls">
+              <button class="btn btn-primary btn-lg" id="guard-begin-btn" type="button">Start shift (with 1-case guide)</button>
+              <button class="btn btn-lg" id="guard-begin-fast-btn" type="button">Skip guide · Start Hour 1</button>
+              <label class="untimed-toggle">
+                <input type="checkbox" id="untimed-checkbox">
+                <span>Untimed mode (no clock pressure)</span>
+              </label>
+            </div>
           </div>
         </div>
 
-        <!-- Active Case Card -->
+        <!-- Active Vault Room Play Desk (Focus Mode: zero page scroll on phone & desktop!) -->
         <div class="guard-active" id="guard-active" hidden>
-          <div class="case-top">
-            <div class="case-badges">
-              <span class="source-badge" id="case-source-badge">REAL MAINNET</span>
-              <span class="tier-badge" id="case-tier-badge">Tier 1</span>
-            </div>
-            <span class="mono case-time" id="case-utc">—</span>
-          </div>
-
-          <div class="drill-warning-bar" id="drill-warning-bar" hidden>
-            <strong>DRILL, NOT REAL:</strong> Simulated training movement with synthetic placeholder IDs. No real address is involved.
-          </div>
-
-          <h3 class="case-headline" id="case-headline">—</h3>
-          <p class="case-clue-note" id="case-clue-note">—</p>
-
-          <details class="prog-ref">
-            <summary>Certified Round 17 program reference (5 immutable programs)</summary>
-            <div class="prog-ref-grid">
-              <div class="prog-ref-item"><strong>Core</strong><span class="mono">5wKJyhyf…DDsGcp</span></div>
-              <div class="prog-ref-item"><strong>Insurance pools</strong><span class="mono">Gd4tR9tp…JfAWEMd</span></div>
-              <div class="prog-ref-item"><strong>Reward auctions</strong><span class="mono">9rTjz8B1…wd4XZez</span></div>
-              <div class="prog-ref-item"><strong>Oracle adapter</strong><span class="mono">9Lcm7g1d…TERn1D</span></div>
-              <div class="prog-ref-item"><strong>PropAMM</strong><span class="mono">4WTUSzX5…QR5NFmR</span></div>
-            </div>
-          </details>
-
-          <div class="clue-grid">
-            <div class="clue-box">
-              <span class="clue-label">Movement</span>
-              <strong class="clue-val mono" id="clue-delta">—</strong>
-              <span class="clue-sub" id="clue-direction">—</span>
-            </div>
-            <div class="clue-box">
-              <span class="clue-label">Balance math</span>
-              <strong class="clue-val mono" id="clue-math">—</strong>
-              <span class="clue-sub mono" id="clue-before-after">—</span>
-            </div>
-            <div class="clue-box">
-              <span class="clue-label">Program called</span>
-              <strong class="clue-val" id="clue-program">—</strong>
-              <span class="clue-sub mono" id="clue-program-id">—</span>
-            </div>
-            <div class="clue-box">
-              <span class="clue-label">Instruction / log</span>
-              <strong class="clue-val" id="clue-ix-type">—</strong>
-              <span class="clue-sub mono" id="clue-ix-code">—</span>
+          <div class="play-topbar">
+            <div class="play-notice" id="play-notice">Training shift. Some records were changed on purpose. After each call you see which.</div>
+            <div class="play-topbar-btns">
+              <button class="btn btn-chip" id="shift-untimed-btn" type="button" aria-pressed="false">Timed</button>
+              <button class="btn btn-chip" id="shift-pause-btn" type="button" aria-pressed="false">Pause</button>
+              <button class="btn btn-chip btn-ghost" id="shift-exit-btn" type="button">Exit</button>
             </div>
           </div>
 
-          <div class="verdict-actions" id="verdict-actions" role="group" aria-label="Choose your verdict">
-            <button class="btn verdict-btn verdict-normal" id="btn-normal" type="button" data-verdict="normal">
-              <span class="verdict-title">Normal</span>
-              <span class="verdict-hint">Explained protocol movement <kbd>1</kbd></span>
-            </button>
-            <button class="btn verdict-btn verdict-suspicious" id="btn-suspicious" type="button" data-verdict="suspicious">
-              <span class="verdict-title">Suspicious</span>
-              <span class="verdict-hint">Flag for inspection <kbd>2</kbd></span>
-            </button>
-            <button class="btn verdict-btn verdict-unknown" id="btn-unknown" type="button" data-verdict="unknown">
-              <span class="verdict-title">Unknown</span>
-              <span class="verdict-hint">Evidence cannot settle it <kbd>3</kbd></span>
-            </button>
+          <div class="play-hud" aria-label="Shift status">
+            <span class="hud-chip mono" id="hud-hour">01:00 AM</span>
+            <span class="hud-chip mono" id="hud-case">1 / 12</span>
+            <div class="trust-wrap" aria-label="Trust meter">
+              <span class="trust-label">Trust</span>
+              <div class="trust-track"><div class="trust-fill" id="hud-trust-fill" style="width:100%"></div></div>
+              <strong class="mono" id="hud-trust-val">100%</strong>
+            </div>
+            <span class="hud-chip mono" id="hud-timer">36s</span>
+            <span class="hud-chip mono" id="hud-streak">Streak 0</span>
+            <span class="hud-chip mono" id="hud-checks">Checks 3/3</span>
           </div>
 
-          <!-- Feedback Panel -->
+          <div class="tutorial-banner" id="tutorial-banner" hidden>
+            <span><strong>Quick Guide:</strong> Tap <strong>Badge [W]</strong> inside the room to scan who sent this delivery, then make your call.</span>
+            <button class="btn btn-chip" id="skip-tutorial-btn" type="button">Skip guide</button>
+          </div>
+
+          <div class="room-stage-wrap">
+            <canvas id="room-canvas" class="room-canvas" aria-label="Interactive vault room showing the vault door, receipt tray, badge scanner, tank scale and lock, and ceiling camera."></canvas>
+          </div>
+
+          <!-- Accessible Station Bar + Readable Plain-English Clue Strip -->
+          <div class="play-controls-dock" id="play-controls-dock">
+            <div class="station-tabs" role="tablist" aria-label="Inspect vault room stations">
+              <button class="btn btn-chip station-tab active" type="button" role="tab" data-station="receipt" aria-selected="true">
+                <span>Receipt</span> <kbd>Q</kbd>
+              </button>
+              <button class="btn btn-chip station-tab" type="button" role="tab" data-station="badge" aria-selected="false">
+                <span>Badge</span> <kbd>W</kbd>
+              </button>
+              <button class="btn btn-chip station-tab" type="button" role="tab" data-station="scale" aria-selected="false">
+                <span>Scale &amp; Lock</span> <kbd>E</kbd>
+              </button>
+              <button class="btn btn-chip station-tab" type="button" role="tab" data-station="camera" aria-selected="false">
+                <span>Camera</span> <kbd>R</kbd>
+              </button>
+            </div>
+
+            <div class="clue-readout" id="clue-readout" aria-live="polite">
+              <strong id="clue-readout-title">Receipt slip</strong>
+              <p id="clue-readout-body">—</p>
+            </div>
+
+            <div class="verdict-bar" id="verdict-actions" role="group" aria-label="Choose your verdict">
+              <button class="btn verdict-btn verdict-normal" id="btn-normal" type="button" data-verdict="normal">
+                <span class="verdict-title">Normal <kbd>1</kbd></span>
+                <span class="verdict-hint">Everything matches</span>
+              </button>
+              <button class="btn verdict-btn verdict-suspicious" id="btn-suspicious" type="button" data-verdict="suspicious">
+                <span class="verdict-title">Suspicious <kbd>2</kbd></span>
+                <span class="verdict-hint">Something is wrong</span>
+              </button>
+              <button class="btn verdict-btn verdict-unknown" id="btn-unknown" type="button" data-verdict="unknown">
+                <span class="verdict-title">Unknown <kbd>3</kbd></span>
+                <span class="verdict-hint">Evidence missing</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Post-Call Reveal Panel (replaces dock cleanly inside viewport) -->
           <div class="case-feedback" id="case-feedback" hidden aria-live="polite">
             <div class="feedback-head">
               <strong id="feedback-verdict">—</strong>
               <span class="source-badge" id="feedback-source-badge">—</span>
             </div>
             <p id="feedback-evidence">—</p>
+            <details class="tech-footnote">
+              <summary>Technical details</summary>
+              <p class="mono" id="feedback-tech">—</p>
+            </details>
             <div class="feedback-footer">
               <span id="feedback-explorer"></span>
               <button class="btn btn-primary" id="next-case-btn" type="button">Next movement →</button>
@@ -196,26 +210,30 @@
           </div>
         </div>
 
-        <!-- End of Shift Summary -->
+        <!-- End of Shift Summary (Win or Loss + Result Card) -->
         <div class="guard-summary" id="guard-summary" hidden aria-live="polite">
           <div class="summary-top">
             <div class="grade-circle mono" id="summary-badge">S</div>
             <div>
-              <span class="eyebrow">Shift Complete</span>
+              <span class="eyebrow" id="summary-eyebrow">Shift Complete</span>
               <h3 id="summary-grade">—</h3>
               <p id="summary-note">—</p>
             </div>
           </div>
           <div class="summary-metrics">
-            <div class="clue-box"><span class="clue-label">Final score</span><strong class="clue-val mono" id="summary-score">—</strong></div>
+            <div class="clue-box"><span class="clue-label">Score</span><strong class="clue-val mono" id="summary-score">—</strong></div>
             <div class="clue-box"><span class="clue-label">Best streak</span><strong class="clue-val mono" id="summary-streak">—</strong></div>
-            <div class="clue-box"><span class="clue-label">Real txs cleared</span><strong class="clue-val mono" id="summary-real">—</strong></div>
-            <div class="clue-box"><span class="clue-label">Drills caught</span><strong class="clue-val mono" id="summary-drills">—</strong></div>
+            <div class="clue-box"><span class="clue-label">Trust left</span><strong class="clue-val mono" id="summary-trust">—</strong></div>
+            <div class="clue-box"><span class="clue-label">Missed clue</span><strong class="clue-val" id="summary-missed">—</strong></div>
+          </div>
+          <div class="summary-card-preview-wrap">
+            <img id="summary-card-img" class="summary-card-img" alt="Shareable Night Guard Shift result card preview">
           </div>
           <div class="summary-log" id="summary-log"></div>
           <div class="summary-actions">
-            <button class="btn btn-primary" id="new-shift-btn" type="button">Start a fresh shift</button>
+            <button class="btn btn-primary" id="new-shift-btn" type="button">Play another shift</button>
             <button class="btn" id="download-shift-card" type="button">Download result card PNG</button>
+            <button class="btn btn-ghost" id="summary-exit-btn" type="button">Back to vault page</button>
             <span class="action-note" id="shift-card-note" role="status"></span>
           </div>
         </div>

@@ -313,8 +313,10 @@ kbd {
   border-top: 1.5px dashed var(--amber); pointer-events: none;
 }
 .meter-prize-tag {
-  position: absolute; right: 5px; bottom: calc(65.04% + 3px);
-  font-family: var(--mono); font-size: 0.65rem; color: var(--amber);
+  position: absolute; right: 4px; bottom: calc(65.04% + 3px);
+  font-family: var(--mono); font-size: 0.68rem; font-weight: 700;
+  color: #ffe299; background: rgba(6, 12, 16, 0.92);
+  padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(242, 179, 61, 0.55);
 }
 .meter-readout { text-align: center; }
 .meter-readout strong { display: block; font-size: 0.98rem; color: var(--text); }
@@ -525,4 +527,189 @@ tr:last-child td { border-bottom: none; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+
+/* ==================== ROUND 2: VAULT ROOM GAME & ZERO-SCROLL PLAY ==================== */
+.training-notice-banner {
+  padding: 10px 14px; border-radius: 10px; margin-bottom: 14px;
+  background: rgba(242, 179, 61, 0.13); border: 1px solid rgba(242, 179, 61, 0.45);
+  color: #ffe29e; font-size: 0.9rem;
+}
+.shift-launch-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.untimed-toggle {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  font-size: 0.88rem; color: var(--muted); padding: 6px 10px; border-radius: 8px;
+  background: rgba(255,255,255,0.03); border: 1px solid var(--line);
+}
+.untimed-toggle input { accent-color: var(--green); width: 16px; height: 16px; cursor: pointer; }
+
+/* Focus Shift Full-Viewport Overlay — guarantees ZERO page scroll on 1421x763, 820x1180, 390x844, 360x640, 844x390 */
+body.shift-locked { overflow: hidden; }
+.guard-console.is-playing {
+  position: fixed; inset: 0; z-index: 90;
+  border-radius: 0; border: none; padding: 10px 14px;
+  height: 100dvh; max-height: 100dvh; width: 100vw;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: radial-gradient(circle at 50% 0%, #102026, #060b0e 65%);
+}
+.guard-console.is-playing .guard-active {
+  display: flex; flex-direction: column; gap: 8px;
+  height: 100%; max-width: 1120px; width: 100%; margin: 0 auto; min-height: 0;
+}
+.guard-console.is-playing .guard-summary {
+  max-width: 920px; width: 100%; margin: 0 auto;
+  overflow-y: auto; max-height: 100%; padding: 8px 4px 18px;
+}
+
+.play-topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.play-notice {
+  font-size: 0.78rem; color: #ffe09e; font-weight: 600;
+  background: rgba(242, 179, 61, 0.14); border: 1px solid rgba(242, 179, 61, 0.42);
+  padding: 5px 10px; border-radius: 8px; line-height: 1.25;
+}
+.play-topbar-btns { display: flex; gap: 6px; flex-shrink: 0; }
+
+.play-hud {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+}
+.hud-chip {
+  padding: 4px 9px; border-radius: 7px; font-size: 0.76rem; font-weight: 700;
+  background: rgba(12, 23, 28, 0.9); border: 1px solid var(--line-bright); color: var(--text);
+}
+.hud-chip.warn { border-color: var(--amber); color: var(--amber); }
+.hud-chip.bad { border-color: var(--red); color: var(--red); }
+
+.trust-wrap {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 9px; border-radius: 7px;
+  background: rgba(12, 23, 28, 0.9); border: 1px solid var(--line-bright); font-size: 0.76rem;
+}
+.trust-label { color: var(--muted); font-weight: 600; }
+.trust-track {
+  width: 68px; height: 8px; border-radius: 999px;
+  background: rgba(255,255,255,0.09); overflow: hidden;
+}
+.trust-fill {
+  height: 100%; background: var(--green); transition: width 0.25s ease, background 0.25s ease;
+}
+.trust-fill.warn { background: var(--amber); }
+.trust-fill.bad { background: var(--red); }
+
+.tutorial-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; flex-shrink: 0;
+  background: rgba(46, 242, 160, 0.12); border: 1px solid rgba(46, 242, 160, 0.4); color: #d8faea;
+}
+
+.room-stage-wrap {
+  flex: 1 1 auto; min-height: 148px; position: relative;
+  border-radius: 12px; overflow: hidden; border: 1px solid var(--line-bright);
+  background: #050a0d;
+}
+.room-canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+
+.play-controls-dock {
+  display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+}
+.station-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.station-tab {
+  justify-content: space-between; padding: 7px 10px; font-size: 0.8rem;
+  background: rgba(12, 23, 28, 0.92); border: 1px solid var(--line-bright);
+}
+.station-tab.checked { border-color: rgba(46, 242, 160, 0.45); }
+.station-tab.active { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+
+.clue-readout {
+  padding: 8px 12px; border-radius: 10px;
+  background: rgba(8, 16, 20, 0.94); border: 1px solid var(--line-bright);
+}
+.clue-readout strong { display: block; font-size: 0.8rem; color: var(--green); margin-bottom: 2px; }
+.clue-readout p { margin: 0; font-size: 0.86rem; color: var(--text); line-height: 1.35; }
+
+.verdict-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.verdict-bar .verdict-btn { padding: 9px 12px; gap: 2px; }
+.verdict-bar .verdict-title { font-size: 0.9rem; }
+.verdict-bar .verdict-hint { font-size: 0.74rem; }
+
+.tech-footnote { margin: 6px 0 10px; font-size: 0.78rem; color: var(--muted); }
+.tech-footnote summary { cursor: pointer; color: var(--muted); }
+.tech-footnote p { margin: 4px 0 0; font-size: 0.75rem; word-break: break-all; }
+
+.summary-card-preview-wrap { margin-bottom: 14px; }
+.summary-card-img {
+  width: 100%; max-width: 680px; height: auto; display: block;
+  border-radius: 12px; border: 1px solid var(--line-bright); box-shadow: var(--shadow);
+}
+.grade-circle.loss { background: var(--red-soft); color: var(--red); border-color: var(--red); }
+
+/* Phone Above-the-Fold Hero (390x844 & 360x640): put vault scene visible immediately! */
+@media (max-width: 720px) {
+  .topbar-inner { min-height: 46px; padding-top: 5px; padding-bottom: 5px; gap: 8px; }
+  .hero-stage { padding: 8px 0 8px; }
+  .hero-grid { gap: 10px; }
+  .eyebrow-row { margin-bottom: 5px; gap: 6px; }
+  .hero-copy h1 { font-size: 1.32rem; margin-bottom: 5px; }
+  .lead { font-size: 0.82rem; margin-bottom: 8px; line-height: 1.38; }
+  .hero-balance-card { padding: 9px 11px; gap: 6px; margin-bottom: 8px; }
+  .hero-amount { font-size: 1.35rem; }
+  .hero-sub { font-size: 0.75rem; }
+  .hero-uptime { padding-top: 6px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .hero-cta { gap: 6px; margin-bottom: 4px; }
+  .hero-cta .btn-lg { padding: 8px 12px; font-size: 0.84rem; }
+  .hero-cta .btn-ghost { padding: 8px 10px; font-size: 0.82rem; }
+  .hero-note { display: none; }
+  .vault-canvas { min-height: 184px; height: 184px; }
+  .vault-caption { padding: 5px 10px; font-size: 0.7rem; }
+
+  /* Compact Zero-Scroll Focus Shift on Portrait Phones */
+  .guard-console.is-playing { padding: 6px 8px; }
+  .guard-console.is-playing .guard-active { gap: 5px; }
+  .play-topbar { flex-direction: column; align-items: stretch; gap: 4px; }
+  .play-notice { font-size: 0.69rem; padding: 4px 7px; }
+  .play-topbar-btns { justify-content: flex-end; }
+  .play-hud { gap: 4px; }
+  .hud-chip, .trust-wrap { font-size: 0.68rem; padding: 3px 6px; }
+  .trust-track { width: 42px; }
+  .station-tabs { gap: 4px; }
+  .station-tab { padding: 5px 5px; font-size: 0.7rem; }
+  .station-tab kbd { display: none; }
+  .clue-readout { padding: 6px 8px; }
+  .clue-readout strong { font-size: 0.72rem; }
+  .clue-readout p { font-size: 0.76rem; }
+  .verdict-bar { gap: 5px; }
+  .verdict-bar .verdict-btn { padding: 7px 6px; }
+  .verdict-bar .verdict-title { font-size: 0.78rem; }
+  .verdict-bar .verdict-hint { display: none; }
+}
+
+/* Short Landscape Phones (844x390): ultra-compact side-by-side play desk with ZERO scroll! */
+@media (max-height: 440px) and (min-width: 560px) {
+  .guard-console.is-playing { padding: 5px 10px; }
+  .guard-console.is-playing .guard-active {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    grid-template-rows: auto auto 1fr;
+    gap: 5px 10px;
+  }
+  .play-topbar { grid-column: 1 / -1; }
+  .play-notice { font-size: 0.7rem; padding: 3px 8px; }
+  .play-hud { grid-column: 1 / -1; gap: 5px; }
+  .hud-chip, .trust-wrap { font-size: 0.68rem; padding: 2px 6px; }
+  .tutorial-banner { display: none !important; }
+  .room-stage-wrap { grid-column: 1; grid-row: 3; min-height: 0; height: 100%; }
+  .play-controls-dock, .case-feedback {
+    grid-column: 2; grid-row: 3; margin-top: 0; justify-content: space-between;
+    overflow-y: auto; padding: 6px;
+  }
+  .station-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .station-tab { padding: 4px 7px; font-size: 0.72rem; }
+  .clue-readout { padding: 5px 8px; }
+  .clue-readout p { font-size: 0.76rem; }
+  .verdict-bar .verdict-btn { padding: 6px 8px; }
+  .verdict-bar .verdict-title { font-size: 0.78rem; }
+  .verdict-bar .verdict-hint { display: none; }
 }

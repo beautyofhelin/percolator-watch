@@ -60,16 +60,24 @@ async function call(url, method, params, fetchFn, timeoutMs = RPC_TIMEOUT_MS) {
   }
 }
 
-/** Try each endpoint in order; return the first that answers. */
-async function withRpc(urls, fn) {
+/** Try each endpoint in order, with one short retry on transient 429/5xx/timeout when retries > 0. */
+async function withRpc(urls, fn, retries = 1) {
   let last;
   const failures = [];
-  for (const url of urls) {
-    try {
-      return { value: await fn(url), url };
-    } catch (e) {
-      last = e;
-      failures.push(e);
+  for (let pass = 0; pass <= retries; pass++) {
+    for (const url of urls) {
+      try {
+        return { value: await fn(url), url };
+      } catch (e) {
+        last = e;
+        failures.push(e);
+      }
+    }
+    const transient = last && (last.status === 429 || last.status === "timeout" || (typeof last.status === "number" && last.status >= 500));
+    if (pass < retries && transient) {
+      await new Promise((r) => setTimeout(r, 450 * (pass + 1)));
+    } else {
+      break;
     }
   }
   const err = last || new RpcError("no RPC endpoint", 0);
@@ -77,13 +85,13 @@ async function withRpc(urls, fn) {
   throw err;
 }
 
-async function many(urls, keys, fetchFn, extra = {}) {
+async function many(urls, keys, fetchFn, extra = {}, retries = 1) {
   const accounts = [];
   let slot = 0;
   let used = null;
   for (let i = 0; i < keys.length; i += 10) {
     const chunk = keys.slice(i, i + 10);
-    const { value, url } = await withRpc(urls, (u) => call(u, "getMultipleAccounts", [chunk, { encoding: "base64", commitment: "confirmed", ...extra }], fetchFn));
+    const { value, url } = await withRpc(urls, (u) => call(u, "getMultipleAccounts", [chunk, { encoding: "base64", commitment: "confirmed", ...extra }], fetchFn), retries);
     used = url;
     slot = Math.max(slot, value.context.slot);
     accounts.push(...value.value);
@@ -95,10 +103,11 @@ const bytesOf = (a) => (a && a.data && a.data[0] ? fromBase64(a.data[0]) : null)
 
 export async function scanMainnet(round, options = {}) {
   const fetchFn = options.fetchFn || ((...a) => fetch(...a));
+  const retries = typeof options.retries === "number" ? options.retries : (options.fetchFn ? 0 : 1);
   const urls = options.rpc ? [options.rpc] : PUBLIC_RPCS;
 
   const keys = [round.vault, round.dex, ...round.programs.map((p) => p.address), ...round.prizes.map((p) => p.address), round.keeper.address, ...round.markets.map((m) => m.market)];
-  const first = await many(urls, keys, fetchFn);
+  const first = await many(urls, keys, fetchFn, {}, retries);
   const byKey = new Map(keys.map((k, i) => [k, first.accounts[i]]));
 
   const vaultAcc = byKey.get(round.vault);
@@ -116,9 +125,9 @@ export async function scanMainnet(round, options = {}) {
     pdKeys.push(decodeProgramAccount(bytesOf(a)).programData);
   }
   // Header only: 45 bytes. Enough for slot, authority option and authority.
-  const pdHead = await many(urls, pdKeys, fetchFn, { dataSlice: { offset: 0, length: 45 } });
+  const pdHead = await many(urls, pdKeys, fetchFn, { dataSlice: { offset: 0, length: 45 } }, retries);
   // Full ProgramData, to hash the deployed bytes.
-  const pdFull = await many(urls, pdKeys, fetchFn);
+  const pdFull = await many(urls, pdKeys, fetchFn, {}, retries);
   for (let i = 0; i < round.programs.length; i++) {
     const p = round.programs[i];
     const a = byKey.get(p.address);
