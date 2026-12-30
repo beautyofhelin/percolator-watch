@@ -64,7 +64,7 @@
       "tag": "lean-svm#173",
       "kind": "Assumed",
       "title": "Compiler-to-bytes gap",
-      "text": "The promises are proved about the Lean programs. There is at the moment no theorem that ties a promise to the deployed bytes.",
+      "text": "The promises are proved about the Lean programs. AUDIT.md says there is at the moment no theorem in percolator-lean that ties a promise to the bytes. It also says that, for some programs, Lean's kernel can check that the compiled .so does what its Lean entry does, and that a lean-svm theorem carries those promises to the bytes, with listed exceptions.",
       "url": "https://github.com/aeyakovenko/lean-svm/issues/173",
       "more": "https://github.com/aeyakovenko/percolator-lean/blob/main/AUDIT.md#4-what-is-assumed-about-solana"
     },
@@ -78,11 +78,11 @@
     },
     {
       "id": "limitbook",
-      "tag": "lean-svm#217",
-      "kind": "Only tested",
-      "title": "Limit order book call",
-      "text": "That Core's call of the limit order book goes through is only tested, not proved.",
-      "url": "https://github.com/aeyakovenko/lean-svm/issues/217"
+      "tag": "LimitBookTrade.lean",
+      "kind": "Partly proved",
+      "title": "Limit order book trade",
+      "text": "That a trade through Core with the limit order book goes through is proved, but only for a call that is its own top-level instruction. It assumes that the instructions account says which instruction runs. A program that calls Core cannot trade with a book.",
+      "url": "https://github.com/aeyakovenko/percolator-lean/blob/main/Percolator/Matchers/Audit/LimitBookTrade.lean"
     },
     {
       "id": "cu",

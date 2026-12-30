@@ -3,7 +3,7 @@ import { formatElapsed, vaultStatus, countdownLabel } from "./status.js";
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = "https://explorer.solana.com";
-const state = { round: null, audit: null, data: null, mode: "loading", customRpc: null, filter: "all" };
+const state = { round: null, audit: null, data: null, mode: "loading", customRpc: null, filter: "all", failures: [] };
 
 const short = (s, a = 4, b = 4) => (s && s.length > a + b + 1 ? s.slice(0, a) + "…" + s.slice(-b) : s || "—");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -115,6 +115,10 @@ function applyFilter(f) {
 
 function renderSigs() {
   const d = state.data;
+  if (d.signaturesOk === false) {
+    $("sig-body").innerHTML = '<tr><td colspan="4">The latest vault transactions could not be read from the RPC this time. The other values on this page are not affected. Click Rescan live to try again.</td></tr>';
+    return;
+  }
   if (!d.signatures.length) {
     $("sig-body").innerHTML = '<tr><td colspan="4">No recent vault transactions were returned.</td></tr>';
     return;
@@ -230,6 +234,26 @@ async function loadJson(path) {
   return res.json();
 }
 
+/** Why the live scan failed, from the errors of every endpoint that was tried. */
+function failureReason() {
+  const list = state.failures.length ? state.failures : [];
+  const statuses = list.map((e) => e && e.status);
+  const custom = !!state.customRpc;
+  const who = custom ? "Your custom RPC" : "The public RPC";
+  if (statuses.includes(429)) return who + " is rate-limiting requests (429).";
+  if (statuses.includes(403)) return who + " refused the request (403).";
+  if (statuses.includes("timeout")) return who + " did not answer within 12 seconds.";
+  const http = statuses.find((s) => typeof s === "number" && s >= 400);
+  if (http) return who + " answered with an error (HTTP " + http + ").";
+  return who + " did not answer.";
+}
+
+function failureBanner() {
+  const d = state.data;
+  const when = d.blockTime ? utc(d.blockTime) : d.capturedAtUtc;
+  return "Not live. " + failureReason() + " Showing the last data this page has: slot " + d.slot.toLocaleString("en-US") + ", " + when + ". Click Rescan live to try again, or set a custom RPC.";
+}
+
 async function rescan() {
   const btn = $("rescan");
   btn.disabled = true;
@@ -238,12 +262,13 @@ async function rescan() {
     const live = await scanMainnet(state.round, { rpc: state.customRpc || undefined });
     state.data = live;
     state.mode = "live";
+    state.failures = [];
     setBanner("");
-    $("action-note").textContent = "Live scan done";
+    $("action-note").textContent = live.signaturesOk === false ? "Live scan done, but the vault transactions could not be read" : "Live scan done";
   } catch (e) {
     state.mode = "cached";
-    const why = e && e.status === 429 ? "The public RPC is rate-limiting (429)." : "The live RPC did not answer.";
-    setBanner("Cached snapshot — slot " + state.data.slot.toLocaleString("en-US") + " — " + why + " Click Rescan live or set custom RPC.");
+    state.failures = e && Array.isArray(e.failures) && e.failures.length ? e.failures : [e];
+    setBanner(failureBanner(), "error");
     $("action-note").textContent = "";
   } finally {
     btn.disabled = false;

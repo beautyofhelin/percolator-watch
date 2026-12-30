@@ -13,29 +13,68 @@ export class RpcError extends Error {
   }
 }
 
-async function call(url, method, params, fetchFn) {
-  const res = await fetchFn(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+/** A public RPC that does not answer within this time counts as failed, so the page never waits forever. */
+export const RPC_TIMEOUT_MS = 12000;
+
+async function call(url, method, params, fetchFn, timeoutMs = RPC_TIMEOUT_MS) {
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  let timer = null;
+  let timedOut = false;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      if (ctrl) ctrl.abort();
+      reject(new RpcError("RPC timed out", "timeout"));
+    }, timeoutMs);
   });
-  if (!res.ok) throw new RpcError("RPC HTTP " + res.status, res.status);
-  const j = await res.json();
-  if (j.error) throw new RpcError("RPC error " + (j.error.message || j.error.code), 200);
-  return j.result;
+  // A rejection that arrives after the timeout must not become an unhandled rejection.
+  timeout.catch(() => {});
+  try {
+    let res;
+    try {
+      res = await Promise.race([
+        fetchFn(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        }),
+        timeout,
+      ]);
+    } catch (e) {
+      if (timedOut) throw new RpcError("RPC timed out", "timeout");
+      throw e;
+    }
+    if (!res.ok) throw new RpcError("RPC HTTP " + res.status, res.status);
+    let j;
+    try {
+      j = await Promise.race([res.json(), timeout]);
+    } catch (e) {
+      if (timedOut) throw new RpcError("RPC timed out", "timeout");
+      throw new RpcError("RPC sent an unreadable answer", res.status);
+    }
+    if (j.error) throw new RpcError("RPC error " + (j.error.message || j.error.code), 200);
+    return j.result;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Try each endpoint in order; return the first that answers. */
 async function withRpc(urls, fn) {
   let last;
+  const failures = [];
   for (const url of urls) {
     try {
       return { value: await fn(url), url };
     } catch (e) {
       last = e;
+      failures.push(e);
     }
   }
-  throw last || new RpcError("no RPC endpoint", 0);
+  const err = last || new RpcError("no RPC endpoint", 0);
+  err.failures = failures;
+  throw err;
 }
 
 async function many(urls, keys, fetchFn, extra = {}) {

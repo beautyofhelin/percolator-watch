@@ -101,7 +101,7 @@
       <div class="section-head">
         <p class="eyebrow">SYSTEM MAP</p>
         <h2 id="map-title">How Round 17 fits together</h2>
-        <p class="section-sub">Five programs, the DEX USDC vault, and two outside pieces: the Pyth price feed and the compiler that turns Lean 4 into program bytes. <span class="key key-g">Solid green</span> marks a boundary covered by a Lean proof page. <span class="key key-a">Dashed amber</span> marks a boundary that AUDIT.md lists as assumed, only tested or not covered. Grey lines are plain flows. Click any box or line to jump to its details.</p>
+        <p class="section-sub">Five programs, the DEX USDC vault, and two outside pieces: the Pyth price feed and the compiler that turns Lean 4 into program bytes. <span class="key key-g">Solid green</span> marks a boundary covered by a Lean proof page. <span class="key key-a">Dashed amber</span> marks a boundary that AUDIT.md lists as assumed, partly proved or not covered. Grey lines are plain flows. Click any box or line to jump to its details.</p>
       </div>
       <div class="map-wrap">
 <svg class="map map-desktop" viewBox="0 0 1120 640" role="img" aria-labelledby="map-d-title" xmlns="http://www.w3.org/2000/svg">
@@ -121,7 +121,7 @@
 
   <a class="edge edge-proved" href="#proved-insurance" data-target="proved-insurance"><title>InsuranceAll.lean: promises of the insurance and buffer pools</title>
     <path d="M444 200 H266" marker-end="url(#d-g)"/><text class="lbl lbl-g" x="353" y="188">InsuranceAll.lean</text></a>
-  <a class="edge edge-assumed" href="#assumed-limitbook" data-target="assumed-limitbook"><title>lean-svm#217: Core's call of the limit order book is only tested</title>
+  <a class="edge edge-assumed" href="#assumed-limitbook" data-target="assumed-limitbook"><title>LimitBookTrade.lean: a trade with the limit order book is proved only for a top-level call</title>
     <path d="M444 262 H266" marker-end="url(#d-a)"/><text class="lbl lbl-a" x="353" y="250">lean-svm#217</text></a>
 
   <a class="edge edge-flow" href="#programs" data-target="program-oracle"><title>The oracle adapter gives prices to Core</title>

@@ -1,16 +1,16 @@
 {
   "cluster": "mainnet-beta",
-  "slot": 486355716,
-  "blockTime": 1798322413,
-  "capturedAtUtc": "2026-12-26T22:00:13Z",
+  "slot": 487928177,
+  "blockTime": 1798662673,
+  "capturedAtUtc": "2026-12-30T20:31:17Z",
   "rpc": "public Solana mainnet RPC",
   "vault": {
     "address": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
     "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
     "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
     "tokenOwner": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
-    "amount": "8944543348",
-    "amountText": "8944.543348",
+    "amount": "8959984309",
+    "amountText": "8959.984309",
     "frozen": false
   },
   "dex": {
@@ -116,8 +116,8 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "150383141",
-      "capitalText": "150.383141",
+      "capital": "123733303",
+      "capitalText": "123.733303",
       "legs": [
         {
           "side": 1,
@@ -143,8 +143,8 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "8093445",
-      "capitalText": "8.093445",
+      "capital": "13461649",
+      "capitalText": "13.461649",
       "legs": [
         {
           "side": 2,
@@ -163,8 +163,8 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "9578573",
-      "capitalText": "9.578573",
+      "capital": "7069507",
+      "capitalText": "7.069507",
       "legs": [
         {
           "side": 1,
@@ -183,14 +183,14 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "3452921659",
-      "capitalText": "3452.921659",
+      "capital": "3491703315",
+      "capitalText": "3491.703315",
       "legs": [
         {
           "side": 2,
           "marketId": "1",
           "market": "CxAoBc5mTAE3VcUx5ZryAwkXLX7zf2GBkcBiqyR9Nt8w",
-          "rawBasis": "53621",
+          "rawBasis": "52671",
           "posPnl": "0"
         },
         {
@@ -266,8 +266,8 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "441449774",
-      "capitalText": "441.449774",
+      "capital": "441610300",
+      "capitalText": "441.610300",
       "legs": []
     }
   ],
@@ -293,107 +293,107 @@
   ],
   "signatures": [
     {
-      "signature": "2mFjbHhpoxtGG6aRdEqXe1eQUwhK8fvDMAM2Dj9zdiUn2Zv4uS5p9FNnsyrLh8tyzRTsa5vVm3u9DcRRTuMFJNEZ",
-      "slot": 486153239,
-      "blockTime": 1798278664,
+      "signature": "5jBf8TFBjHphks2qh4g2nVcYBDnf8vSHSREJ2MDACAGUjeNDQ7WwtwrWkZgUrG7F1P96HeGXDnnEJ12BVaAvHqf2",
+      "slot": 487881044,
+      "blockTime": 1798652478,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "4TB2pbcKNP7EQ4Bz6urKcs1uCpFQo7yDULhqkAfx3w2cW12V1XTpVfrVoo4nG1qwzTs3bjnRPjwFgow1oLrkjzVL",
-      "slot": 486153237,
-      "blockTime": 1798278663,
+      "signature": "2Zzng8yFNQ7dY273uwbXbkWnS3WaKPfxYJXV9ogt11BXhRYn5tLREXahAF7kF5DV3CtUXCpv8nvRwP4Az4ysLhPK",
+      "slot": 487880758,
+      "blockTime": 1798652416,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "5vzE4QD9TkkK52VznrXuUBYiRTgsj2FW27tQw4FUZFLagTwWyfuMpETi8wC4KygpPyB7JBpVKmShj3aFQHRguFE8",
-      "slot": 486015420,
-      "blockTime": 1798248884,
+      "signature": "4ABe1FfZJVcFEZssLaufW65pFtLS9FxTVxNtbxbuEAiW3xvpeknX38buiHJAZ1NLxpWFChkBQcJb9Br6sLmephir",
+      "slot": 487880659,
+      "blockTime": 1798652395,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "122XHX8TF2J4bDCCr6c89caau3p5aPgj4YkZ2yudV5Ju8X1HgYdsoaEq33ZrD6uQztPHe3RhXkBJr26hUrP29Xm1",
-      "slot": 486011685,
-      "blockTime": 1798248074,
+      "signature": "ykXPDybbmJgN8fpW5yCEsSP5VsLuS5L6hFCj761DV7hD9reJosA42FoJk282yhUEUpR6bvYUbfjNJ5SSebQ2ZTB",
+      "slot": 487880610,
+      "blockTime": 1798652384,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "4qJc6o1HJ3dFEQLi8MqnxdPvEgXV4JdYzgs7g2usgCvwc7PusocA4Ed5U4mfLGh4Eyfpm3EBk9tUt52hsk4jddAG",
-      "slot": 486011101,
-      "blockTime": 1798247948,
+      "signature": "U7m3Cmg3coqyDfG7uJ7ki8oPWfTLutmiRzo6sT6tdeYWBn2QehdHpUXo5K54jKu4sQPWzg9a1pWSTdnno7y4Frz",
+      "slot": 487870902,
+      "blockTime": 1798650282,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "2rrjnag4w4JSPG8YVkk7tcDnB45XhZkYyViMTqcQrXoUKoVbmihtwpmnkDrhduFpToyFvRNc3zuggu4WvUPqfLLQ",
-      "slot": 486009020,
-      "blockTime": 1798247496,
+      "signature": "63GAGviLMQss89cY5oZ6UtsyTvFtXmVfjEuNw5zLDzpGPN716xk3nEe5t4swXHX49SJR7XgdTnCvWXH6d9CTrXMd",
+      "slot": 487870868,
+      "blockTime": 1798650275,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "5eq8aw34cZeXz5PcYsk7EV7uWP8PZDZEJJQ9WWynCQvoiwcxKGH26xgs8YjfzUxW3sci8CfjGCJtcstAzknedmiy",
-      "slot": 486008750,
-      "blockTime": 1798247438,
+      "signature": "36rTn6zvabtNQQri342rV7vAFzgDGgfXEyfv26berm4pRdFRrwVmtZHJtYwFWA9u23FxiTUeR2Ynhe9pZdAhKpse",
+      "slot": 487870415,
+      "blockTime": 1798650178,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "2HvKdto7asmJzWZrWpRbYFzqJVg4MvFoJg2jtkpdtvTSSrq9PamfidEzKUgaedx9KYJq6SNDDvANUmPqQcJQdtq8",
-      "slot": 486002082,
-      "blockTime": 1798246001,
+      "signature": "4TyJtnaw6QB5AKs92YMAayabWinWAEeqRxQZ6jEbg9bFsrQJrzKoi4dGbiBh2a2zPZRGvAuAqGPjAiiztabhTurC",
+      "slot": 487870386,
+      "blockTime": 1798650172,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "5Yb3FDTvgSvPPLcqKMLsuYgubsSVLrHVpiUUyGktU2J4d2AZR6Nxbi4JvkSEe68EXZboSHN9kYVtrj6SRvJWmipG",
-      "slot": 486001493,
-      "blockTime": 1798245874,
+      "signature": "5Vcw3H87DZCRNkC7Wd8i2Sp6KVQPedAWthF1Xae3Xfg7fBqMckH1DaBr7Ne2FSg4WsN7nCyDdDNUrpnHbp2Cnsq4",
+      "slot": 487870169,
+      "blockTime": 1798650124,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "2swj1Pav9gqSqkTZ4A1gfT6HzB74R9gy2LpvT19EDioTj5fj7MbHA3u2DtpsinuX1A2vr1fZ5azvsCmNp5FfjZdn",
-      "slot": 485991902,
-      "blockTime": 1798243808,
+      "signature": "4GHnjw2B41hKe3DK5svKw1b9YceQ4Nc4s9ba9Ys14QnULEUFBpqKiQ8APHDxJTYwU1ezRecixqZerQsPrK5oSSYp",
+      "slot": 487870143,
+      "blockTime": 1798650118,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "5DZoPQq3JqaibFy8ZzGYUHf1uDBuh2wbHZu6DKHRpbs2aCayxp1tmoNrfwSLH9veXBx3PEkXwc7aSSJ4bQMiysic",
-      "slot": 485991889,
-      "blockTime": 1798243805,
+      "signature": "3ePwnFZLFhebg6TnoCB1HbvTQBg2eFmo2aG4J3zZWKXKdLM8Ru8n4DjhRpn2rrMfnwfuk6ioaRGUBvuzydEFjBJs",
+      "slot": 487869746,
+      "blockTime": 1798650032,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "4RXTbhLXTsjCJGwBMv6PNh4PDrsXczByxAVpYbbXbtjQc9qcfzwsXrk899aHFk465hwEv6tT39wWGyM5skMe2yZr",
-      "slot": 485981933,
-      "blockTime": 1798241649,
+      "signature": "3oTyZ3SrBF7uw9oPk1DTeCzRnuRfwnf8B5LvLQ2nMQSZimLFPVfRwn33mY6kV1ACMXnSXXPjSzkrhkRebTNFgoP2",
+      "slot": 487869718,
+      "blockTime": 1798650027,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "5H3UaKZNV73L4uWQGQMpboTYNCZwtFaWg5MRqdT7cepJBE38xHTc1gAP4vocoDz2XuqHsmFa3HxkBVooqqMDJkPL",
-      "slot": 485981767,
-      "blockTime": 1798241614,
+      "signature": "4EfpTXonqQ1ShJT6JMcdeviBoVkBNDQjvWm3k8Y2Nd1twW9hWUF3onKe5n2mbemGBMFUpCh2Ug5fQdTvVNkLKETk",
+      "slot": 487866020,
+      "blockTime": 1798649224,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "2ZSGRaAzYKtTV9jae5nNyBH2SpVctwZzMF7XhvTx2CvMyxbBh32hA3PKgmBjfqxxm5pszjiAj9AhSgwi5UAgVejR",
-      "slot": 485981755,
-      "blockTime": 1798241611,
+      "signature": "5uDY8hkMEifzGLY1faRuxq8jeWXjv8UrMdh4C2gysrqLHQobSpR2FAcB4hKsRADi7FfHQbqfmDuFMCSMx2eNaVR",
+      "slot": 487865904,
+      "blockTime": 1798649199,
       "err": false,
       "confirmationStatus": "finalized"
     },
     {
-      "signature": "3zKfvdpAWE6EtvSU65WMjfcup4wp7jhuETh8GRqKwrqAiyr1x2W2JT58surxVPEJf4Q2zxAeB2HoTfjvRPJrpUMr",
-      "slot": 485978577,
-      "blockTime": 1798240924,
+      "signature": "5G5kTHT7u98yfVHbLWLkzK1kg5t2rTmG1SZcHc1ty5Ch2itHXGheFw8MMDXFyB1FFndkXeBeymVM9CMBueToEQLH",
+      "slot": 487850875,
+      "blockTime": 1798645936,
       "err": false,
       "confirmationStatus": "finalized"
     }
