@@ -5,11 +5,21 @@
   "type": "module",
   "license": "MIT",
   "author": "Helin ULKER",
-  "engines": { "node": ">=18.18" },
+  "engines": {
+    "node": ">=18.18"
+  },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "snapshot": "node scripts/snapshot.mjs",
-    "serve": "python3 -m http.server 8000"
+    "serve": "python3 -m http.server 8000",
+    "history": "node scripts/history.mjs"
   },
-  "keywords": ["solana", "percolator", "bug-bounty", "lean", "formal-verification", "read-only"]
+  "keywords": [
+    "solana",
+    "percolator",
+    "bug-bounty",
+    "lean",
+    "formal-verification",
+    "read-only"
+  ]
 }

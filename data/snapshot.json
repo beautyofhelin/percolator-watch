@@ -1,8 +1,8 @@
 {
   "cluster": "mainnet-beta",
-  "slot": 487928177,
-  "blockTime": 1798662673,
-  "capturedAtUtc": "2026-12-30T20:31:17Z",
+  "slot": 487946858,
+  "blockTime": 1798666719,
+  "capturedAtUtc": "2026-12-30T21:38:40Z",
   "rpc": "public Solana mainnet RPC",
   "vault": {
     "address": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
@@ -116,8 +116,8 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "123733303",
-      "capitalText": "123.733303",
+      "capital": "130148172",
+      "capitalText": "130.148172",
       "legs": [
         {
           "side": 1,
@@ -143,8 +143,8 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "13461649",
-      "capitalText": "13.461649",
+      "capital": "13461983",
+      "capitalText": "13.461983",
       "legs": [
         {
           "side": 2,
@@ -163,8 +163,8 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "7069507",
-      "capitalText": "7.069507",
+      "capital": "6503677",
+      "capitalText": "6.503677",
       "legs": [
         {
           "side": 1,
@@ -183,8 +183,8 @@
       "lamports": 2657400,
       "dataSize": 904,
       "record": "PFLO",
-      "capital": "3491703315",
-      "capitalText": "3491.703315",
+      "capital": "3486167122",
+      "capitalText": "3486.167122",
       "legs": [
         {
           "side": 2,

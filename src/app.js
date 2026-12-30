@@ -1,134 +1,302 @@
 import { scanMainnet, validSnapshot } from "./chain.js";
 import { formatElapsed, vaultStatus, countdownLabel } from "./status.js";
+import { evaluateAlarm, ALARM_FIXTURES } from "./alarm.js";
+import { createShift, submitDecision, gradeShift, fmtUsdSigned, fmtUsdPlain, VERDICTS } from "./guard.js";
+import { VaultScene, drawReplayChart, drawShiftCard } from "./vault-scene.js";
+import { sound } from "./sound.js";
 
 const $ = (id) => document.getElementById(id);
 const EXPLORER = "https://explorer.solana.com";
-const state = { round: null, audit: null, data: null, mode: "loading", customRpc: null, filter: "all", failures: [] };
+
+const state = {
+  round: null,
+  audit: null,
+  data: null,
+  history: null,
+  mode: "loading",
+  customRpc: null,
+  filter: "all",
+  failures: [],
+  alarmFixtureId: "live",
+  shift: null,
+  awaitingNext: false,
+  replayIndex: 0,
+  replayPlaying: false,
+  replaySpeed: 1,
+  replayTimer: null,
+  scene: null,
+};
 
 const short = (s, a = 4, b = 4) => (s && s.length > a + b + 1 ? s.slice(0, a) + "…" + s.slice(-b) : s || "—");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const utc = (t) => (t ? new Date(t * 1000).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC") : "—");
 const addrLink = (a, label) => '<a class="addr" href="' + EXPLORER + "/address/" + esc(a) + '" target="_blank" rel="noopener" title="' + esc(a) + '">' + esc(label || a) + "</a>";
+const txLink = (sig, label) => '<a class="addr" href="' + EXPLORER + "/tx/" + esc(sig) + '" target="_blank" rel="noopener" title="' + esc(sig) + '">' + esc(label || short(sig, 8, 6)) + "</a>";
 
 function grouped(amountText) {
-  const [w, f] = amountText.split(".");
-  return w.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + f;
+  const [w, f] = String(amountText).split(".");
+  return Number(w).toLocaleString("en-US") + (f ? "." + f : "");
 }
 
 function setBanner(text, kind) {
   const b = $("banner");
-  if (!text) { b.hidden = true; b.textContent = ""; return; }
+  if (!b) return;
+  if (!text) {
+    b.hidden = true;
+    b.textContent = "";
+    b.className = "banner";
+    return;
+  }
   b.hidden = false;
   b.textContent = text;
-  b.className = "banner" + (kind === "error" ? " error" : "");
+  b.className = "banner" + (kind ? " " + kind : "");
 }
 
+function updateElapsed() {
+  const el = $("elapsed");
+  if (el) el.textContent = formatElapsed(Date.now());
+}
+
+/* ==================== ALARM ENGINE ==================== */
+function currentAlarm() {
+  const fx = ALARM_FIXTURES.find((f) => f.id === state.alarmFixtureId);
+  if (fx && fx.simulated && fx.override) {
+    return { ...evaluateAlarm(fx.override), simulated: true, fixtureLabel: fx.label };
+  }
+  const effectiveMode = state.mode === "snapshot" && state.failures.length > 0 ? "offline" : state.mode;
+  const evalInput = effectiveMode === "offline"
+    ? { mode: "offline", data: null, history: state.history }
+    : { mode: state.mode, data: state.data, history: state.history };
+  return { ...evaluateAlarm(evalInput), simulated: false, fixtureLabel: "Live status" };
+}
+
+function renderAlarm() {
+  const al = currentAlarm();
+  const pill = $("alarm-pill");
+  const panel = $("alarm-panel");
+  const tag = $("alarm-state-tag");
+  const banner = $("alarm-fixture-banner");
+
+  if (pill) {
+    pill.textContent = al.simulated ? ("TEST: " + al.shortLabel) : al.shortLabel;
+    pill.dataset.severity = al.severity;
+  }
+  if (panel) panel.dataset.severity = al.severity;
+  if (tag) {
+    tag.textContent = al.shortLabel;
+    tag.dataset.severity = al.severity;
+  }
+  if (banner) banner.hidden = !al.simulated;
+
+  const heading = $("alarm-heading");
+  const summary = $("alarm-summary");
+  const details = $("alarm-details");
+  if (heading) heading.textContent = al.title;
+  if (summary) summary.textContent = al.summary;
+  if (details) {
+    details.innerHTML = (al.details || []).map((d) => "<li>" + esc(d) + "</li>").join("");
+  }
+
+  // Update fixture button states
+  document.querySelectorAll(".fixture-btn").forEach((b) => {
+    const on = b.dataset.fixture === state.alarmFixtureId;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+
+  // Update vault scene visual state
+  if (state.scene) {
+    state.scene.setAlarmState(al.state, al.simulated);
+    if (al.simulated && al.state === "unexplained-outflow") {
+      state.scene.setBalance(7509.98, -1450);
+    } else if (state.data && state.data.vault) {
+      state.scene.setBalance(Number(state.data.vault.amountText), 0);
+    }
+  }
+}
+
+function initAlarmFixtures() {
+  const wrap = $("fixture-buttons");
+  if (!wrap) return;
+  wrap.innerHTML = ALARM_FIXTURES.map((f) =>
+    '<button class="btn btn-chip fixture-btn' + (f.id === "live" ? " active" : "") + '" type="button" data-fixture="' + esc(f.id) + '" aria-pressed="' + (f.id === "live") + '">' + esc(f.label) + "</button>"
+  ).join("");
+  wrap.addEventListener("click", (e) => {
+    const btn = e.target.closest(".fixture-btn");
+    if (!btn) return;
+    state.alarmFixtureId = btn.dataset.fixture;
+    renderAlarm();
+    const al = currentAlarm();
+    if (al.isAlarm) sound.playAlarm();
+    else sound.playTick();
+  });
+  const resetBtn = $("alarm-reset-live");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      state.alarmFixtureId = "live";
+      renderAlarm();
+      sound.playTick();
+    });
+  }
+}
+
+/* ==================== LIVE STATUS & EXISTING SECTIONS ==================== */
 function renderStatus() {
   const d = state.data;
   if (!d) return;
-  $("vault-balance").textContent = grouped(d.vault.amountText);
-  $("vault-label").textContent = state.mode === "live" ? "DEX USDC vault, live" : "DEX USDC vault, cached snapshot";
-  $("vault-frozen").textContent = d.vault.frozen ? "vault is frozen" : "vault not frozen";
   const burned = d.programs.filter((p) => p.burned).length;
-  $("burn-count").textContent = burned + " / " + d.programs.length;
-  $("slot-value").textContent = d.slot.toLocaleString("en-US");
-  $("time-value").textContent = (state.mode === "live" ? "Live · " : "Snapshot · ") + (d.blockTime ? utc(d.blockTime) : d.capturedAtUtc);
+  const matched = d.programs.filter((p) => p.hashMatches).length;
   const vs = vaultStatus(d.vault.amount);
+  const balGrouped = grouped(d.vault.amountText);
+  const shortBal = "$" + Number(d.vault.amountText).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const heroBal = $("hero-balance");
+  if (heroBal) heroBal.textContent = shortBal;
+  const heroLabel = $("hero-vault-label");
+  if (heroLabel) heroLabel.textContent = state.mode === "live" ? "Live vault balance" : "Last verified snapshot";
+
+  const vb = $("vault-balance");
+  if (vb) vb.textContent = "$" + balGrouped;
+  const vl = $("vault-label");
+  if (vl) vl.textContent = state.mode === "live" ? "DEX USDC vault, live" : "DEX USDC vault, last verified snapshot";
+  const vf = $("vault-frozen");
+  if (vf) vf.textContent = d.vault.frozen ? "FROZEN" : "not frozen";
+
+  const bc = $("burn-count");
+  if (bc) bc.textContent = burned + " / " + d.programs.length + " burned · " + matched + " / " + d.programs.length + " hashes match";
+
+  const slotStr = Number(d.slot).toLocaleString("en-US");
+  const sv = $("slot-value");
+  if (sv) sv.textContent = "Slot " + slotStr;
+  const vss = $("vault-scene-slot");
+  if (vss) vss.textContent = "Slot " + slotStr;
+
+  const tv = $("time-value");
+  if (tv) tv.textContent = d.blockTime ? utc(d.blockTime) : (d.capturedAtUtc || "—");
+
   const pill = $("vault-status");
-  pill.textContent = vs.label;
-  pill.dataset.kind = vs.kind;
-  pill.title = (state.mode === "live" ? "Live vault balance " : "Cached vault balance ") + grouped(d.vault.amountText) + " USDC";
+  if (pill) {
+    pill.textContent = vs.label;
+    pill.dataset.kind = vs.kind;
+  }
+
   const dot = $("net-dot");
-  dot.className = "dot " + (state.mode === "live" ? "live" : "cached");
-  $("net-label").textContent = state.mode === "live" ? "MAINNET · LIVE" : "MAINNET · CACHED";
+  const netLabel = $("net-label");
+  if (dot && netLabel) {
+    if (state.mode === "live") {
+      dot.className = "dot";
+      netLabel.textContent = "MAINNET LIVE";
+    } else {
+      dot.className = "dot warn";
+      netLabel.textContent = "SNAPSHOT";
+    }
+  }
+
+  const cap = $("vault-scene-caption");
+  if (cap) {
+    cap.textContent = state.mode === "live"
+      ? `Live chamber view · ${burned}/${d.programs.length} programs burned & matched`
+      : "Offline snapshot view · Public RPC unreachable";
+  }
+
+  if (state.scene && state.alarmFixtureId === "live") {
+    state.scene.setBalance(Number(d.vault.amountText), 0);
+  }
 }
 
 function renderPrograms() {
   const d = state.data;
-  $("program-list").innerHTML = d.programs.map((p) => {
+  const wrap = $("program-list");
+  if (!d || !wrap) return;
+  wrap.innerHTML = d.programs.map((p) => {
     const badge = p.burned
-      ? '<span class="badge badge-proved" data-burned="yes">BURNED</span>'
-      : '<span class="badge badge-bad" data-burned="no">AUTHORITY SET</span>';
+      ? '<span class="badge ok">BURNED</span>'
+      : '<span class="badge bad">UPGRADEABLE</span>';
     const hashLine = p.hashMatches
-      ? '<span class="hash-ok">Matches certified build</span>'
-      : '<span class="badge badge-bad">HASH DIFFERS</span>';
-    return '<article class="prog" data-program="' + esc(p.id) + '">'
-      + '<div class="prog-top"><h3>' + esc(p.name) + "</h3>" + badge + "</div>"
+      ? '<span style="color:var(--green)">SHA-256 matches certified commit</span>'
+      : '<span style="color:var(--red)">SHA-256 MISMATCH</span>';
+    return '<article class="prog">'
+      + '<div class="prog-head"><span class="prog-name">' + esc(p.name) + "</span>" + badge + "</div>"
       + '<p class="prog-role">' + esc(p.role) + "</p>"
-      + '<div class="kv"><span>Program</span>' + addrLink(p.address) + "</div>"
-      + '<div class="kv"><span>ProgramData</span>' + addrLink(p.programData) + "</div>"
-      + '<div class="kv"><span>Upgrade authority option byte</span><code>' + esc(p.authorityOption) + (p.burned ? " · Authority: none" : " · " + esc(p.upgradeAuthority)) + "</code></div>"
-      + '<div class="kv"><span>Deployed at slot</span><code>' + esc(Number(p.deploySlot).toLocaleString("en-US")) + "</code></div>"
-      + '<div class="kv"><span>SHA-256, certified 54c7ebe</span><span class="hash">' + esc(p.certifiedSha256) + "</span>" + hashLine + "</div>"
-      + "</article>";
+      + '<div class="prog-meta">'
+      + "<div>Program: " + addrLink(p.address, short(p.address, 6, 6)) + "</div>"
+      + "<div>ProgramData: " + addrLink(p.programData, short(p.programData, 6, 6)) + "</div>"
+      + "<div>" + hashLine + "</div>"
+      + "<div>Live hash: " + esc(short(p.liveSha256, 10, 8)) + "</div>"
+      + "</div></article>";
   }).join("");
 }
 
 function liveCell(entry, row) {
-  if (!row || !row.exists) return '<span class="live-main">Account not found</span>';
+  if (!row || !row.exists) return '<span style="color:var(--red)">Account missing</span>';
   const ownerName = state.round.programs.find((p) => p.address === row.owner);
   const status = "Exists · owner " + (ownerName ? ownerName.name : short(row.owner)) + " · " + row.dataSize + " bytes";
   if (entry.kind === "portfolio") {
-    return '<span class="live-main">Capital ' + esc(grouped(row.capitalText)) + ' USDC</span><span class="live-sub">' + esc(status) + " · " + row.legs.length + " open position" + (row.legs.length === 1 ? "" : "s") + "</span>";
+    return "<strong>$" + esc(grouped(row.capitalText || "0.000000")) + "</strong><br><span class='fine'>" + esc(status) + "</span>";
   }
-  return '<span class="live-main">Pool amount ' + esc(grouped(row.marketRecordedText)) + ' USDC</span><span class="live-sub">' + esc(status) + " · " + esc(grouped(units(row.totalShares))) + " shares</span>";
-}
-
-function units(raw) {
-  const v = BigInt(raw);
-  return (v / 1000000n).toString() + "." + (v % 1000000n).toString().padStart(6, "0");
+  return "<strong>$" + esc(grouped(row.marketRecordedText || "0.000000")) + "</strong><br><span class='fine'>" + esc(status) + "</span>";
 }
 
 function renderAccounts() {
   const d = state.data;
-  const rows = state.round.prizes.map((p) => ({ entry: p, keeper: false })).concat([{ entry: { ...state.round.keeper, kind: "portfolio" }, keeper: true }]);
-  $("accounts-body").innerHTML = rows.map(({ entry, keeper }) => {
+  const tbody = $("accounts-body");
+  if (!d || !tbody) return;
+  const rows = state.round.prizes.map((p) => ({ entry: p, keeper: false }))
+    .concat([{ entry: { ...state.round.keeper, kind: "portfolio" }, keeper: true }]);
+
+  tbody.innerHTML = rows.map(({ entry, keeper }) => {
     const row = d.accounts.find((a) => a.id === entry.id);
-    return '<tr' + (keeper ? ' class="keeper"' : "") + ' data-account="' + esc(entry.id) + '">'
-      + '<td data-label="Role"><span class="role-name">' + esc(entry.role) + "</span>" + (keeper ? ' <span class="badge badge-assumed">NOT A PRIZE</span>' : "") + '<div class="role-detail">' + esc(entry.detail) + "</div></td>"
-      + '<td data-label="Start" class="num">' + (keeper ? "—" : "$" + esc(entry.startUsd)) + "</td>"
-      + '<td data-label="Live on chain">' + liveCell(entry, row) + "</td>"
-      + '<td data-label="Account">' + addrLink(entry.address) + "</td>"
+    const roleText = keeper ? entry.role + " (not a prize)" : entry.role;
+    return "<tr>"
+      + "<td><strong>" + esc(roleText) + "</strong><br><span class='fine'>" + esc(entry.detail || "") + "</span></td>"
+      + '<td class="num">$' + esc(entry.startUsd) + "</td>"
+      + "<td>" + liveCell(entry, row) + "</td>"
+      + "<td>" + addrLink(entry.address, short(entry.address, 6, 6)) + "</td>"
       + "</tr>";
   }).join("");
 }
 
 function renderAudit() {
   const a = state.audit;
-  $("proved-list").innerHTML = a.proved.map((p) => '<li class="card" id="proved-' + esc(p.id) + '"><div class="card-head"><h4>' + esc(p.title) + '</h4><a class="file" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.file) + "</a></div><p>" + esc(p.text) + "</p></li>").join("");
-  $("assumed-list").innerHTML = a.assumed.map((p) => '<li class="card assumed" id="assumed-' + esc(p.id) + '"><div class="card-head"><h4>' + esc(p.title) + '</h4><a class="file tag" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.tag) + "</a></div><p>" + esc(p.text) + '</p><p><span class="badge badge-assumed">' + esc(p.kind.toUpperCase()) + "</span></p></li>").join("");
+  if (!a) return;
+  const renderList = (items) => items.map((item) =>
+    '<li class="card"><h4>' + esc(item.title) + "</h4><p>" + esc(item.text) + "</p>"
+    + (item.link ? '<p style="margin-top:6px"><a href="' + esc(item.link) + '" target="_blank" rel="noopener">Read source →</a></p>' : "")
+    + "</li>"
+  ).join("");
+  const pl = $("proved-list");
+  const al = $("assumed-list");
+  if (pl) pl.innerHTML = renderList(a.proved || []);
+  if (al) al.innerHTML = renderList(a.assumed || []);
 }
 
 function applyFilter(f) {
   state.filter = f;
-  document.querySelectorAll(".pill").forEach((b) => {
+  document.querySelectorAll(".filter").forEach((b) => {
     const on = b.dataset.filter === f;
-    b.classList.toggle("is-on", on);
-    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
   });
   const grid = $("audit-grid");
-  grid.classList.toggle("only-proved", f === "proved");
-  grid.classList.toggle("only-assumed", f === "assumed");
-  grid.querySelector('[data-col="proved"]').hidden = f === "assumed";
-  grid.querySelector('[data-col="assumed"]').hidden = f === "proved";
+  if (!grid) return;
+  grid.querySelectorAll(".audit-col").forEach((col) => {
+    const kind = col.dataset.col;
+    col.hidden = f !== "all" && f !== kind;
+  });
 }
 
 function renderSigs() {
   const d = state.data;
-  if (d.signaturesOk === false) {
-    $("sig-body").innerHTML = '<tr><td colspan="4">The latest vault transactions could not be read from the RPC this time. The other values on this page are not affected. Click Rescan live to try again.</td></tr>';
-    return;
-  }
-  if (!d.signatures.length) {
-    $("sig-body").innerHTML = '<tr><td colspan="4">No recent vault transactions were returned.</td></tr>';
-    return;
-  }
-  $("sig-body").innerHTML = d.signatures.map((s) => "<tr>"
-    + '<td data-label="Slot" class="num">' + esc(s.slot.toLocaleString("en-US")) + "</td>"
-    + '<td data-label="Time (UTC)" class="num">' + esc(utc(s.blockTime)) + "</td>"
-    + '<td data-label="Status">' + (s.err ? '<span class="badge badge-bad">FAILED</span>' : '<span class="badge badge-proved">SUCCESS</span>') + "</td>"
-    + '<td data-label="Signature"><a class="addr" href="' + EXPLORER + "/tx/" + esc(s.signature) + '" target="_blank" rel="noopener" title="' + esc(s.signature) + '">' + esc(short(s.signature, 10, 10)) + "</a></td>"
-    + "</tr>").join("");
+  const tbody = $("sig-body");
+  if (!d || !tbody) return;
+  tbody.innerHTML = (d.signatures || []).slice(0, 15).map((s) =>
+    "<tr>"
+    + '<td class="mono">' + esc(utc(s.blockTime)) + "</td>"
+    + '<td class="mono">' + esc(Number(s.slot).toLocaleString("en-US")) + "</td>"
+    + "<td>" + (s.err ? '<span class="badge bad">ERR</span>' : '<span class="badge ok">OK</span>') + "</td>"
+    + "<td>" + txLink(s.signature, short(s.signature, 10, 8)) + "</td>"
+    + "</tr>"
+  ).join("");
 }
 
 function renderAll() {
@@ -136,26 +304,374 @@ function renderAll() {
   renderPrograms();
   renderAccounts();
   renderSigs();
+  renderAlarm();
 }
 
+/* ==================== NIGHT GUARD SHIFT ==================== */
+function updateShiftHud() {
+  const sh = state.shift;
+  const prog = $("shift-progress");
+  const sc = $("shift-score");
+  const st = $("shift-streak");
+  const tr = $("shift-tier");
+  if (!sh) {
+    if (prog) prog.textContent = "0 / 6";
+    if (sc) sc.textContent = "0";
+    if (st) st.textContent = "0";
+    if (tr) tr.textContent = "—";
+    return;
+  }
+  const curIdx = Math.min(sh.index + (sh.finished ? 0 : 1), sh.cases.length);
+  if (prog) prog.textContent = `${curIdx} / ${sh.cases.length}`;
+  if (sc) sc.textContent = String(sh.score);
+  if (st) st.textContent = String(sh.streak);
+  const currentCase = sh.cases[Math.min(sh.index, sh.cases.length - 1)];
+  if (tr) tr.textContent = currentCase ? "Tier " + currentCase.tier : "—";
+}
+
+function renderCurrentCase() {
+  const sh = state.shift;
+  if (!sh) return;
+  $("guard-idle").hidden = true;
+  if (sh.finished) {
+    $("guard-active").hidden = true;
+    renderShiftSummary();
+    return;
+  }
+
+  $("guard-summary").hidden = true;
+  $("guard-active").hidden = false;
+  $("case-feedback").hidden = true;
+  state.awaitingNext = false;
+
+  const c = sh.cases[sh.index];
+  updateShiftHud();
+
+  const srcBadge = $("case-source-badge");
+  srcBadge.textContent = c.isDrill ? "DRILL, NOT REAL" : "REAL MAINNET TX";
+  srcBadge.className = "source-badge " + (c.isDrill ? "drill" : "real");
+
+  $("case-tier-badge").textContent = "Tier " + c.tier;
+  $("case-utc").textContent = c.utc;
+  $("drill-warning-bar").hidden = !c.isDrill;
+  $("case-headline").textContent = c.headline;
+  $("case-clue-note").textContent = c.clueNote;
+
+  const deltaEl = $("clue-delta");
+  deltaEl.textContent = fmtUsdSigned(c.deltaUsd);
+  deltaEl.className = "clue-val mono " + (Number(c.deltaUsd) > 0 ? "in" : "out");
+  $("clue-direction").textContent = Number(c.deltaUsd) > 0 ? "Inflow into vault" : (Number(c.deltaUsd) < 0 ? "Outflow from vault" : "Zero balance change");
+
+  // Show neutral raw clues so the guard investigates rather than reading color giveaways
+  const mathEl = $("clue-math");
+  mathEl.textContent = fmtUsdPlain(c.balanceBeforeUsd) + " → " + fmtUsdPlain(c.balanceAfterUsd);
+  mathEl.className = "clue-val mono";
+  $("clue-before-after").textContent = "Freeze state: " + (c.freezeState || "Active (not frozen)");
+
+  const progEl = $("clue-program");
+  progEl.textContent = c.programName;
+  progEl.className = "clue-val";
+  $("clue-program-id").textContent = c.isDrill ? c.programId : short(c.programId, 8, 6);
+
+  $("clue-ix-type").textContent = c.instructionType;
+  $("clue-ix-code").textContent = "Log tag: " + c.instructionCode;
+
+  // Enable verdict buttons
+  document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = false; });
+
+  // Animate vault scene for this movement
+  if (state.scene && state.alarmFixtureId === "live") {
+    state.scene.setBalance(Number(c.balanceAfterUsd), Number(c.deltaUsd));
+  }
+  if (Number(c.deltaUsd) > 0) sound.playInflow();
+  else sound.playOutflow();
+}
+
+function handleVerdict(verdict) {
+  const sh = state.shift;
+  if (!sh || sh.finished || state.awaitingNext) return;
+  const current = sh.cases[sh.index];
+  const out = submitDecision(sh, verdict);
+  if (!out) return;
+
+  state.awaitingNext = true;
+  document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = true; });
+  updateShiftHud();
+
+  const fb = $("case-feedback");
+  fb.hidden = false;
+  fb.className = "case-feedback " + (out.correct ? "correct" : "wrong");
+
+  $("feedback-verdict").textContent = out.correct
+    ? `Correct — ${out.expected.toUpperCase()}`
+    : `Not quite — Expected ${out.expected.toUpperCase()} (you chose ${out.chosen.toUpperCase()})`;
+
+  const fbadge = $("feedback-source-badge");
+  fbadge.textContent = current.isDrill ? "DRILL, NOT REAL" : "REAL MAINNET TX";
+  fbadge.className = "source-badge " + (current.isDrill ? "drill" : "real");
+
+  $("feedback-evidence").textContent = current.evidence;
+  $("feedback-explorer").innerHTML = current.signature
+    ? "Verify on chain: " + txLink(current.signature, "Open in Solana Explorer →")
+    : '<span class="fine">Drill, not real — synthetic training scenario (no mainnet transaction).</span>';
+
+  const nextBtn = $("next-case-btn");
+  nextBtn.textContent = sh.finished ? "View shift report →" : "Next movement →";
+  nextBtn.focus();
+
+  if (out.correct) sound.playCorrect();
+  else sound.playWrong();
+}
+
+function renderShiftSummary() {
+  const sh = state.shift;
+  if (!sh) return;
+  const info = gradeShift(sh);
+  $("guard-summary").hidden = false;
+  $("summary-badge").textContent = info.badge;
+  $("summary-grade").textContent = info.grade;
+  $("summary-note").textContent = info.note;
+
+  const realHits = sh.results.filter((r) => !r.isDrill && r.correct).length;
+  const realTot = sh.results.filter((r) => !r.isDrill).length;
+  const drillHits = sh.results.filter((r) => r.isDrill && r.correct).length;
+  const drillTot = sh.results.filter((r) => r.isDrill).length;
+
+  $("summary-score").textContent = `${sh.score} / ${sh.cases.length}`;
+  $("summary-streak").textContent = String(sh.bestStreak);
+  $("summary-real").textContent = `${realHits} / ${realTot}`;
+  $("summary-drills").textContent = `${drillHits} / ${drillTot}`;
+
+  $("summary-log").innerHTML = sh.results.map((r, idx) => {
+    const c = sh.cases[idx];
+    const badge = c.isDrill
+      ? '<span class="source-badge drill">DRILL, NOT REAL</span>'
+      : '<span class="source-badge real">REAL TX</span>';
+    const mark = r.correct ? '<span style="color:var(--green)">✓ Correct</span>' : '<span style="color:var(--red)">✗ Expected ' + esc(r.expected) + "</span>";
+    const link = c.signature ? " · " + txLink(c.signature, "Explorer") : "";
+    return '<div class="summary-row"><span>' + badge + " " + esc(c.headline) + link + "</span><span>" + mark + "</span></div>";
+  }).join("");
+
+  // Restore live vault balance on scene
+  if (state.scene && state.data && state.alarmFixtureId === "live") {
+    state.scene.setBalance(Number(state.data.vault.amountText), 0);
+  }
+}
+
+function startNewShift(scrollToGuard = false) {
+  if (!state.history) return;
+  state.shift = createShift(state.history, Date.now() ^ Math.floor(Math.random() * 1e9));
+  renderCurrentCase();
+  if (scrollToGuard) {
+    $("guard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+/* ==================== TIME REPLAY ==================== */
+function renderReplayAt(idx, animateVault = true) {
+  if (!state.history || !state.history.events.length) return;
+  const events = state.history.events;
+  const safe = Math.max(0, Math.min(events.length - 1, idx));
+  state.replayIndex = safe;
+
+  const ev = events[safe];
+  const slider = $("replay-slider");
+  if (slider) {
+    slider.max = String(events.length - 1);
+    slider.value = String(safe);
+  }
+  const pos = $("replay-pos");
+  if (pos) pos.textContent = `${safe + 1} / ${events.length}`;
+
+  $("rp-utc").textContent = ev.utc.replace("T", " ").replace(".000Z", " UTC");
+  $("rp-phase").textContent = ev.phase === "setup" ? "Pre-round setup deposit" : "Round 17 live movement";
+
+  const deltaEl = $("rp-delta");
+  deltaEl.textContent = fmtUsdSigned(ev.deltaUsd);
+  deltaEl.style.color = ev.direction === "in" ? "var(--green)" : "var(--amber)";
+  $("rp-balance").textContent = "Balance: $" + grouped(ev.balanceAfterUsd);
+
+  $("rp-program").textContent = ev.programName;
+  $("rp-ix").textContent = ev.instructionType + " (" + ev.instructionCode + ")";
+  $("rp-sig").innerHTML = txLink(ev.signature, short(ev.signature, 10, 8));
+
+  let note = ev.knownAccounts && ev.knownAccounts.length
+    ? "Accounts: " + ev.knownAccounts.join(", ")
+    : "Certified Percolator program";
+  if (ev.poolProof) {
+    const before = (Number(ev.poolProof.poolBeforeMicro) / 1e6).toFixed(2);
+    const after = (Number(ev.poolProof.poolAfterMicro) / 1e6).toFixed(2);
+    note = `Pool proof (0x34/0x35): $${before} → $${after}`;
+  }
+  $("rp-note").textContent = note;
+
+  drawReplayChart($("replay-canvas"), events, safe);
+
+  // Sync integrated Replay Vault Fill Meter
+  const fillBar = $("replay-fill-bar");
+  const fillVal = $("replay-fill-val");
+  const deltaPill = $("replay-delta-pill");
+  const pct = Math.max(2, Math.min(100, (Number(ev.balanceAfterUsd) / 10000) * 100));
+  if (fillBar) fillBar.style.setProperty("--fill", pct.toFixed(1) + "%");
+  if (fillVal) fillVal.textContent = "$" + Number(ev.balanceAfterUsd).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (deltaPill) {
+    deltaPill.textContent = fmtUsdSigned(ev.deltaUsd);
+    deltaPill.style.color = ev.direction === "in" ? "var(--green)" : "var(--amber)";
+  }
+
+  if (animateVault && state.scene && state.alarmFixtureId === "live") {
+    state.scene.setBalance(Number(ev.balanceAfterUsd), Number(ev.deltaUsd));
+  }
+}
+
+function stopReplay() {
+  state.replayPlaying = false;
+  if (state.replayTimer) {
+    clearInterval(state.replayTimer);
+    state.replayTimer = null;
+  }
+  const btn = $("replay-play");
+  if (btn) {
+    btn.textContent = "Play";
+    btn.setAttribute("aria-pressed", "false");
+  }
+}
+
+function startReplay() {
+  if (!state.history || !state.history.events.length) return;
+  if (state.replayIndex >= state.history.events.length - 1) {
+    renderReplayAt(0, true);
+  }
+  state.replayPlaying = true;
+  const btn = $("replay-play");
+  if (btn) {
+    btn.textContent = "Pause";
+    btn.setAttribute("aria-pressed", "true");
+  }
+  const stepMs = state.replaySpeed === 12 ? 45 : (state.replaySpeed === 4 ? 130 : 380);
+  if (state.replayTimer) clearInterval(state.replayTimer);
+  state.replayTimer = setInterval(() => {
+    if (state.replayIndex >= state.history.events.length - 1) {
+      stopReplay();
+      return;
+    }
+    renderReplayAt(state.replayIndex + 1, true);
+  }, stepMs);
+}
+
+function initReplay() {
+  if (!state.history || !state.history.events.length) return;
+  const events = state.history.events;
+
+  const sub = $("replay-subtitle");
+  if (sub) {
+    sub.textContent = `All ${events.length} real balance-changing mainnet transactions (${state.history.summary.setupCount} setup + ${state.history.summary.roundCount} Round 17), reconciled from $0.00 to $${grouped(state.history.liveBalanceUsd)} with ${state.history.summary.gaps.length} gaps.`;
+  }
+  const heroRec = $("hero-reconciled");
+  if (heroRec) {
+    heroRec.textContent = `${events.length} real movements reconciled · 0 gaps`;
+  }
+
+  const slider = $("replay-slider");
+  slider.addEventListener("input", () => {
+    stopReplay();
+    renderReplayAt(Number(slider.value), true);
+  });
+
+  $("replay-play").addEventListener("click", () => {
+    if (state.replayPlaying) stopReplay();
+    else startReplay();
+    sound.playTick();
+  });
+
+  $("replay-prev").addEventListener("click", () => {
+    stopReplay();
+    renderReplayAt(state.replayIndex - 1, true);
+    sound.playTick();
+  });
+
+  $("replay-next").addEventListener("click", () => {
+    stopReplay();
+    renderReplayAt(state.replayIndex + 1, true);
+    sound.playTick();
+  });
+
+  document.querySelectorAll(".speed-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.replaySpeed = Number(b.dataset.speed) || 1;
+      document.querySelectorAll(".speed-btn").forEach((x) => {
+        const on = x === b;
+        x.classList.toggle("active", on);
+        x.setAttribute("aria-pressed", String(on));
+      });
+      if (state.replayPlaying) startReplay();
+    });
+  });
+
+  // Milestones
+  const findMilestone = (name) => {
+    if (name === "setup") return Math.max(0, state.history.summary.setupCount - 1);
+    if (name === "round-start") return Math.max(0, events.findIndex((e) => e.phase === "round"));
+    if (name === "dec26-topup") return Math.max(0, events.findIndex((e) => e.utc.startsWith("2026-12-26T09:51:")));
+    if (name === "reward") return Math.max(0, events.findIndex((e) => e.kind === "reward-auction"));
+    return events.length - 1;
+  };
+  document.querySelectorAll(".milestone-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      stopReplay();
+      renderReplayAt(findMilestone(b.dataset.milestone), true);
+      sound.playTick();
+    });
+  });
+
+  // Direct pointer drag & keyboard scrubbing on chart canvas
+  const canvas = $("replay-canvas");
+  let dragging = false;
+  const scrubFromClientX = (clientX) => {
+    const rect = canvas.getBoundingClientRect();
+    const padL = 54;
+    const padR = 16;
+    const rel = Math.max(0, Math.min(1, (clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR)));
+    const idx = Math.round(rel * (events.length - 1));
+    stopReplay();
+    renderReplayAt(idx, true);
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    canvas.setPointerCapture(e.pointerId);
+    scrubFromClientX(e.clientX);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (dragging) scrubFromClientX(e.clientX);
+  });
+  canvas.addEventListener("pointerup", () => { dragging = false; });
+  canvas.addEventListener("pointercancel", () => { dragging = false; });
+  canvas.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { e.preventDefault(); stopReplay(); renderReplayAt(state.replayIndex - 1, true); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); stopReplay(); renderReplayAt(state.replayIndex + 1, true); }
+    else if (e.key === "Home") { e.preventDefault(); stopReplay(); renderReplayAt(0, true); }
+    else if (e.key === "End") { e.preventDefault(); stopReplay(); renderReplayAt(events.length - 1, true); }
+    else if (e.key === " ") { e.preventDefault(); if (state.replayPlaying) stopReplay(); else startReplay(); }
+  });
+
+  renderReplayAt(events.length - 1, false);
+}
+
+/* ==================== SNAPSHOT EXPORT & SHAREABLE CARDS ==================== */
 function exportJson() {
   const d = state.data;
+  if (!d) return "{}";
   return JSON.stringify({
-    project: "Percolator Watch",
-    round: 17,
-    source: state.mode,
+    mode: state.mode,
     slot: d.slot,
-    timeUtc: d.blockTime ? utc(d.blockTime) : d.capturedAtUtc,
+    blockTime: d.blockTime,
     vault: d.vault,
-    startPrizeUsd: state.round.startPrizeUsd,
-    programs: d.programs,
-    accounts: d.accounts,
-    signatures: d.signatures,
+    programs: d.programs.map((p) => ({ name: p.name, address: p.address, burned: p.burned, hashMatches: p.hashMatches })),
+    historySummary: state.history ? state.history.summary : null,
   }, null, 2);
 }
 
-async function copyJson() {
-  const text = exportJson();
+async function copyText(text, noteEl, label) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -166,287 +682,273 @@ async function copyJson() {
     document.execCommand("copy");
     ta.remove();
   }
-  $("action-note").textContent = "JSON copied";
+  if (noteEl) {
+    noteEl.textContent = label;
+    setTimeout(() => { if (noteEl.textContent === label) noteEl.textContent = ""; }, 2600);
+  }
 }
 
-function drawCard() {
+function downloadCanvasPng(canvas, filename, noteEl) {
+  const url = canvas.toDataURL("image/png");
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  if (noteEl) {
+    noteEl.textContent = "Saved " + filename;
+    setTimeout(() => { noteEl.textContent = ""; }, 2600);
+  }
+}
+
+function drawSnapshotCard() {
   const d = state.data;
   const c = document.createElement("canvas");
   c.width = 1200;
   c.height = 630;
   const g = c.getContext("2d");
-  g.fillStyle = "#07090a";
-  g.fillRect(0, 0, 1200, 630);
-  g.strokeStyle = "rgba(46,242,160,0.07)";
-  for (let x = 0; x <= 1200; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 630); g.stroke(); }
-  for (let y = 0; y <= 630; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(1200, y); g.stroke(); }
-  g.fillStyle = "#2ef2a0";
-  g.fillRect(0, 0, 10, 630);
   const mono = "ui-monospace, Menlo, Consolas, monospace";
+  const sans = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  g.fillStyle = "#080f12";
+  g.fillRect(0, 0, 1200, 630);
+  g.strokeStyle = "#1f3238";
+  g.lineWidth = 2;
+  g.strokeRect(24, 24, 1152, 582);
+
   g.fillStyle = "#2ef2a0";
-  g.font = "600 20px " + mono;
-  g.fillText("PERCOLATOR WATCH  ·  SOLANA MAINNET  ·  ROUND 17", 56, 70);
-  g.fillStyle = "#e7efec";
-  g.font = "700 64px Inter, Arial, sans-serif";
-  g.fillText("Bug bounty status", 56, 150);
-  g.fillStyle = "#8fa39d";
-  g.font = "18px " + mono;
-  g.fillText("DEX USDC VAULT, " + (state.mode === "live" ? "LIVE" : "CACHED SNAPSHOT"), 56, 220);
-  g.fillStyle = "#2ef2a0";
-  g.font = "700 84px " + mono;
-  g.fillText(grouped(d.vault.amountText) + " USDC", 56, 305);
-  g.fillStyle = "#e7efec";
-  g.font = "26px " + mono;
-  g.fillText("Start prize  $6,504.00  across 8 accounts", 56, 365);
+  g.font = "700 18px " + mono;
+  g.fillText("PERCOLATOR WATCH · SOLANA MAINNET ROUND 17", 64, 86);
+  g.fillStyle = "#edf4f2";
+  g.font = "800 72px " + mono;
+  g.fillText("$" + grouped(d.vault.amountText), 64, 190);
+  g.fillStyle = "#93aba5";
+  g.font = "500 24px " + sans;
+  g.fillText("DEX USDC Vault · Start prize $6,504.00 · Read-only watch", 64, 240);
+
   const burned = d.programs.filter((p) => p.burned).length;
   const matched = d.programs.filter((p) => p.hashMatches).length;
-  g.fillStyle = burned === 5 ? "#2ef2a0" : "#f2b33d";
-  g.fillText("Upgrade keys burned  " + burned + " / 5", 56, 415);
-  g.fillStyle = matched === 5 ? "#2ef2a0" : "#f2b33d";
-  g.fillText("Program hashes match certified 54c7ebe  " + matched + " / 5", 56, 460);
-  g.fillStyle = "#8fa39d";
-  g.font = "20px " + mono;
-  g.fillText("Slot " + d.slot.toLocaleString("en-US") + "   " + (d.blockTime ? utc(d.blockTime) : d.capturedAtUtc), 56, 520);
-  g.fillStyle = "#647873";
-  g.font = "18px " + mono;
-  g.fillText("Read-only community tracker · @beautyofhelin · not affiliated with aeyakovenko", 56, 575);
+  g.fillStyle = "#2ef2a0";
+  g.font = "600 26px " + mono;
+  g.fillText(`Programs: ${burned}/${d.programs.length} burned · ${matched}/${d.programs.length} hashes match`, 64, 340);
+  g.fillStyle = "#edf4f2";
+  g.font = "500 22px " + mono;
+  g.fillText("Slot " + Number(d.slot).toLocaleString("en-US") + " · " + (d.blockTime ? utc(d.blockTime) : d.capturedAtUtc), 64, 400);
+  g.fillStyle = "#6f8681";
+  g.font = "500 16px " + mono;
+  g.fillText("beautyofhelin.github.io/percolator-watch · No wallet connection · No tracking", 64, 566);
   return c;
 }
 
-function downloadPng() {
-  const c = drawCard();
-  c.toBlob((blob) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "percolator-watch-round-17.png";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    $("action-note").textContent = "PNG card downloaded";
-  }, "image/png");
-}
+/* ==================== LIVE RPC SCAN & AUTO-REFRESH ==================== */
+let autoTimer = null;
+let autoSeconds = 60;
 
-async function loadJson(path) {
-  const res = await fetch(path, { cache: "no-cache" });
-  if (!res.ok) throw new Error("could not load " + path);
-  return res.json();
-}
-
-/** Why the live scan failed, from the errors of every endpoint that was tried. */
-function failureReason() {
-  const list = state.failures.length ? state.failures : [];
-  const statuses = list.map((e) => e && e.status);
-  const custom = !!state.customRpc;
-  const who = custom ? "Your custom RPC" : "The public RPC";
-  if (statuses.includes(429)) return who + " is rate-limiting requests (429).";
-  if (statuses.includes(403)) return who + " refused the request (403).";
-  if (statuses.includes("timeout")) return who + " did not answer within 12 seconds.";
-  const http = statuses.find((s) => typeof s === "number" && s >= 400);
-  if (http) return who + " answered with an error (HTTP " + http + ").";
-  return who + " did not answer.";
-}
-
-function failureBanner() {
-  const d = state.data;
-  const when = d.blockTime ? utc(d.blockTime) : d.capturedAtUtc;
-  return "Not live. " + failureReason() + " Showing the last data this page has: slot " + d.slot.toLocaleString("en-US") + ", " + when + ". Click Rescan live to try again, or set a custom RPC.";
-}
-
-async function rescan() {
-  const btn = $("rescan");
-  btn.disabled = true;
-  $("action-note").textContent = "Reading mainnet…";
+async function scanLive() {
+  const rescanBtn = $("rescan");
+  if (rescanBtn) rescanBtn.disabled = true;
+  state.failures = [];
   try {
-    const live = await scanMainnet(state.round, { rpc: state.customRpc || undefined });
+    const liveRes = await scanMainnet(state.round, state.customRpc ? { rpcUrl: state.customRpc } : {});
+    const live = liveRes && liveRes.snapshot ? liveRes.snapshot : liveRes;
     state.data = live;
     state.mode = "live";
-    state.failures = [];
-    setBanner("");
-    $("action-note").textContent = live.signaturesOk === false ? "Live scan done, but the vault transactions could not be read" : "Live scan done";
+    setBanner("", "");
   } catch (e) {
-    state.mode = "cached";
-    state.failures = e && Array.isArray(e.failures) && e.failures.length ? e.failures : [e];
-    setBanner(failureBanner(), "error");
-    $("action-note").textContent = "";
+    state.failures.push(String(e && e.message ? e.message : e));
+    state.mode = "snapshot";
+    setBanner("Cannot reach public Solana mainnet RPC right now. Showing last verified snapshot instead (no false vault alarm).", "warn");
   } finally {
-    btn.disabled = false;
+    if (rescanBtn) rescanBtn.disabled = false;
     renderAll();
-    document.body.dataset.mode = state.mode;
   }
 }
 
-function tickElapsed() {
-  $("elapsed").textContent = formatElapsed(Date.now());
-}
-
-/* Auto-refresh: off by default. One timer chain, cleared when switched off. */
-const AUTO_SECONDS = 60;
-const auto = { on: false, timer: null, nextAt: 0, busy: false };
-
-function stopAutoTimers() {
-  if (auto.timer !== null) { clearTimeout(auto.timer); auto.timer = null; }
-}
-
-function scheduleAuto() {
-  stopAutoTimers();
-  if (!auto.on) return;
-  auto.nextAt = Date.now() + AUTO_SECONDS * 1000;
-  autoTick();
-}
-
-function autoTick() {
-  if (!auto.on) return;
-  const left = (auto.nextAt - Date.now()) / 1000;
-  if (left <= 0) {
-    $("countdown").textContent = "Scanning…";
-    runAutoScan();
+function toggleAuto() {
+  const btn = $("auto");
+  const cd = $("countdown");
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    btn.textContent = "Auto-refresh: Off";
+    btn.setAttribute("aria-pressed", "false");
+    cd.hidden = true;
     return;
   }
-  $("countdown").textContent = countdownLabel(left);
-  auto.timer = setTimeout(autoTick, 250);
+  autoSeconds = 60;
+  btn.textContent = "Auto-refresh: On";
+  btn.setAttribute("aria-pressed", "true");
+  cd.hidden = false;
+  cd.textContent = countdownLabel(autoSeconds);
+  autoTimer = setInterval(() => {
+    autoSeconds -= 1;
+    if (autoSeconds <= 0) {
+      autoSeconds = 60;
+      scanLive();
+    }
+    cd.textContent = countdownLabel(autoSeconds);
+  }, 1000);
 }
 
-async function runAutoScan() {
-  if (!auto.on) return;
-  if (auto.busy) { auto.timer = setTimeout(autoTick, 500); return; }
-  auto.busy = true;
-  try { await rescan(); } finally { auto.busy = false; }
-  if (auto.on) scheduleAuto();
-}
+/* ==================== GLOBAL KEYBOARD & BOOTSTRAP ==================== */
+function bindEvents() {
+  // Sound toggle (OFF by default)
+  const soundBtn = $("sound-toggle");
+  const toggleSound = () => {
+    sound.setEnabled(!sound.enabled);
+    soundBtn.setAttribute("aria-pressed", String(sound.enabled));
+    $("sound-label").textContent = sound.enabled ? "Sound: On" : "Sound: Off";
+    if (sound.enabled) sound.playTick();
+  };
+  soundBtn.addEventListener("click", toggleSound);
 
-function setAuto(on) {
-  auto.on = on;
-  const btn = $("auto");
-  btn.setAttribute("aria-pressed", on ? "true" : "false");
-  btn.textContent = on ? "Auto-refresh: On (60s)" : "Auto-refresh: Off";
-  const cd = $("countdown");
-  if (on) {
-    cd.hidden = false;
-    scheduleAuto();
-  } else {
-    stopAutoTimers();
-    cd.hidden = true;
-    cd.textContent = "";
-  }
-}
+  // Hero CTAs
+  $("start-shift-btn").addEventListener("click", () => {
+    sound.playTick();
+    startNewShift(true);
+  });
+  $("jump-replay-btn").addEventListener("click", () => {
+    sound.playTick();
+    $("replay").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 
-/* System map: jump to the matching card or section and highlight it. */
-function jumpTo(target) {
-  let el = null;
-  if (target && target.startsWith("program-")) el = document.querySelector('[data-program="' + target.slice(8) + '"]');
-  else if (target) el = document.getElementById(target);
-  if (!el) return;
-  if (target.startsWith("proved-") && state.filter === "assumed") applyFilter("all");
-  if (target.startsWith("assumed-") && state.filter === "proved") applyFilter("all");
-  const top = el.getBoundingClientRect().top + window.scrollY - 76;
-  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
-  document.querySelectorAll(".flash").forEach((n) => n.classList.remove("flash"));
-  void el.offsetWidth;
-  el.classList.add("flash");
-  setTimeout(() => el.classList.remove("flash"), 1900);
-}
-
-function setupMap() {
-  document.querySelectorAll(".map a[data-target]").forEach((a) => {
-    a.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      jumpTo(a.dataset.target);
+  // Guard shift buttons
+  $("guard-begin-btn").addEventListener("click", () => {
+    sound.playTick();
+    startNewShift(false);
+  });
+  $("new-shift-btn").addEventListener("click", () => {
+    sound.playTick();
+    startNewShift(false);
+  });
+  document.querySelectorAll(".verdict-btn").forEach((b) => {
+    b.addEventListener("click", () => handleVerdict(b.dataset.verdict));
+  });
+  $("next-case-btn").addEventListener("click", () => {
+    sound.playTick();
+    renderCurrentCase();
+  });
+  $("download-shift-card").addEventListener("click", () => {
+    if (!state.shift || !state.data) return;
+    const canvas = drawShiftCard({
+      shift: state.shift,
+      gradeInfo: gradeShift(state.shift),
+      vaultText: grouped(state.data.vault.amountText),
+      slotText: Number(state.data.slot).toLocaleString("en-US"),
     });
+    downloadCanvasPng(canvas, "percolator-night-guard-shift.png", $("shift-card-note"));
   });
-}
 
-
-// Puts a solid dark plate behind every system-map edge label, so connector lines never run through the label text.
-const SVG_NS = "http://www.w3.org/2000/svg";
-function fitLabelPlates() {
-  document.querySelectorAll(".map .edge").forEach((edge) => {
-    const text = edge.querySelector("text.lbl");
-    if (!text) return;
-    let box;
-    try { box = text.getBBox(); } catch { return; }
-    if (!box || !box.width || !box.height) return;
-    let plate = edge.querySelector("rect.lbl-bg");
-    if (!plate) {
-      plate = document.createElementNS(SVG_NS, "rect");
-      plate.setAttribute("class", "lbl-bg");
-      plate.setAttribute("rx", "4");
-      edge.insertBefore(plate, text);
-    }
-    const px = 5, py = 3;
-    plate.setAttribute("x", (box.x - px).toFixed(1));
-    plate.setAttribute("y", (box.y - py).toFixed(1));
-    plate.setAttribute("width", (box.width + px * 2).toFixed(1));
-    plate.setAttribute("height", (box.height + py * 2).toFixed(1));
+  // Existing controls
+  $("rescan").addEventListener("click", scanLive);
+  $("auto").addEventListener("click", toggleAuto);
+  $("copy-json").addEventListener("click", () => copyText(exportJson(), $("action-note"), "JSON copied"));
+  $("png").addEventListener("click", () => {
+    if (!state.data) return;
+    downloadCanvasPng(drawSnapshotCard(), "percolator-watch-snapshot.png", $("action-note"));
   });
-}
 
-async function main() {
-  const [round, audit, snapshot] = await Promise.all([loadJson("data/round.json"), loadJson("data/audit.json"), loadJson("data/snapshot.json")]);
-  state.round = round;
-  state.audit = audit;
-  if (!validSnapshot(snapshot)) throw new Error("snapshot is not valid");
-  state.data = snapshot;
-  state.mode = "cached";
-  renderAudit();
-  renderAll();
-  try {
-    const saved = localStorage.getItem("percolator-watch-rpc");
-    if (saved) { state.customRpc = saved; $("rpc-input").value = saved; }
-  } catch { /* storage may be blocked */ }
-
-  $("rescan").addEventListener("click", async () => { if (auto.busy) return; auto.busy = true; try { await rescan(); } finally { auto.busy = false; } if (auto.on) scheduleAuto(); });
-  $("auto").addEventListener("click", () => setAuto(!auto.on));
-  tickElapsed();
-  setInterval(tickElapsed, 1000);
-  setupMap();
-  $("png").addEventListener("click", downloadPng);
-  $("copy-json").addEventListener("click", copyJson);
-  $("copy-ca").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText($("token-ca").textContent.trim());
-      $("copy-ca-note").textContent = "Copied";
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents($("token-ca"));
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-      $("copy-ca-note").textContent = "Address selected. Copy it with Ctrl+C or Cmd+C.";
-    }
+  // Custom RPC toggle
+  const rpcToggle = $("rpc-toggle");
+  const rpcBox = $("rpc-box");
+  rpcToggle.addEventListener("click", () => {
+    const open = rpcBox.hidden;
+    rpcBox.hidden = !open;
+    rpcToggle.setAttribute("aria-expanded", String(open));
+    if (open) $("rpc-input").focus();
   });
-  $("rpc-toggle").addEventListener("click", () => {
-    const box = $("rpc-box");
-    box.hidden = !box.hidden;
-    $("rpc-toggle").setAttribute("aria-expanded", box.hidden ? "false" : "true");
-  });
-  $("rpc-box").addEventListener("submit", (ev) => {
-    ev.preventDefault();
-    const v = $("rpc-input").value.trim();
-    if (!/^https:\/\//.test(v)) { $("action-note").textContent = "RPC URL must start with https://"; return; }
-    state.customRpc = v;
-    try { localStorage.setItem("percolator-watch-rpc", v); } catch { /* ignore */ }
-    rescan();
+  rpcBox.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = $("rpc-input").value.trim();
+    if (!val) return;
+    state.customRpc = val;
+    scanLive();
   });
   $("rpc-clear").addEventListener("click", () => {
     state.customRpc = null;
     $("rpc-input").value = "";
-    try { localStorage.removeItem("percolator-watch-rpc"); } catch { /* ignore */ }
-    rescan();
+    scanLive();
   });
-  document.querySelectorAll(".pill").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
 
-  fitLabelPlates();
-  window.addEventListener("resize", fitLabelPlates);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLabelPlates);
+  // Audit filters
+  document.querySelectorAll(".filter").forEach((b) => {
+    b.addEventListener("click", () => applyFilter(b.dataset.filter));
+  });
 
-  await rescan();
+  // Community token copy button (preserved verbatim)
+  const copyCaBtn = $("copy-ca");
+  if (copyCaBtn) {
+    copyCaBtn.addEventListener("click", () => {
+      const ca = $("token-ca").textContent.trim();
+      copyText(ca, $("copy-ca-note"), "Copied");
+    });
+  }
+
+  // Global keyboard shortcuts (ignore when typing in an input)
+  window.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    const k = e.key.toLowerCase();
+    if (k === "m") {
+      toggleSound();
+      return;
+    }
+
+    // Active Guard Shift shortcuts
+    if (state.shift && !state.shift.finished && !$("guard-active").hidden) {
+      if (!state.awaitingNext) {
+        if (k === "1" || k === "n") { e.preventDefault(); handleVerdict(VERDICTS.NORMAL); }
+        else if (k === "2" || k === "s") { e.preventDefault(); handleVerdict(VERDICTS.SUSPICIOUS); }
+        else if (k === "3" || k === "u") { e.preventDefault(); handleVerdict(VERDICTS.UNKNOWN); }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        renderCurrentCase();
+      }
+    }
+  });
+
+  // Responsive canvas redraw on resize
+  window.addEventListener("resize", () => {
+    if (state.scene) state.scene.render();
+    if (state.history) drawReplayChart($("replay-canvas"), state.history.events, state.replayIndex);
+  });
 }
 
-main().catch(() => {
-  setBanner("Could not load the page data. Reload to try again.", "error");
-});
+async function boot() {
+  updateElapsed();
+  setInterval(updateElapsed, 1000);
 
-window.__percolatorWatch = { state, exportJson, drawCard, auto };
+  state.scene = new VaultScene($("vault-canvas"));
+  state.scene.start();
+
+  initAlarmFixtures();
+  bindEvents();
+
+  const [round, audit, snapshot, history] = await Promise.all([
+    fetch("./data/round.json").then((r) => r.json()),
+    fetch("./data/audit.json").then((r) => r.json()),
+    fetch("./data/snapshot.json").then((r) => r.json()),
+    fetch("./data/history.json").then((r) => r.json()),
+  ]);
+
+  state.round = round;
+  state.audit = audit;
+  state.history = history;
+
+  if (validSnapshot(snapshot)) {
+    state.data = snapshot;
+    state.mode = "snapshot";
+  }
+
+  renderAudit();
+  renderAll();
+  initReplay();
+
+  // Attempt live mainnet RPC read on load
+  scanLive();
+}
+
+boot().catch((err) => {
+  console.error("Boot failed:", err);
+  setBanner("Failed to load local vault data.", "bad");
+});

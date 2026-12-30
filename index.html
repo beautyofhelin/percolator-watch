@@ -3,97 +3,389 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Percolator Watch · Round 17 live on Solana mainnet</title>
-  <meta name="description" content="A read-only live tracker for Percolator bug bounty round 17: the DEX USDC vault, the burned upgrade keys of all five programs, the prize accounts, and what the Lean proofs cover and assume.">
-  <meta property="og:title" content="Percolator Watch · Round 17 live on Solana mainnet">
-  <meta property="og:description" content="Live read-only check of the Percolator round 17 vault, burned upgrade keys and prize accounts, plus a map of what is proved and what is assumed.">
+  <title>Percolator Watch — Night Guard</title>
+  <meta name="description" content="You are the night guard of a public Solana vault holding about $9,000. Watch real money move, replay the whole round, and test whether movements are normal or suspicious.">
+  <meta property="og:title" content="Percolator Watch — Night Guard">
+  <meta property="og:description" content="Read-only night guard watch and full balance replay for Percolator Round 17 on Solana mainnet.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://beautyofhelin.github.io/percolator-watch/">
   <meta property="og:image" content="https://beautyofhelin.github.io/percolator-watch/social.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://beautyofhelin.github.io/percolator-watch/social.png">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header class="top">
-    <div class="wrap top-in">
-      <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>PERCOLATOR<span class="brand-dim">WATCH</span></a>
+  <a class="skip-link" href="#guard">Skip to night guard shift</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Percolator Watch</span>
+      </a>
       <nav class="nav" aria-label="Sections">
-        <a href="#map">Map</a>
+        <a href="#guard">Night Guard</a>
+        <a href="#replay">Replay</a>
+        <a href="#alarm">Alarm</a>
+        <a href="#details">Vault Details</a>
         <a href="#programs">Programs</a>
-        <a href="#accounts">Prize accounts</a>
-        <a href="#audit">Proved vs assumed</a>
-        <a href="#activity">Vault activity</a>
-        <a href="#terms">Terms</a>
+        <a href="#accounts">Prizes</a>
       </nav>
-      <span class="net"><span class="dot" id="net-dot"></span><span id="net-label">MAINNET</span></span>
+      <div class="topbar-controls">
+        <button class="btn btn-chip" id="sound-toggle" type="button" aria-pressed="false" title="Toggle optional sound effects (M)">
+          <span id="sound-label">Sound: Off</span>
+        </button>
+        <span class="net" id="net-badge"><span class="dot" id="net-dot"></span><span id="net-label">MAINNET</span></span>
+      </div>
     </div>
   </header>
 
   <main id="top" class="wrap">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">SOLANA MAINNET · BUG BOUNTY ROUND 17 · READ-ONLY</p>
-        <h1 id="hero-title">Percolator Watch</h1>
-        <p class="lede">A live, read-only look at Anatoly Yakovenko's Percolator round 17: a perpetual futures exchange written and proved in Lean 4. This page reads the chain itself and shows what is on it right now, next to what the proofs cover and what they assume.</p>
-        <div class="scoreboard" id="scoreboard">
-          <div class="score-item">
-            <span class="metric-label">Round 17 live for</span>
-            <span class="elapsed" id="elapsed" aria-live="off">—</span>
-            <span class="metric-sub">Since <span class="mono">2026-12-25 04:59 UTC</span></span>
+    <!-- FIRST SCREEN: NIGHT VAULT SCENE & INSTANT STORY -->
+    <section class="hero-stage" aria-labelledby="hero-title">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow-row">
+            <span class="eyebrow">Round 17 · Read-only Solana mainnet watch</span>
+            <span class="alarm-pill" id="alarm-pill" data-severity="ok">WATCH CLEAR</span>
           </div>
-          <div class="score-item">
-            <span class="metric-label">Vault vs start prize</span>
-            <span class="status-pill" id="vault-status" data-kind="unknown">—</span>
-            <span class="metric-sub">Compares the whole vault, keeper funds included, with $6,504.00</span>
+          <h1 id="hero-title">You are the night guard of a $9,000 vault.</h1>
+          <p class="lead">Real money moves in and out of a public Solana vault while anyone on Earth tries to break its code. Spot what is normal, catch what looks off, or scrub the entire round from minute one.</p>
+
+          <div class="hero-balance-card">
+            <div class="hero-balance-main">
+              <span class="metric-label" id="hero-vault-label">Live vault balance</span>
+              <div class="hero-balance-row">
+                <span class="hero-amount mono" id="hero-balance">$8,959.98</span>
+                <span class="hero-unit">USDC</span>
+              </div>
+              <span class="hero-sub">
+                Start prize $6,504.00 · <span id="hero-reconciled">317 real movements reconciled</span>
+              </span>
+            </div>
+            <div class="hero-uptime">
+              <span class="metric-label">Round 17 uptime</span>
+              <span class="elapsed mono" id="elapsed" aria-live="off">—</span>
+              <span class="status-pill" id="vault-status" data-kind="unknown">—</span>
+            </div>
+          </div>
+
+          <div class="hero-cta">
+            <button class="btn btn-primary btn-lg" id="start-shift-btn" type="button">Start night shift</button>
+            <button class="btn btn-lg" id="jump-replay-btn" type="button">Replay full round</button>
+            <a class="btn btn-ghost" href="#alarm">Test alarms</a>
+          </div>
+          <p class="hero-note">No wallet connection, no signing, no tracking. Real mainnet movements plus clearly marked practice drills.</p>
+        </div>
+
+        <div class="vault-frame">
+          <canvas id="vault-canvas" class="vault-canvas" aria-label="Illuminated vault chamber showing the steel vault door, rotating combination wheel, security status beacon, and live USDC reserve level."></canvas>
+          <div class="vault-caption">
+            <span id="vault-scene-caption">Live chamber view · All 5 programs burned &amp; matched</span>
+            <span class="mono" id="vault-scene-slot">Slot —</span>
           </div>
         </div>
-        <p class="since">Round 17 has been live since <span class="mono">2026-12-25 04:59 UTC</span>. Start prize <strong>$6,504.00</strong> across 8 accounts. Programs from percolator-lean <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/commit/54c7ebe641d4ea6b3f3f0e343fb0c023d74c83cd" target="_blank" rel="noopener">54c7ebe</a>.</p>
+      </div>
+    </section>
+
+    <!-- GUARD SHIFT SECTION -->
+    <section id="guard" class="section guard-section" aria-labelledby="guard-title">
+      <div class="section-head">
+        <div>
+          <h2 id="guard-title">Night Guard Shift</h2>
+          <p class="section-sub">Six movements per shift: three real mainnet transactions and three clearly marked training drills. Difficulty rises from Tier 1 to Tier 3.</p>
+        </div>
+        <div class="shift-hud" aria-label="Shift progress">
+          <div class="hud-stat"><span class="hud-label">Case</span><strong class="mono" id="shift-progress">0 / 6</strong></div>
+          <div class="hud-stat"><span class="hud-label">Score</span><strong class="mono" id="shift-score">0</strong></div>
+          <div class="hud-stat"><span class="hud-label">Streak</span><strong class="mono" id="shift-streak">0</strong></div>
+          <div class="hud-stat"><span class="hud-label">Tier</span><strong class="mono" id="shift-tier">—</strong></div>
+        </div>
+      </div>
+
+      <div class="guard-console" id="guard-console">
+        <!-- Idle / Intro state -->
+        <div class="guard-idle" id="guard-idle">
+          <div class="guard-idle-body">
+            <h3>Ready for watch duty?</h3>
+            <p>Each movement arrives with four clues: <strong>amount &amp; direction</strong>, <strong>time</strong>, <strong>which program called the vault</strong>, and <strong>whether the balance adds up</strong>. Decide whether it is <strong>Normal</strong>, <strong>Suspicious</strong>, or <strong>Unknown</strong> (when the evidence cannot settle it).</p>
+            <ul class="guard-rules-list">
+              <li>Real cases link directly to Solana Explorer. We never call any real person or account a thief.</li>
+              <li>Practice anomalies are always badged <strong>DRILL, NOT REAL</strong> before and after your decision, using synthetic placeholder IDs.</li>
+              <li>Keyboard shortcuts: <kbd>1</kbd> Normal · <kbd>2</kbd> Suspicious · <kbd>3</kbd> Unknown · <kbd>Enter</kbd> Next.</li>
+            </ul>
+            <button class="btn btn-primary btn-lg" id="guard-begin-btn" type="button">Begin 6-case shift</button>
+          </div>
+        </div>
+
+        <!-- Active Case Card -->
+        <div class="guard-active" id="guard-active" hidden>
+          <div class="case-top">
+            <div class="case-badges">
+              <span class="source-badge" id="case-source-badge">REAL MAINNET</span>
+              <span class="tier-badge" id="case-tier-badge">Tier 1</span>
+            </div>
+            <span class="mono case-time" id="case-utc">—</span>
+          </div>
+
+          <div class="drill-warning-bar" id="drill-warning-bar" hidden>
+            <strong>DRILL, NOT REAL:</strong> Simulated training movement with synthetic placeholder IDs. No real address is involved.
+          </div>
+
+          <h3 class="case-headline" id="case-headline">—</h3>
+          <p class="case-clue-note" id="case-clue-note">—</p>
+
+          <details class="prog-ref">
+            <summary>Certified Round 17 program reference (5 immutable programs)</summary>
+            <div class="prog-ref-grid">
+              <div class="prog-ref-item"><strong>Core</strong><span class="mono">5wKJyhyf…DDsGcp</span></div>
+              <div class="prog-ref-item"><strong>Insurance pools</strong><span class="mono">Gd4tR9tp…JfAWEMd</span></div>
+              <div class="prog-ref-item"><strong>Reward auctions</strong><span class="mono">9rTjz8B1…wd4XZez</span></div>
+              <div class="prog-ref-item"><strong>Oracle adapter</strong><span class="mono">9Lcm7g1d…TERn1D</span></div>
+              <div class="prog-ref-item"><strong>PropAMM</strong><span class="mono">4WTUSzX5…QR5NFmR</span></div>
+            </div>
+          </details>
+
+          <div class="clue-grid">
+            <div class="clue-box">
+              <span class="clue-label">Movement</span>
+              <strong class="clue-val mono" id="clue-delta">—</strong>
+              <span class="clue-sub" id="clue-direction">—</span>
+            </div>
+            <div class="clue-box">
+              <span class="clue-label">Balance math</span>
+              <strong class="clue-val mono" id="clue-math">—</strong>
+              <span class="clue-sub mono" id="clue-before-after">—</span>
+            </div>
+            <div class="clue-box">
+              <span class="clue-label">Program called</span>
+              <strong class="clue-val" id="clue-program">—</strong>
+              <span class="clue-sub mono" id="clue-program-id">—</span>
+            </div>
+            <div class="clue-box">
+              <span class="clue-label">Instruction / log</span>
+              <strong class="clue-val" id="clue-ix-type">—</strong>
+              <span class="clue-sub mono" id="clue-ix-code">—</span>
+            </div>
+          </div>
+
+          <div class="verdict-actions" id="verdict-actions" role="group" aria-label="Choose your verdict">
+            <button class="btn verdict-btn verdict-normal" id="btn-normal" type="button" data-verdict="normal">
+              <span class="verdict-title">Normal</span>
+              <span class="verdict-hint">Explained protocol movement <kbd>1</kbd></span>
+            </button>
+            <button class="btn verdict-btn verdict-suspicious" id="btn-suspicious" type="button" data-verdict="suspicious">
+              <span class="verdict-title">Suspicious</span>
+              <span class="verdict-hint">Flag for inspection <kbd>2</kbd></span>
+            </button>
+            <button class="btn verdict-btn verdict-unknown" id="btn-unknown" type="button" data-verdict="unknown">
+              <span class="verdict-title">Unknown</span>
+              <span class="verdict-hint">Evidence cannot settle it <kbd>3</kbd></span>
+            </button>
+          </div>
+
+          <!-- Feedback Panel -->
+          <div class="case-feedback" id="case-feedback" hidden aria-live="polite">
+            <div class="feedback-head">
+              <strong id="feedback-verdict">—</strong>
+              <span class="source-badge" id="feedback-source-badge">—</span>
+            </div>
+            <p id="feedback-evidence">—</p>
+            <div class="feedback-footer">
+              <span id="feedback-explorer"></span>
+              <button class="btn btn-primary" id="next-case-btn" type="button">Next movement →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- End of Shift Summary -->
+        <div class="guard-summary" id="guard-summary" hidden aria-live="polite">
+          <div class="summary-top">
+            <div class="grade-circle mono" id="summary-badge">S</div>
+            <div>
+              <span class="eyebrow">Shift Complete</span>
+              <h3 id="summary-grade">—</h3>
+              <p id="summary-note">—</p>
+            </div>
+          </div>
+          <div class="summary-metrics">
+            <div class="clue-box"><span class="clue-label">Final score</span><strong class="clue-val mono" id="summary-score">—</strong></div>
+            <div class="clue-box"><span class="clue-label">Best streak</span><strong class="clue-val mono" id="summary-streak">—</strong></div>
+            <div class="clue-box"><span class="clue-label">Real txs cleared</span><strong class="clue-val mono" id="summary-real">—</strong></div>
+            <div class="clue-box"><span class="clue-label">Drills caught</span><strong class="clue-val mono" id="summary-drills">—</strong></div>
+          </div>
+          <div class="summary-log" id="summary-log"></div>
+          <div class="summary-actions">
+            <button class="btn btn-primary" id="new-shift-btn" type="button">Start a fresh shift</button>
+            <button class="btn" id="download-shift-card" type="button">Download result card PNG</button>
+            <span class="action-note" id="shift-card-note" role="status"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TIME REPLAY SECTION -->
+    <section id="replay" class="section" aria-labelledby="replay-title">
+      <div class="section-head">
+        <div>
+          <h2 id="replay-title">Full Round 17 Time Replay</h2>
+          <p class="section-sub" id="replay-subtitle">Every balance-changing mainnet transaction on the USDC vault from $0.00 to today, reconciled to the exact micro-USDC with zero gaps.</p>
+        </div>
+        <div class="replay-badges">
+          <span class="pill-ok mono" id="replay-reconciled-pill">0 gaps · exact match</span>
+        </div>
+      </div>
+
+      <div class="replay-card">
+        <div class="replay-stage">
+          <div class="replay-chart-wrap">
+            <canvas id="replay-canvas" class="replay-canvas" tabindex="0" aria-label="Vault USDC balance over time. Click, drag, or use Left and Right arrow keys to scrub through all real mainnet transactions."></canvas>
+          </div>
+          <div class="replay-meter" aria-label="Vault reserve fill level">
+            <span class="clue-label">Vault fill</span>
+            <div class="meter-track">
+              <div class="meter-fill" id="replay-fill-bar" style="--fill: 89.6%"></div>
+              <div class="meter-prize-line"></div>
+              <span class="meter-prize-tag">$6,504</span>
+            </div>
+            <div class="meter-readout">
+              <strong class="mono" id="replay-fill-val">$8,959.98</strong>
+              <span class="mono" id="replay-delta-pill">Latest</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="replay-controls">
+          <div class="replay-transport">
+            <button class="btn btn-primary" id="replay-play" type="button" aria-pressed="false">Play</button>
+            <button class="btn" id="replay-prev" type="button" aria-label="Previous movement">← Prev</button>
+            <button class="btn" id="replay-next" type="button" aria-label="Next movement">Next →</button>
+            <div class="speed-group" role="group" aria-label="Replay speed">
+              <button class="btn btn-chip speed-btn active" type="button" data-speed="1" aria-pressed="true">1x</button>
+              <button class="btn btn-chip speed-btn" type="button" data-speed="4" aria-pressed="false">4x</button>
+              <button class="btn btn-chip speed-btn" type="button" data-speed="12" aria-pressed="false">12x</button>
+            </div>
+          </div>
+
+          <div class="replay-scrubber-row">
+            <label class="sr-only" for="replay-slider">Scrub vault transaction history</label>
+            <input id="replay-slider" type="range" min="0" max="316" value="316" step="1">
+            <span class="mono replay-pos" id="replay-pos">317 / 317</span>
+          </div>
+
+          <div class="milestone-row" aria-label="Jump to notable real events">
+            <button class="btn btn-chip milestone-btn" type="button" data-milestone="setup">1. Setup ($6,944)</button>
+            <button class="btn btn-chip milestone-btn" type="button" data-milestone="round-start">2. Round 17 Start</button>
+            <button class="btn btn-chip milestone-btn" type="button" data-milestone="dec26-topup">3. Dec 26 +$2,000 Insurance</button>
+            <button class="btn btn-chip milestone-btn" type="button" data-milestone="reward">4. Reward Auction</button>
+            <button class="btn btn-chip milestone-btn" type="button" data-milestone="latest">5. Latest ($8,959.98)</button>
+          </div>
+        </div>
+
+        <div class="replay-inspector" id="replay-inspector">
+          <div class="inspector-col">
+            <span class="clue-label">Timestamp (UTC)</span>
+            <strong class="mono" id="rp-utc">—</strong>
+            <span class="clue-sub" id="rp-phase">—</span>
+          </div>
+          <div class="inspector-col">
+            <span class="clue-label">Amount moved</span>
+            <strong class="mono" id="rp-delta">—</strong>
+            <span class="clue-sub mono" id="rp-balance">—</span>
+          </div>
+          <div class="inspector-col">
+            <span class="clue-label">Program &amp; instruction</span>
+            <strong id="rp-program">—</strong>
+            <span class="clue-sub mono" id="rp-ix">—</span>
+          </div>
+          <div class="inspector-col">
+            <span class="clue-label">Mainnet proof</span>
+            <strong id="rp-sig">—</strong>
+            <span class="clue-sub" id="rp-note">—</span>
+          </div>
+        </div>
+
+        <div class="dec26-callout" id="dec26-callout">
+          <strong>Verified on-chain finding:</strong> Why do the BTC and ETH insurance pools show <code>$1,647.40</code> instead of their <code>$647.40</code> Round 17 start? On <strong>2026-12-26 at 09:51:03 UTC</strong> and <strong>09:51:04 UTC</strong>, two real <code>+$1,000.00</code> deposits went through the certified Insurance pools program (log <code>0x34</code> recording <code>647.40 → 1,647.40</code> on each pool).
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE ALARM & FIXTURE TESTER -->
+    <section id="alarm" class="section" aria-labelledby="alarm-title">
+      <div class="section-head">
+        <div>
+          <h2 id="alarm-title">Live Alarm Status</h2>
+          <p class="section-sub">Separates normal explained movements, unexplained outflows, frozen accounts, changed program code, and network failures. Losing RPC connection never triggers a false vault alarm.</p>
+        </div>
+      </div>
+
+      <div class="alarm-panel" id="alarm-panel" data-severity="ok">
+        <div class="alarm-fixture-banner" id="alarm-fixture-banner" hidden>
+          <span><strong>SIMULATED TEST FIXTURE — NOT LIVE MAINNET.</strong> You are previewing how the alarm reacts to a test scenario.</span>
+          <button class="btn btn-chip" id="alarm-reset-live" type="button">Return to live status</button>
+        </div>
+        <div class="alarm-body">
+          <div class="alarm-head-row">
+            <span class="alarm-dot" id="alarm-dot" aria-hidden="true"></span>
+            <h3 id="alarm-heading">All movements explained</h3>
+            <span class="alarm-pill" id="alarm-state-tag" data-severity="ok">WATCH CLEAR</span>
+          </div>
+          <p id="alarm-summary">—</p>
+          <ul class="alarm-details" id="alarm-details"></ul>
+        </div>
+        <div class="alarm-fixtures">
+          <span class="clue-label">Test alarm states (labelled fixtures)</span>
+          <div class="fixture-buttons" id="fixture-buttons" role="group" aria-label="Test alarm fixtures"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXISTING LIVE DETAILS & CONTROLS -->
+    <section id="details" class="section" aria-labelledby="details-title">
+      <div class="section-head">
+        <div>
+          <h2 id="details-title">Live RPC Controls &amp; Vault Snapshot</h2>
+          <p class="section-sub">Read-only direct browser queries to public Solana mainnet RPC, with fallback to the verified snapshot.</p>
+        </div>
       </div>
 
       <div class="status" id="status" aria-live="polite">
         <div class="banner" id="banner" hidden></div>
         <div class="status-grid">
-          <div class="metric metric-main">
+          <div class="metric metric-primary">
             <span class="metric-label" id="vault-label">DEX USDC vault, live</span>
             <span class="metric-value" id="vault-balance">—</span>
             <span class="metric-sub">USDC in <a class="mono" id="vault-link" href="https://explorer.solana.com/address/5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz" target="_blank" rel="noopener">5fiD8H…23zz</a> · <span id="vault-frozen">freeze state —</span></span>
           </div>
           <div class="metric">
-            <span class="metric-label">Start prize, 8 accounts</span>
-            <span class="metric-value metric-small">$6,504.00</span>
-            <span class="metric-sub">Amounts at the start, from the round README</span>
-          </div>
-          <div class="metric">
-            <span class="metric-label">Upgrade keys burned</span>
+            <span class="metric-label">Programs immutable &amp; matched</span>
             <span class="metric-value metric-small" id="burn-count">—</span>
-            <span class="metric-sub">ProgramData authority option read from mainnet</span>
+            <span class="metric-sub">Certified commit <a class="mono" href="https://github.com/aeyakovenko/percolator-cli/blob/master/mainnet-r17.CERTIFIED" target="_blank" rel="noopener">54c7ebe</a></span>
           </div>
           <div class="metric">
-            <span class="metric-label">Slot · time</span>
+            <span class="metric-label">Latest read</span>
             <span class="metric-value metric-small mono" id="slot-value">—</span>
             <span class="metric-sub mono" id="time-value">—</span>
           </div>
         </div>
+
         <div class="actions">
           <button class="btn btn-primary" id="rescan" type="button">Rescan live</button>
           <button class="btn" id="auto" type="button" aria-pressed="false">Auto-refresh: Off</button>
           <span class="countdown mono" id="countdown" hidden></span>
-          <button class="btn" id="png" type="button">Download PNG card</button>
+          <button class="btn" id="png" type="button">Download snapshot PNG</button>
           <button class="btn" id="copy-json" type="button">Copy JSON</button>
           <button class="btn btn-ghost" id="rpc-toggle" type="button" aria-expanded="false" aria-controls="rpc-box">Custom RPC endpoint</button>
           <span class="action-note" id="action-note" role="status"></span>
         </div>
+
         <form class="rpc-box" id="rpc-box" hidden>
-          <label for="rpc-input">Your own Solana mainnet RPC URL. It stays in this browser and is only used for read calls.</label>
+          <label for="rpc-input">Your own read-only Solana mainnet RPC URL (stays in this browser tab only):</label>
           <div class="rpc-row">
             <input id="rpc-input" type="url" inputmode="url" placeholder="https://your-mainnet-rpc.example" autocomplete="off" spellcheck="false">
-            <button class="btn" type="submit">Use and rescan</button>
+            <button class="btn btn-primary" type="submit">Use endpoint</button>
             <button class="btn btn-ghost" id="rpc-clear" type="button">Use public RPC</button>
           </div>
         </form>
-        <p class="vault-note">The vault holds all USDC of this DEX: traders, the market maker, pools, unpaid gains and fees, including the keeper's working money. It is not the same number as the start prize.</p>
       </div>
     </section>
 
@@ -328,11 +620,12 @@
       <p class="footer-links">
         <a href="https://github.com/aeyakovenko/percolator-cli" target="_blank" rel="noopener">percolator-cli</a> ·
         <a href="https://github.com/aeyakovenko/percolator-lean" target="_blank" rel="noopener">percolator-lean</a> ·
-        <a href="https://github.com/beautyofhelin" target="_blank" rel="noopener">@beautyofhelin</a> ·
-        <a href="mailto:beautyofhelin@gmail.com">beautyofhelin@gmail.com</a>
+        <a href="https://github.com/aeyakovenko/lean-svm" target="_blank" rel="noopener">lean-svm</a> ·
+        <a href="https://github.com/beautyofhelin/percolator-watch" target="_blank" rel="noopener">Source on GitHub</a>
       </p>
     </div>
   </footer>
-  <script type="module" src="src/app.js"></script>
+
+  <script type="module" src="./src/app.js"></script>
 </body>
 </html>
