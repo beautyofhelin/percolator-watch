@@ -191,3 +191,22 @@ test("win path, loss path, tutorial, inspection budget, and plain wording on gra
   assert.equal(loseShift.trust, 0);
   assert.equal(gradeShift(loseShift).badge, "F");
 });
+
+test("every case's roomCue matches its exact focusStations with zero misdirected hints", async () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const snap = JSON.parse(await readFile(new URL("../data/snapshot.json", import.meta.url), "utf8"));
+    const shift = createShift(history, round, snap, { timed: true, seed });
+    for (const c of shift.cases) {
+      const cue = c.roomCue || "";
+      const mentions = {
+        receipt: /receipt|paper slip|slip printed|slip landed|clipboard/i.test(cue),
+        badge: /badge|card|courier/i.test(cue),
+        scale: /tank|scale|latch|lock/i.test(cue),
+        monitor: /chain log|wall screen|wall monitor|monitor/i.test(cue),
+      };
+      for (const st of c.focusStations) {
+        assert.equal(mentions[st], true, `seed ${seed} case ${c.caseNum} (${c.focusStations.join("+")}) cue "${cue}" failed to reference ${st}`);
+      }
+    }
+  }
+});

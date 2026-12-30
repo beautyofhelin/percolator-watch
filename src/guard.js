@@ -235,11 +235,11 @@ const FOCUS_PAIR_CUES = {
     hour1: "Hint: Check the Receipt and the Tank Scale to see if their totals match.",
     late: "The glass tank sloshed hard as the paper slip landed on the clipboard.",
   },
-  "receipt+badge": {
+  "badge+receipt": {
     hour1: "Hint: Check the Badge and the Receipt to see if this desk is allowed to do this job.",
     late: "The courier tapped a card at the desk right as the paper slip printed.",
   },
-  "receipt+monitor": {
+  "monitor+receipt": {
     hour1: "Hint: Check the Receipt and the Chain Log to see if the starting total and time connect.",
     late: "The wall screen chimed out of step right as the paper slip printed.",
   },

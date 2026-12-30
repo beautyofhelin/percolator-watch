@@ -671,7 +671,19 @@ function handleVerdict(verdict, timedOut = false) {
 
   const nextBtn = $("next-case-btn");
   if (sh.finished) {
-    nextBtn.textContent = sh.won ? "View winning shift report →" : "View shift report (Trust 0%) →";
+    if (sh.won) {
+      nextBtn.textContent = "View winning shift card →";
+      const hourChip = $("hud-hour");
+      if (hourChip) hourChip.textContent = "04:00 AM · Sunrise — Shift Complete";
+      const bBanner = $("blackout-banner");
+      if (bBanner) bBanner.hidden = true;
+      if (state.room) {
+        state.room.focusOverview();
+        state.room.setLightingMode("sunrise");
+      }
+    } else {
+      nextBtn.textContent = "View shift report (Trust 0%) →";
+    }
   } else if (out.isTutorial) {
     nextBtn.textContent = "Start Hour 1 (12 movements) →";
   } else {
