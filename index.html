@@ -317,7 +317,7 @@
       </div>
 
       <div class="lc-meta-bar">
-        <span class="mono" id="lc-last-checked">Last checked: —</span>
+        <span class="mono" id="lc-last-checked">Feed published: —</span>
         <span class="mono" id="lc-reconciled-summary">Reconciling feed…</span>
       </div>
 
@@ -332,10 +332,21 @@
             <span>On-chain queue</span>
             <span class="lc-kbd-hint mono">↑/↓ or J/K</span>
           </div>
+          <div class="lc-filters" id="lc-filters" role="group" aria-label="Filter live vault cases">
+            <button class="lc-filter" type="button" data-lc-filter="all" aria-pressed="true">All</button>
+            <button class="lc-filter" type="button" data-lc-filter="unjudged" aria-pressed="false">To judge</button>
+            <button class="lc-filter" type="button" data-lc-filter="in" aria-pressed="false">Inflows</button>
+            <button class="lc-filter" type="button" data-lc-filter="out" aria-pressed="false">Outflows</button>
+          </div>
           <div class="lc-queue-list" id="lc-queue-list"></div>
         </aside>
 
         <div class="lc-desk">
+          <div class="lc-case-nav" role="group" aria-label="Browse live vault cases">
+            <button class="btn btn-chip" type="button" id="lc-prev-case">← Previous</button>
+            <span class="mono" id="lc-case-position" aria-live="polite">1 of 1</span>
+            <button class="btn btn-chip" type="button" id="lc-next-case">Next →</button>
+          </div>
           <div class="lc-desk-header">
             <div>
               <span class="lc-case-cat mono" id="lc-case-cat">LIVE CASE #1</span>
@@ -360,7 +371,7 @@
             </button>
           </div>
 
-          <div class="lc-evidence-panel" id="lc-evidence-panel" aria-live="polite"></div>
+          <div class="lc-evidence-panel" id="lc-evidence-panel" role="tabpanel" aria-label="Live case evidence" aria-live="polite"></div>
 
           <div class="lc-verdict-box">
             <div class="lc-verdict-actions" id="lc-verdict-actions" role="group" aria-label="Judge this live vault move">

@@ -26,6 +26,7 @@ import { VaultRoomStage, HeroVault3D } from "./vault-room.js";
 import { sound } from "./sound.js";
 import { createRevealGuard } from "./reveal-guard.js";
 import { initLiveCases } from "./live-cases-ui.js";
+import { isUsableFeed } from "./live-feed.js";
 
 const $ = (id) => document.getElementById(id);
 const revealGuard = createRevealGuard();
@@ -1987,17 +1988,29 @@ async function boot() {
   initAlarmFixtures();
   bindEvents();
 
-  const fetchLiveFeed = () =>
-    fetch("./data/live-cases.json?t=" + Date.now(), { cache: "no-store" })
+  let liveFeedPending = null;
+  const fetchLiveFeed = () => {
+    if (liveFeedPending) return liveFeedPending;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    liveFeedPending = fetch("./data/live-cases.json?t=" + Date.now(), { cache: "no-store", signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
+      .then((feed) => (isUsableFeed(feed) ? feed : null))
+      .catch(() => null)
+      .finally(() => {
+        clearTimeout(timer);
+        liveFeedPending = null;
+      });
+    return liveFeedPending;
+  };
 
-  const [round, audit, snapshot, history, liveFeed] = await Promise.all([
+  const initialLiveFeed = fetchLiveFeed();
+
+  const [round, audit, snapshot, history] = await Promise.all([
     fetch("./data/round.json").then((r) => r.json()),
     fetch("./data/audit.json").then((r) => r.json()),
     fetch("./data/snapshot.json").then((r) => r.json()),
     fetch("./data/history.json").then((r) => r.json()),
-    fetchLiveFeed(),
   ]);
 
   state.round = round;
@@ -2012,11 +2025,19 @@ async function boot() {
   renderAudit();
   renderAll();
   initReplay();
+  const loadRoundFeed = async () => {
+    const feed = await fetchLiveFeed();
+    return isUsableFeed(feed, round.vault) ? feed : null;
+  };
   state.liveCasesUi = initLiveCases({
-    feed: liveFeed,
+    feed: null,
+    loading: true,
     round,
     sound,
-    onReloadFeed: fetchLiveFeed,
+    onReloadFeed: loadRoundFeed,
+  });
+  initialLiveFeed.then((feed) => {
+    state.liveCasesUi.setFeed(isUsableFeed(feed, round.vault) ? feed : null);
   });
   markStartButtonsReady();
 

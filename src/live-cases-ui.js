@@ -12,11 +12,26 @@ function safeLoadJudgments() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
+    return cleanJudgments(JSON.parse(raw));
   } catch {
     return {};
   }
+}
+
+function cleanJudgments(parsed) {
+  const clean = {};
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return clean;
+  for (const [sig, j] of Object.entries(parsed)) {
+    if (sig === "__proto__" || !j || typeof j !== "object") continue;
+    if (!["normal", "suspicious", "unknown"].includes(j.verdict)) continue;
+    const n = Number(j.inspectedCount);
+    clean[sig] = {
+      verdict: j.verdict,
+      inspectedCount: Number.isFinite(n) ? Math.min(4, Math.max(1, Math.round(n))) : 1,
+      at: typeof j.at === "string" ? j.at : "",
+    };
+  }
+  return clean;
 }
 
 function safeSaveJudgments(map) {
@@ -99,6 +114,7 @@ export function initLiveCases({
   round,
   sound,
   onReloadFeed,
+  loading = false,
 }) {
   const root = document.getElementById("live-cases");
   if (!root) return null;
@@ -113,7 +129,17 @@ export function initLiveCases({
     activeTab: "receipt", // receipt | program | chain | lean
     newestFirst: true,
     storageAvailable: true,
+    loading,
+    filter: "all",
   };
+  let transitionAt = -Infinity;
+  let refreshError = false;
+
+  function saveJudgments() {
+    const ok = safeSaveJudgments(state.judgments);
+    if (!ok) state.storageAvailable = false;
+    return ok;
+  }
 
   try {
     window.localStorage.setItem("__pw_lc_probe", "1");
@@ -236,6 +262,7 @@ export function initLiveCases({
 
     const W = 1000;
     const H = 100;
+    const denseChart = points.length > 12;
     const padXPct = 4;
     const padYPct = 18;
     const coords = points.map((p, i) => {
@@ -303,6 +330,16 @@ export function initLiveCases({
         <div class="lc-sp-nodes">${nodesHtml}</div>
       </div>
     `;
+
+    if (denseChart) {
+      const stage = wrap.querySelector(".lc-sp-stage");
+      stage.classList.add("is-dense");
+      const inner = document.createElement("div");
+      inner.className = "lc-sp-inner";
+      inner.style.width = (points.length * 32) + "px";
+      while (stage.firstChild) inner.appendChild(stage.firstChild);
+      stage.appendChild(inner);
+    }
 
     const readoutEl = $("lc-sp-readout");
     wrap.querySelectorAll(".lc-sp-dot").forEach((node) => {
@@ -481,6 +518,87 @@ export function initLiveCases({
     `;
   }
 
+  function matchesFilter(c) {
+    if (state.filter === "unjudged") return !state.judgments[c.signature];
+    if (state.filter === "in") return c.direction === "in";
+    if (state.filter === "out") return c.direction === "out";
+    return true;
+  }
+
+  function findNextUnjudged() {
+    const ordered = getOrderedCases();
+    if (!ordered.length) return -1;
+    for (const filtered of [true, false]) {
+      // In the default unfiltered view, keep moving forward and then wrap around.
+      for (let step = 1; step <= ordered.length; step++) {
+        const idx = (state.selectedIdx + step) % ordered.length;
+        const c = ordered[idx];
+        if (!state.judgments[c.signature] && (!filtered || matchesFilter(c))) return idx;
+      }
+    }
+    return -1;
+  }
+
+  function visibleTop() {
+    const bar = document.querySelector(".topbar");
+    return (bar && bar.getClientRects().length ? Math.max(0, bar.getBoundingClientRect().bottom) : 0) + 10;
+  }
+
+  function bringIntoView(el, { focus = false, alignStart = false } = {}) {
+    if (!el) return;
+    if (focus) {
+      if (!el.hasAttribute("tabindex") && !el.matches("button, a, input, select, textarea")) el.setAttribute("tabindex", "-1");
+      el.focus({ preventScroll: true });
+    }
+    const r = el.getBoundingClientRect();
+    const top = visibleTop();
+    const bottom = window.innerHeight - 8;
+    if (alignStart) {
+      if (Math.abs(r.top - top) < 12) return;
+    } else if (r.top >= top && r.bottom <= bottom) {
+      return;
+    } else if (!alignStart && r.top >= top && r.height > bottom - top && r.top < bottom - 60) {
+      return;
+    }
+    const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    let y = window.scrollY + r.top - top;
+    if (!alignStart && r.bottom > bottom && r.top >= top && r.height <= bottom - top) {
+      y = window.scrollY + r.bottom - bottom;
+    }
+    window.scrollTo({ top: Math.max(0, y), behavior });
+  }
+
+  function goToCase(idx) {
+    const ordered = getOrderedCases();
+    if (idx < 0 || idx >= ordered.length) return;
+    if (ordered[idx].signature !== getSelectedCase()?.signature) state.activeTab = "receipt";
+    state.selectedIdx = idx;
+    render();
+    const desk = root.querySelector(".lc-desk");
+    const r = desk.getBoundingClientRect();
+    const verdict = $("lc-verdict-actions");
+    const end = verdict && !verdict.hidden ? verdict.getBoundingClientRect().bottom : desk.getBoundingClientRect().bottom;
+    const title = $("lc-case-title");
+    title.setAttribute("tabindex", "-1");
+    title.focus({ preventScroll: true });
+    if (r.top < visibleTop() || end > window.innerHeight) {
+      bringIntoView(desk, { alignStart: true });
+    }
+  }
+
+  function applyFeed(next, preserve = true) {
+    const selected = getSelectedCase();
+    state.feed = next;
+    state.loading = false;
+    refreshError = false;
+    if (preserve && selected) {
+      const idx = getOrderedCases().findIndex((c) => c.signature === selected.signature);
+      state.selectedIdx = idx >= 0 ? idx : 0;
+      if (idx < 0) state.activeTab = "receipt";
+    }
+    render();
+  }
+
   function renderVerdictArea(c) {
     const actionsEl = $("lc-verdict-actions");
     const revealEl = $("lc-verdict-reveal");
@@ -518,8 +636,7 @@ export function initLiveCases({
       return `<span class="lc-inv-pill ${cls}"><span aria-hidden="true">${icon}</span> <strong>${esc(p.label)}:</strong> ${esc(p.detail)}</span>`;
     }).join("");
 
-    const ordered = getOrderedCases();
-    const nextUnjudgedIdx = ordered.findIndex((item) => !state.judgments[item.signature]);
+    const nextUnjudgedIdx = findNextUnjudged();
 
     revealEl.dataset.matched = matched ? "true" : "false";
     revealEl.innerHTML = `
@@ -541,9 +658,10 @@ export function initLiveCases({
           return `<a class="btn btn-chip" href="${esc(th.url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
         }).join("")}
         <button class="btn btn-chip" type="button" id="lc-copy-sig-btn">Copy signature</button>
+        <button class="btn btn-chip" type="button" id="lc-rejudge-btn">Change my call</button>
         ${nextUnjudgedIdx !== -1
           ? `<button class="btn btn-primary btn-chip" type="button" id="lc-next-unjudged-btn">Next unjudged case → <kbd>Enter</kbd></button>`
-          : `<button class="btn btn-chip" type="button" id="lc-rejudge-btn">Change my call</button>`
+          : `<button class="btn btn-primary btn-chip" type="button" id="lc-see-debrief-btn">See your summary →</button>`
         }
       </div>
     `;
@@ -565,20 +683,38 @@ export function initLiveCases({
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
         if (sound) sound.playTick();
-        state.selectedIdx = nextUnjudgedIdx;
-        state.activeTab = "receipt";
-        render();
+        goToCase(nextUnjudgedIdx);
       });
     }
+    const summaryBtn = $("lc-see-debrief-btn");
+    if (summaryBtn) summaryBtn.addEventListener("click", () => bringIntoView($("lc-debrief"), { focus: true, alignStart: true }));
 
     const rejudgeBtn = $("lc-rejudge-btn");
     if (rejudgeBtn) {
       rejudgeBtn.addEventListener("click", () => {
         delete state.judgments[c.signature];
-        safeSaveJudgments(state.judgments);
+        saveJudgments();
+        transitionAt = performance.now();
         render();
+        bringIntoView($("lc-verdict-actions"));
+        root.querySelector(".lc-verdict-btn")?.focus({ preventScroll: true });
       });
     }
+  }
+
+  function flowSummary() {
+    const cases = state.feed?.cases || [];
+    let inflow = 0n, outflow = 0n, ins = 0, outs = 0, attention = 0;
+    for (const c of cases) {
+      const d = BigInt(c.deltaMicro);
+      if (d > 0n) { inflow += d; ins++; }
+      if (d < 0n) { outflow -= d; outs++; }
+      if (c.expectedVerdict !== "normal") attention++;
+    }
+    const shown = (state.feed?.totalPostSnapshotCount || cases.length) > cases.length
+      ? `Latest ${cases.length} of ${state.feed.totalPostSnapshotCount} moves: `
+      : "Recorded moves: ";
+    return `${shown}${ins} ${ins === 1 ? "inflow" : "inflows"} totaling <strong class="mono">${esc(fmtUsdGrouped(fmtMicroUsd(inflow)))}</strong> · ${outs} ${outs === 1 ? "outflow" : "outflows"} totaling <strong class="mono">${esc(fmtUsdGrouped(fmtMicroUsd(outflow)))}</strong> · ${attention} ${attention === 1 ? "move needs" : "moves need"} a closer look.`;
   }
 
   function renderDebrief(stats) {
@@ -590,14 +726,15 @@ export function initLiveCases({
     }
 
     const netUsd = state.feed?.netDeltaSinceSnapshotUsd || "+0.000000";
-    const shareText = `I just inspected ${stats.total} live Solana mainnet vault ${stats.total === 1 ? "move" : "moves"} on Percolator Watch (${stats.correct}/${stats.total} matched on-chain invariants, net vault change ${fmtUsdGrouped(netUsd)} USDC). Read-only, no wallet:\nhttps://beautyofhelin.github.io/percolator-watch/#live-cases`;
+    const shareText = `I made a call on ${stats.total} real Solana mainnet vault ${stats.total === 1 ? "move" : "moves"} on Percolator Watch (${stats.correct}/${stats.total} matched on-chain invariants, net vault change ${fmtUsdGrouped(netUsd)} USDC). Read-only, no wallet:\nhttps://beautyofhelin.github.io/percolator-watch/#live-cases`;
     const xUrl = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}`;
 
     debriefEl.hidden = false;
     debriefEl.innerHTML = `
       <div class="lc-debrief-copy">
-        <strong>All ${stats.total} live ${stats.total === 1 ? "case" : "cases"} inspected!</strong>
-        <span>Matched on-chain invariants on <strong class="mono">${stats.correct}/${stats.total}</strong> real moves · Stations checked: <strong class="mono">${stats.totalChecks}/${stats.total * 4}</strong> · Net vault flow: <strong class="mono">${esc(fmtUsdGrouped(netUsd))} USDC</strong>.</span>
+        <strong>All ${stats.total} live ${stats.total === 1 ? "case" : "cases"} judged!</strong>
+        <span>Your calls matched the automated checks on <strong class="mono">${stats.correct}/${stats.total}</strong> real moves · Stations checked: <strong class="mono">${stats.totalChecks}/${stats.total * 4}</strong> · Net vault flow: <strong class="mono">${esc(fmtUsdGrouped(netUsd))} USDC</strong>.</span>
+        <span class="lc-flow-summary">${flowSummary()}</span>
       </div>
       <div class="lc-debrief-actions">
         <a class="btn btn-primary btn-chip" href="${esc(xUrl)}" target="_blank" rel="noopener">Share Live Watch to X</a>
@@ -609,15 +746,39 @@ export function initLiveCases({
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
         state.judgments = {};
-        safeSaveJudgments(state.judgments);
+        state.inspectedBySig = {};
+        state.filter = "all";
+        state.selectedIdx = 0;
+        state.activeTab = "receipt";
+        saveJudgments();
         render();
+        goToCase(0);
       });
     }
   }
 
-  function render() {
+  function renderContents() {
     const feedStatus = evaluateFeedStatus(state.feed, Date.now());
     updateGlobalBadges(feedStatus);
+    if (state.loading) {
+      if ($("lc-status-label")) $("lc-status-label").textContent = "LOADING FEED";
+      if ($("lc-status-dot")) $("lc-status-dot").dataset.state = "empty";
+      if ($("nav-live-pill")) $("nav-live-pill").hidden = true;
+      if ($("hero-live-badge")) {
+        $("hero-live-badge").textContent = "LOADING";
+        $("hero-live-btn").dataset.liveState = "empty";
+      }
+      if ($("lc-last-checked")) $("lc-last-checked").textContent = "Loading the published feed…";
+      if ($("lc-reconciled-summary")) $("lc-reconciled-summary").textContent = "";
+      if ($("lc-progress-pill")) $("lc-progress-pill").textContent = "Loading live cases…";
+      if ($("lc-alert-banner")) $("lc-alert-banner").hidden = true;
+      if ($("lc-workspace")) $("lc-workspace").hidden = true;
+      if ($("lc-empty-state")) {
+        $("lc-empty-state").hidden = false;
+        $("lc-empty-state").innerHTML = "<h3>Loading live vault cases…</h3>";
+      }
+      return;
+    }
 
     const statusDot = $("lc-status-dot");
     const statusLabel = $("lc-status-label");
@@ -641,7 +802,7 @@ export function initLiveCases({
 
     if (lastCheckedEl) {
       lastCheckedEl.textContent = feedStatus.lastCheckedUtc
-        ? `Last checked ${feedStatus.ageLabel} (${fmtUtcShort(feedStatus.lastCheckedUtc)})`
+        ? `Feed published ${feedStatus.ageLabel} (${fmtUtcShort(feedStatus.lastCheckedUtc)})`
         : "Last checked: unavailable";
     }
 
@@ -667,7 +828,7 @@ export function initLiveCases({
     } else if (feedStatus.isStale) {
       alerts.push({
         kind: "stale",
-        text: `Feed staleness warning: the automated 15-minute mainnet sync last ran ${feedStatus.ageLabel}. Existing cases below are still real Solana transactions, and you can verify the latest vault state directly on Solana Explorer.`,
+        text: `Feed staleness warning: the published feed was last updated ${feedStatus.ageLabel}. Existing cases below are still real Solana transactions, and you can verify the latest vault state directly on Solana Explorer.`,
       });
     }
     if (
@@ -679,6 +840,18 @@ export function initLiveCases({
       alerts.push({
         kind: "info",
         text: `New on-chain move detected by live RPC (${rpcUsd} USDC vs feed ${fmtUsdGrouped(state.feed.liveBalanceUsd)} USDC). It will appear as a playable live case on the next 15-minute sync.`,
+      });
+    }
+    if (state.feed && state.feed.reconciledToLive === false && feedStatus.state !== "error") {
+      alerts.push({
+        kind: "stale",
+        text: "The recorded cases don't yet add up to the vault balance in this feed. Check the latest transaction on Solana Explorer; the next sync will try to catch up.",
+      });
+    }
+    if (refreshError && state.feed) {
+      alerts.push({
+        kind: "stale",
+        text: "Couldn't refresh the feed. You're still seeing the previously loaded real transactions. Try Refresh feed again.",
       });
     }
     if (!state.storageAvailable) {
@@ -722,8 +895,7 @@ export function initLiveCases({
             retryBtn.disabled = true;
             retryBtn.textContent = "Reloading…";
             const fresh = await onReloadFeed();
-            state.feed = fresh;
-            render();
+            applyFeed(fresh);
           });
         }
       }
@@ -739,7 +911,15 @@ export function initLiveCases({
     const queueEl = $("lc-queue-list");
     const selected = getSelectedCase();
     if (queueEl) {
+      const filters = $("lc-filters");
+      if (filters) {
+        filters.querySelectorAll("[data-lc-filter]").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.lcFilter === state.filter));
+        });
+      }
       queueEl.innerHTML = ordered.map((c, idx) => {
+        // Keep the current result visible after judging under the unjudged filter.
+        if (!matchesFilter(c) && !(state.filter === "unjudged" && idx === state.selectedIdx)) return "";
         const j = state.judgments[c.signature];
         const isSelected = idx === state.selectedIdx;
         const badgeCls = j ? (j.verdict === c.expectedVerdict ? "lc-q-ok" : "lc-q-diff") : "lc-q-new";
@@ -761,13 +941,25 @@ export function initLiveCases({
           </button>
         `;
       }).join("");
+      if (!queueEl.querySelector(".lc-queue-item")) {
+        queueEl.innerHTML = '<p class="lc-filter-empty">No cases match this filter. The case on the right is still open.</p>';
+        if (window.matchMedia("(max-width: 860px)").matches) {
+          queueEl.innerHTML = '<p class="lc-filter-empty">No cases match this filter.</p>';
+        }
+      }
 
       queueEl.querySelectorAll(".lc-queue-item").forEach((btn) => {
+        const idx = Number(btn.dataset.idx);
+        btn.dataset.sig = ordered[idx].signature;
         btn.addEventListener("click", () => {
           if (sound) sound.playTick();
-          state.selectedIdx = Number(btn.dataset.idx);
-          state.activeTab = "receipt";
-          render();
+          if (window.matchMedia("(max-width: 860px)").matches) {
+            goToCase(idx);
+          } else {
+            if (ordered[idx].signature !== getSelectedCase()?.signature) state.activeTab = "receipt";
+            state.selectedIdx = idx;
+            render();
+          }
         });
       });
     }
@@ -791,6 +983,20 @@ export function initLiveCases({
 
       renderEvidencePanel(selected);
       renderVerdictArea(selected);
+      const navIndices = ordered.map((c, idx) => idx).filter((idx) => matchesFilter(ordered[idx]) || idx === state.selectedIdx);
+      const pos = navIndices.indexOf(state.selectedIdx);
+      const prev = $("lc-prev-case");
+      const next = $("lc-next-case");
+      if (prev) {
+        prev.disabled = pos <= 0;
+        prev.dataset.target = String(navIndices[pos - 1] ?? "");
+      }
+      if (next) {
+        next.disabled = pos < 0 || pos >= navIndices.length - 1;
+        next.dataset.target = String(navIndices[pos + 1] ?? "");
+      }
+      const count = $("lc-case-position");
+      if (count) count.textContent = (pos + 1) + " of " + navIndices.length;
     }
 
     const orderBtn = $("lc-sort-btn");
@@ -801,20 +1007,98 @@ export function initLiveCases({
     renderDebrief(stats);
   }
 
+
+  let lastQueueKey = null;
+
+  function render() {
+    const active = document.activeElement;
+    let restore = null;
+    if (active && active !== root && root.contains(active)) {
+      if (active.id) restore = () => $(active.id);
+      else if (active.matches(".lc-queue-item")) {
+        const sig = active.dataset.sig;
+        restore = () => [...root.querySelectorAll(".lc-queue-item")].find(b => b.dataset.sig === sig);
+      } else if (active.matches(".lc-sp-dot")) {
+        const sig = active.dataset.sig;
+        restore = () => [...root.querySelectorAll(".lc-sp-dot")].find(b => b.dataset.sig === sig);
+      }
+    }
+    const q = $("lc-queue-list");
+    const left = q ? q.scrollLeft : 0;
+    const top = q ? q.scrollTop : 0;
+    const oldStage = root.querySelector(".lc-sp-stage");
+    const chartLeft = oldStage ? oldStage.scrollLeft : 0;
+
+    renderContents();
+
+    const selected = getSelectedCase();
+    const sig = selected ? selected.signature : null;
+    if (sig !== renderedSig) {
+      transitionAt = performance.now();
+      renderedSig = sig;
+    }
+    if (q) {
+      q.scrollTo({ left, top, behavior: "instant" });
+      const key = [sig, state.newestFirst, state.filter, state.loading].join(":");
+      if (key !== lastQueueKey) {
+        const item = q.querySelector(".lc-queue-item.is-selected");
+        if (item) {
+          const qr = q.getBoundingClientRect();
+          const ir = item.getBoundingClientRect();
+          if (ir.left < qr.left - 1) q.scrollTo({ left: q.scrollLeft + ir.left - qr.left, behavior: "instant" });
+          else if (ir.right > qr.right + 1) q.scrollTo({ left: q.scrollLeft + ir.right - qr.right, behavior: "instant" });
+          if (ir.top < qr.top - 1) q.scrollTop += ir.top - qr.top;
+          else if (ir.bottom > qr.bottom + 1) q.scrollTop += ir.bottom - qr.bottom;
+        }
+        if (!state.loading && selected && q.getClientRects().length) lastQueueKey = key;
+      }
+    }
+    const stage = root.querySelector(".lc-sp-stage");
+    if (stage) {
+      stage.scrollLeft = chartLeft;
+      const dot = stage.querySelector(".lc-sp-dot.is-selected");
+      if (dot && stage.scrollWidth > stage.clientWidth + 1) {
+        const sr = stage.getBoundingClientRect(), dr = dot.getBoundingClientRect();
+        if (dr.left < sr.left + 8 || dr.right > sr.right - 8) {
+          stage.scrollLeft += dr.left - sr.left - stage.clientWidth / 2;
+        }
+      }
+    }
+    if (restore) {
+      let target = restore();
+      if (!target || !target.getClientRects().length || target.disabled) {
+        target = $("lc-case-title");
+        if (target) target.setAttribute("tabindex", "-1");
+      }
+      if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+    }
+  }
+
   function submitVerdict(verdict) {
     const c = getSelectedCase();
-    if (!c) return;
+    if (!c || state.judgments[c.signature]) return;
+    if (!["normal", "suspicious", "unknown"].includes(verdict)) return;
+    if (performance.now() - transitionAt < 300) return;
     state.judgments[c.signature] = {
       verdict,
       inspectedCount: Math.max(1, getInspectedCount(c.signature)),
       at: new Date().toISOString(),
     };
-    safeSaveJudgments(state.judgments);
+    saveJudgments();
     if (sound) {
       if (verdict === c.expectedVerdict) sound.playCorrect();
       else sound.playWrong();
     }
     render();
+    const next = $("lc-next-unjudged-btn") || $("lc-see-debrief-btn");
+    if (next) next.focus({ preventScroll: true });
+    const reveal = $("lc-verdict-reveal");
+    if (reveal) {
+      const r = reveal.getBoundingClientRect();
+      if (r.top < visibleTop() || r.top > window.innerHeight - 100 || r.bottom > window.innerHeight) {
+        bringIntoView(reveal, { alignStart: true });
+      }
+    }
   }
 
   root.querySelectorAll(".lc-tab").forEach((btn) => {
@@ -834,9 +1118,46 @@ export function initLiveCases({
   if (sortBtn) {
     sortBtn.addEventListener("click", () => {
       if (sound) sound.playTick();
+      const selected = getSelectedCase();
       state.newestFirst = !state.newestFirst;
-      state.selectedIdx = 0;
+      state.selectedIdx = selected ? Math.max(0, getOrderedCases().findIndex(c => c.signature === selected.signature)) : 0;
       render();
+    });
+  }
+
+  $("lc-filters")?.querySelectorAll("[data-lc-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.filter = btn.dataset.lcFilter;
+      const ordered = getOrderedCases();
+      const selected = getSelectedCase();
+      if (selected && !matchesFilter(selected)) {
+        const idx = ordered.findIndex(matchesFilter);
+        if (idx >= 0) {
+          state.selectedIdx = idx;
+          state.activeTab = "receipt";
+        }
+      }
+      render();
+    });
+  });
+
+  for (const id of ["lc-prev-case", "lc-next-case"]) {
+    const btn = $(id);
+    btn?.addEventListener("click", () => {
+      if (btn.disabled || btn.dataset.target === "") return;
+      const idx = Number(btn.dataset.target);
+      if (!Number.isInteger(idx)) return;
+      if (sound) sound.playTick();
+      if (getOrderedCases()[idx]?.signature !== getSelectedCase()?.signature) state.activeTab = "receipt";
+      state.selectedIdx = idx;
+      render();
+      if (btn.disabled) {
+        const title = $("lc-case-title");
+        title.setAttribute("tabindex", "-1");
+        title.focus({ preventScroll: true });
+      } else {
+        btn.focus({ preventScroll: true });
+      }
     });
   }
 
@@ -849,95 +1170,171 @@ export function initLiveCases({
         clearTimeout(refreshResetTimer);
         refreshResetTimer = null;
       }
+      const hadFocus = document.activeElement === refreshBtn;
       refreshBtn.disabled = true;
       refreshBtn.textContent = "Checking…";
+      const before = new Set((state.feed?.cases || []).map(c => c.signature));
       const fresh = await onReloadFeed();
       if (fresh) {
-        state.feed = fresh;
-        refreshBtn.textContent = "Up to date";
+        const added = fresh.cases.filter(c => !before.has(c.signature)).length;
+        applyFeed(fresh);
+        refreshBtn.textContent = added ? (added === 1 ? "1 new case" : added + " new cases") : "Feed reloaded";
       } else {
-        refreshBtn.textContent = "Retry failed";
+        state.loading = false;
+        refreshError = Boolean(state.feed);
+        refreshBtn.textContent = "Refresh failed";
+        render();
       }
       refreshBtn.disabled = false;
-      render();
+      if (hadFocus && document.activeElement === document.body) refreshBtn.focus({ preventScroll: true });
       refreshResetTimer = setTimeout(() => {
         refreshBtn.textContent = "Refresh feed";
         refreshResetTimer = null;
-      }, fresh ? 1200 : 1800);
+      }, 1800);
     });
   }
 
-  // Global keyboard handler when Live Cases is visible in viewport and Night Guard shift is not active
+  // Keyboard controls apply when the Live Cases section is in use.
   window.addEventListener("keydown", (e) => {
-    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
-    if (tag === "input" || tag === "textarea" || tag === "select") return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-    const dialog = document.getElementById("howto-dialog");
-    if (dialog && dialog.open) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    const target = e.target instanceof Element ? e.target : null;
+    const tag = target ? target.tagName.toLowerCase() : "";
+    if (target && (target.closest("input, textarea, select, [contenteditable='true']"))) return;
+    if (document.querySelector("dialog[open]")) return;
 
     const guardActive = document.getElementById("guard-active");
     if (guardActive && !guardActive.hidden) return;
-
-    const replayCanvas = document.getElementById("replay-canvas");
-    if (replayCanvas && document.activeElement === replayCanvas) return;
+    if (document.body.classList.contains("shift-locked")) return;
 
     const focusedInside = root.contains(document.activeElement);
-    if (!focusedInside && !isSectionInViewport(root)) return;
+    if (!focusedInside) {
+      if (!isSectionInViewport(root)) return;
+      // Leave controls elsewhere on the page to their normal keyboard behavior.
+      if (target && target.closest("a, button, summary, canvas, [role='slider'], [tabindex]") && !root.contains(target)) return;
+    }
 
     const ordered = getOrderedCases();
-    if (ordered.length === 0) return;
+    if (ordered.length === 0 || state.loading) return;
 
     const k = e.key.toLowerCase();
-    if (k === "q") { e.preventDefault(); state.activeTab = "receipt"; renderEvidencePanel(getSelectedCase()); }
-    else if (k === "w") { e.preventDefault(); state.activeTab = "program"; renderEvidencePanel(getSelectedCase()); }
-    else if (k === "e") { e.preventDefault(); state.activeTab = "chain"; renderEvidencePanel(getSelectedCase()); }
-    else if (k === "r") { e.preventDefault(); state.activeTab = "lean"; renderEvidencePanel(getSelectedCase()); }
-    else if (k === "1" || k === "2" || k === "3") {
+    const tabs = { q: "receipt", w: "program", e: "chain", r: "lean" };
+    if (tabs[k]) {
+      e.preventDefault();
+      state.activeTab = tabs[k];
+      renderEvidencePanel(getSelectedCase());
+    } else if (k === "1" || k === "2" || k === "3") {
       const c = getSelectedCase();
       if (c && !state.judgments[c.signature]) {
         e.preventDefault();
-        submitVerdict(k === "1" ? "normal" : k === "2" ? "suspicious" : "unknown");
+        if (!e.repeat) submitVerdict(k === "1" ? "normal" : k === "2" ? "suspicious" : "unknown");
       }
-    } else if (e.key === "Enter" && !e.repeat) {
+    } else if (e.key === "Enter") {
       const c = getSelectedCase();
-      const insideActiveControl = (tag === "a" || tag === "button") && root.contains(e.target) && e.target.id !== "lc-next-unjudged-btn";
+      const isControl = target && target.closest("a, button, summary");
+      if (e.repeat && target && target.id === "lc-next-unjudged-btn") {
+        e.preventDefault();
+        return;
+      }
+      const insideActiveControl = isControl && target.id !== "lc-next-unjudged-btn";
       if (c && state.judgments[c.signature] && !insideActiveControl) {
-        const nextUnjudgedIdx = ordered.findIndex((item) => !state.judgments[item.signature]);
-        if (nextUnjudgedIdx !== -1) {
+        const nextIdx = findNextUnjudged();
+        if (nextIdx !== -1) {
           e.preventDefault();
-          if (sound) sound.playTick();
-          state.selectedIdx = nextUnjudgedIdx;
-          state.activeTab = "receipt";
-          render();
+          if (!e.repeat) {
+            if (sound) sound.playTick();
+            goToCase(nextIdx);
+          }
         }
       }
-    } else if (e.key === "ArrowDown" || k === "j") {
-      if (focusedInside || k === "j") {
-        e.preventDefault();
-        state.selectedIdx = (state.selectedIdx + 1) % ordered.length;
-        state.activeTab = "receipt";
-        render();
+    } else if (e.key === "ArrowDown" || k === "j" || e.key === "ArrowUp" || k === "k") {
+      if (!focusedInside && (e.key === "ArrowDown" || e.key === "ArrowUp")) return;
+      const direction = (e.key === "ArrowDown" || k === "j") ? 1 : -1;
+      const indices = ordered.map((c, idx) => idx).filter(idx => matchesFilter(ordered[idx]) || idx === state.selectedIdx);
+      if (!indices.length) return;
+      e.preventDefault();
+      const pos = indices.indexOf(state.selectedIdx);
+      const idx = indices[(pos + direction + indices.length) % indices.length];
+      if (ordered[idx].signature === getSelectedCase()?.signature) return;
+      const wasQueue = document.activeElement?.classList.contains("lc-queue-item");
+      const wasDot = document.activeElement?.classList.contains("lc-sp-dot");
+      state.selectedIdx = idx;
+      state.activeTab = "receipt";
+      render();
+      let focusTarget = null;
+      if (wasQueue) focusTarget = root.querySelector(".lc-queue-item.is-selected");
+      if (wasDot) focusTarget = root.querySelector(".lc-sp-dot.is-selected");
+      if (focusTarget) focusTarget.focus({ preventScroll: true });
+      else if (focusedInside) {
+        const title = $("lc-case-title");
+        title.setAttribute("tabindex", "-1");
+        title.focus({ preventScroll: true });
       }
-    } else if (e.key === "ArrowUp" || k === "k") {
-      if (focusedInside || k === "k") {
-        e.preventDefault();
-        state.selectedIdx = (state.selectedIdx - 1 + ordered.length) % ordered.length;
-        state.activeTab = "receipt";
-        render();
+      const title = $("lc-case-title");
+      const r = title.getBoundingClientRect();
+      if (r.top < visibleTop() || r.bottom > window.innerHeight) {
+        bringIntoView(root.querySelector(".lc-desk"), { alignStart: true });
       }
     }
   });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key !== STORAGE_KEY && e.key !== null) return;
+    try {
+      state.judgments = e.key === null ? {} : cleanJudgments(JSON.parse(e.newValue || "{}"));
+      render();
+    } catch {
+      // Ignore malformed data written by another tab.
+    }
+  });
+
+  if (onReloadFeed) {
+    let lastAuto = Date.now();
+    let autoPending = false;
+    const autoRefresh = async () => {
+      if (document.hidden || state.loading || autoPending || Date.now() - lastAuto < 120000) return;
+      autoPending = true;
+      lastAuto = Date.now();
+      try {
+        const fresh = await onReloadFeed();
+        if (fresh && JSON.stringify(fresh) !== JSON.stringify(state.feed)) {
+          applyFeed(fresh);
+        } else {
+          // Update the displayed age without rebuilding controls under the user's pointer.
+          updateFreshness(fresh);
+        }
+      } finally {
+        autoPending = false;
+      }
+    };
+    window.setInterval(autoRefresh, 120000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) autoRefresh();
+    });
+  }
+
+  function updateFreshness(fresh) {
+    const feedStatus = evaluateFeedStatus(state.feed, Date.now());
+    const label = $("lc-status-label");
+    const expected = state.feed ? (feedStatus.isStale ? "FEED STALE" : null) : null;
+    if (expected && label && label.textContent !== expected) {
+      render();
+      return;
+    }
+    if ($("lc-last-checked") && feedStatus.lastCheckedUtc) {
+      $("lc-last-checked").textContent = "Feed published " + feedStatus.ageLabel + " (" + fmtUtcShort(feedStatus.lastCheckedUtc) + ")";
+    }
+  }
 
   render();
 
   return {
     setFeed(nextFeed) {
-      state.feed = nextFeed;
-      render();
+      applyFeed(nextFeed);
     },
     setLiveRpcBalance(micro) {
-      state.liveRpcBalanceMicro = micro != null ? String(micro) : null;
+      const next = micro != null ? String(micro) : null;
+      if (state.liveRpcBalanceMicro === next) return;
+      state.liveRpcBalanceMicro = next;
       render();
     },
     render,
