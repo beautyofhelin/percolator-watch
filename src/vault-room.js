@@ -1063,53 +1063,64 @@ export class VaultRoomStage {
     const isWide = aspect > 1.75;
 
     if (this.camera) {
-      this.camera.fov = isPortrait ? 52 : isWide ? 41 : 45;
+      this.camera.fov = isPortrait ? 56 : isWide ? 41 : 45;
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
 
-    // Portrait phone layout: tighter closer framing removes the empty black desk front and makes all 4 stations larger & fully visible
-    const deskZ = isPortrait ? 2.38 : 2.55;
+    // Deliberate Portrait Composition (390x844 & 360x640):
+    // - Upper band: Clerestory window, skyline, vault door & clock
+    // - Mid band: Chain Log (left) & Tank Scale (right) scaled slightly for zero edge clipping
+    // - Center focal lane: Delivery Robot holding cash cleanly between upper & lower stations
+    // - Lower desk band: Badge (left) & Receipt (right) large, separate, zero overlap
+    const deskZ = isPortrait ? 2.48 : 2.55;
     if (this.deskGroup) this.deskGroup.position.z = deskZ;
-    const sideX = isPortrait ? 1.24 : 2.55;
+
+    const sideX = isPortrait ? 1.12 : 2.55;
     if (this.monitorGroup && this.scaleGroup) {
-      this.monitorGroup.position.x = -sideX;
-      this.scaleGroup.position.x = isPortrait ? 1.32 : sideX;
+      this.monitorGroup.position.x = isPortrait ? -1.04 : -sideX;
+      this.monitorGroup.scale.setScalar(isPortrait ? 0.78 : 1.0);
+      this.scaleGroup.position.x = isPortrait ? 1.14 : sideX;
+      this.scaleGroup.scale.setScalar(isPortrait ? 0.86 : 1.0);
     }
     if (this.badgeGroup && this.receiptGroup) {
-      this.badgeGroup.position.x = isPortrait ? -0.68 : -1.04;
-      this.receiptGroup.position.x = isPortrait ? 0.68 : 0.96;
+      this.badgeGroup.position.x = isPortrait ? -0.78 : -1.04;
+      this.badgeGroup.position.z = isPortrait ? 0.14 : 0.0;
+      this.receiptGroup.position.x = isPortrait ? 0.78 : 0.96;
+      this.receiptGroup.position.z = isPortrait ? 0.14 : 0.0;
     }
 
     const st = this.selectedStation;
-    const rx = isPortrait ? 0.68 : 0.96;
-    const bx = isPortrait ? -0.68 : -1.04;
+    const rx = isPortrait ? 0.78 : 0.96;
+    const bx = isPortrait ? -0.78 : -1.04;
+    const rz = deskZ + (isPortrait ? 0.14 : 0.0);
     if (st === STATIONS.RECEIPT) {
-      this.camTargetPos.set(rx + 0.02, 2.18, deskZ + (isPortrait ? 1.48 : 1.32));
-      this.camTargetLook.set(rx, 1.24, deskZ - 0.02);
-      this.flashTarget.set(rx, 1.24, deskZ);
+      this.camTargetPos.set(rx + 0.02, 2.18, rz + (isPortrait ? 1.48 : 1.32));
+      this.camTargetLook.set(rx, 1.24, rz - 0.02);
+      this.flashTarget.set(rx, 1.24, rz);
     } else if (st === STATIONS.BADGE) {
-      this.camTargetPos.set(bx - 0.02, 2.10, deskZ + (isPortrait ? 1.48 : 1.26));
-      this.camTargetLook.set(bx, 1.30, deskZ - 0.02);
-      this.flashTarget.set(bx, 1.30, deskZ);
+      this.camTargetPos.set(bx - 0.02, 2.10, rz + (isPortrait ? 1.48 : 1.26));
+      this.camTargetLook.set(bx, 1.30, rz - 0.02);
+      this.flashTarget.set(bx, 1.30, rz);
     } else if (st === STATIONS.SCALE) {
-      // Positioned cleanly IN FRONT of the desk (z = 1.42) so the Receipt clipboard NEVER overlaps the Tank Scale screen!
-      const sx = isPortrait ? 1.32 : sideX;
-      this.camTargetPos.set(sx - (isPortrait ? 0.58 : 0.68), isPortrait ? 1.58 : 1.52, isPortrait ? 1.82 : 1.65);
-      this.camTargetLook.set(sx - (isPortrait ? 0.20 : 0.06), 1.12, -0.68);
-      this.flashTarget.set(sx - (isPortrait ? 0.20 : 0.06), 1.12, -0.68);
+      // Positioned cleanly IN FRONT of the desk so the Receipt clipboard NEVER overlaps the Tank Scale screen
+      const sx = isPortrait ? 1.14 : sideX;
+      this.camTargetPos.set(sx - (isPortrait ? 0.56 : 0.68), isPortrait ? 1.56 : 1.52, isPortrait ? 1.86 : 1.65);
+      this.camTargetLook.set(sx - (isPortrait ? 0.18 : 0.06), 1.12, -0.68);
+      this.flashTarget.set(sx - (isPortrait ? 0.18 : 0.06), 1.12, -0.68);
     } else if (st === STATIONS.MONITOR) {
-      this.camTargetPos.set(-sideX + (isPortrait ? 0.42 : 0.85), 2.06, isPortrait ? 2.15 : 1.68);
-      this.camTargetLook.set(-sideX, 2.05, -1.15);
-      this.flashTarget.set(-sideX, 2.05, -1.05);
+      const mx = isPortrait ? -1.04 : -sideX;
+      this.camTargetPos.set(mx + (isPortrait ? 0.44 : 0.85), 2.02, isPortrait ? 2.12 : 1.68);
+      this.camTargetLook.set(mx, 2.00, -1.15);
+      this.flashTarget.set(mx, 2.00, -1.05);
     } else if (this.lightingMode === "sunrise") {
-      // Sunrise payoff: camera rises smoothly toward the clerestory window while keeping warm sunlight on the desk & floor in view
-      this.camTargetPos.set(isPortrait ? -0.15 : -0.25, isPortrait ? 2.75 : 2.76, isPortrait ? 5.65 : 5.60);
-      this.camTargetLook.set(isPortrait ? 0.25 : 0.35, isPortrait ? 2.18 : 2.28, -1.85);
+      // Share-worthy sunrise payoff: rising sun disc over skyline, golden shafts & sunlit floor/desk in one frame
+      this.camTargetPos.set(isPortrait ? -0.18 : -0.25, isPortrait ? 2.75 : 2.76, isPortrait ? 5.85 : 5.60);
+      this.camTargetLook.set(isPortrait ? 0.30 : 0.35, isPortrait ? 2.18 : 2.28, -1.85);
     } else {
-      // Overview framing: desk edge sits near bottom of frame (no empty black desk front on phone), all 4 stations + robot + clock + window clearly visible
-      this.camTargetPos.set(0, isPortrait ? 2.78 : 2.64, isPortrait ? 5.48 : 6.12);
-      this.camTargetLook.set(0, isPortrait ? 1.76 : 1.52, isPortrait ? -0.65 : -0.58);
+      // Overview framing: vault & window above, robot centered on chute, all 4 stations unclipped & separate below
+      this.camTargetPos.set(0, isPortrait ? 2.95 : 2.64, isPortrait ? 5.75 : 6.12);
+      this.camTargetLook.set(0, isPortrait ? 1.72 : 1.52, isPortrait ? -0.55 : -0.58);
     }
   }
 
@@ -1126,7 +1137,8 @@ export class VaultRoomStage {
       this.traySizeTier = absAmt >= 500 ? 3 : absAmt >= 50 ? 2 : absAmt >= 5 ? 1 : 0;
       this._rebuildCashBundles(this.traySizeTier);
 
-      const deskZNow = this.deskGroup ? this.deskGroup.position.z : 2.55;
+      const isPortNow = (this.width / Math.max(1, this.height)) < 0.85;
+      const deskZNow = (this.deskGroup ? this.deskGroup.position.z : 2.55) - (isPortNow ? 0.42 : 0.0);
       if (this.roomEvents) this.roomEvents.resetForNewCase(deskZNow);
       // Pre-move tank level slightly offset so player sees the tank respond to the movement
       const baseRatio = Math.max(0.18, Math.min(0.95, ((caseObj.beforeUsd ?? caseObj.scaleUsd ?? 8000)) / 11000));
@@ -1186,6 +1198,7 @@ export class VaultRoomStage {
   playConsequence({ verdict, expectedVerdict, correct, direction, onDone } = {}) {
     const deskZNow = this.deskGroup ? this.deskGroup.position.z : 2.55;
     this.selectedStation = null;
+    this._fastCamTimer = 0.65;
     this._updateCameraPreset();
     if (this.deliveryRobot) {
       this.deliveryRobot.setMode(verdict || "idle");
