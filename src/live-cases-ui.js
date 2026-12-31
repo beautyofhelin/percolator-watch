@@ -1046,8 +1046,10 @@ export function initLiveCases({
         if (item) {
           const qr = q.getBoundingClientRect();
           const ir = item.getBoundingClientRect();
-          if (ir.left < qr.left - 1) q.scrollTo({ left: q.scrollLeft + ir.left - qr.left, behavior: "instant" });
-          else if (ir.right > qr.right + 1) q.scrollTo({ left: q.scrollLeft + ir.right - qr.right, behavior: "instant" });
+          if (q.scrollWidth > q.clientWidth + 1 && (ir.left < qr.left - 1 || ir.right > qr.right + 1)) {
+            // Snap to the start of the selected card so the whole card stays visible.
+            q.scrollTo({ left: q.scrollLeft + ir.left - qr.left, behavior: "instant" });
+          }
           if (ir.top < qr.top - 1) q.scrollTop += ir.top - qr.top;
           else if (ir.bottom > qr.bottom + 1) q.scrollTop += ir.bottom - qr.bottom;
         }
@@ -1324,6 +1326,16 @@ export function initLiveCases({
     if ($("lc-last-checked") && feedStatus.lastCheckedUtc) {
       $("lc-last-checked").textContent = "Feed published " + feedStatus.ageLabel + " (" + fmtUtcShort(feedStatus.lastCheckedUtc) + ")";
     }
+  }
+
+  const syncScrollOffset = () => {
+    const bar = document.querySelector(".topbar");
+    if (bar) root.style.scrollMarginTop = (bar.getBoundingClientRect().height + 10) + "px";
+  };
+  syncScrollOffset();
+  if (window.ResizeObserver) {
+    const bar = document.querySelector(".topbar");
+    if (bar) new ResizeObserver(syncScrollOffset).observe(bar);
   }
 
   render();

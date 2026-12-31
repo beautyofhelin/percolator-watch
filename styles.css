@@ -3020,3 +3020,8 @@ html { scrollbar-gutter: auto; }
 @media (min-width: 721px) and (max-width: 840px) and (orientation: portrait) {
   .topbar .topbar-inner { min-height: 0; }
 }
+
+@media (max-width: 560px) {
+  .lc-meta-bar > span { overflow-wrap: normal; word-break: normal; }
+  .lc-meta-bar { gap: 6px; }
+}
