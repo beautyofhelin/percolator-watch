@@ -108,6 +108,46 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     securityGateGroup.add(bar);
   }
 
+
+  // Portrait lockdown gate surrounds the vault and blocks the conveyor without hiding the door.
+  const portraitGateGroup = new THREE.Group();
+  portraitGateGroup.position.set(0, 0, -2.35);
+  portraitGateGroup.visible = false;
+  scene.add(portraitGateGroup);
+  const wingMat = new THREE.MeshStandardMaterial({
+    color: 0x9aabb5, metalness: 0.55, roughness: 0.32, emissive: 0x25323a,
+  });
+  disposables.push(wingMat);
+  const addGatePart = (w, h, x, y, mat = wingMat, depth = 0.14) => {
+    const geo = new THREE.BoxGeometry(w, h, depth);
+    disposables.push(geo);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, 0);
+    mesh.castShadow = true;
+    portraitGateGroup.add(mesh);
+  };
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      addGatePart(i === 1 ? 0.10 : 0.15, 3.65, side * (1.56 + i * 0.21), 2.25);
+    }
+  }
+  for (let i = -5; i <= 5; i++) {
+    addGatePart(0.095, 0.78, i * 0.25, 0.88);
+  }
+  addGatePart(4.15, 0.17, 0, 4.12, steelDark, 0.22);
+  addGatePart(4.05, 0.075, 0, 4.12, gateStripeMat, 0.25);
+  addGatePart(4.15, 0.13, 0, 1.10, steelDark, 0.20);
+  addGatePart(4.05, 0.065, 0, 1.10, gateStripeMat, 0.23);
+  addGatePart(4.15, 0.12, 0, 0.43, steelDark, 0.20);
+  for (const side of [-1, 1]) {
+    addGatePart(0.60, 0.11, side * 1.77, 2.58, steelDark, 0.20);
+  }
+
+  // Allow the landscape barrier to sit lower while preserving its drop animation.
+  const gateOffsetGroup = new THREE.Group();
+  for (const child of [...securityGateGroup.children]) gateOffsetGroup.add(child);
+  securityGateGroup.add(gateOffsetGroup);
+
   // === 3. SEALED EVIDENCE HOLD HOOD (Lowers over cash bundle on Unknown verdict) ===
   const evidenceHoldGroup = new THREE.Group();
   const HOLD_OPEN_Y = 3.25;
@@ -295,7 +335,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
         const rest = roomProps.stampRestPos;
         const portraitStamp = stage.receiptGroup && stage.width / Math.max(1, stage.height) < 0.85;
         const target = portraitStamp
-          ? new THREE.Vector3(stage.receiptGroup.position.x, rest.y + 0.11, stage.receiptGroup.position.z + 0.14)
+          ? new THREE.Vector3(stage.receiptGroup.position.x + 0.88, rest.y + 0.48, stage.receiptGroup.position.z - 0.26)
           : new THREE.Vector3(0.96, rest.y + 0.02, 0.14);
         if (p < 0.22) {
           const k = easeInOutCubic(p / 0.22);
@@ -303,7 +343,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
           roomProps.stampGroup.position.y += Math.sin(k * Math.PI) * 0.28;
         } else if (p < 0.34) {
           roomProps.stampGroup.position.copy(target);
-          roomProps.stampGroup.position.y = rest.y - 0.008;
+          roomProps.stampGroup.position.y = portraitStamp ? target.y - 0.025 : rest.y - 0.008;
         } else if (p < 0.56) {
           const k = easeInOutCubic((p - 0.34) / 0.22);
           roomProps.stampGroup.position.lerpVectors(target, rest, k);
@@ -387,6 +427,9 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
   return {
     TRACK_Y,
     chuteGroup,
+    spurParts: [spurDeck, spurRim, spurLeg],
+    portraitGateGroup,
+    gateOffsetGroup,
     securityGateGroup,
     evidenceHoldGroup,
     resetForNewCase,

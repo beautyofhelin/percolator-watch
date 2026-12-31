@@ -1375,3 +1375,16 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
     white-space: nowrap;
   }
 }
+
+/* Portrait phones: keep the training notice on one readable line */
+.play-notice .notice-short { display: none; }
+@media (max-width: 720px) and (orientation: portrait) {
+  .guard-console.is-playing .play-notice .notice-full { display: none; }
+  .guard-console.is-playing .play-notice .notice-short { display: inline; }
+  .guard-console.is-playing .play-notice {
+    white-space: nowrap;
+    font-size: clamp(0.7rem, 3.2vw, 0.78rem);
+    padding: 4px 7px;
+    text-align: center;
+  }
+}
