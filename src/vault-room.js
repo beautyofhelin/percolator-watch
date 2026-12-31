@@ -10,6 +10,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { STATIONS } from "./guard.js";
 import { createRoomSkyWindow, drawSkyBackdrop } from "./room-sky.js";
 import { createRoomProps } from "./room-props.js";
+import { createRoomEvents } from "./room-events.js";
 
 function reducedMotionPreferred() {
   return typeof window !== "undefined" &&
@@ -109,7 +110,7 @@ function createProceduralTextures() {
   return { bumpTex, floorTex, wallTex };
 }
 
-function drawReceiptTexture(ctx, w, h, c, inspected) {
+function drawReceiptTexture(ctx, w, h, c, inspected, stampLabel = null) {
   ctx.fillStyle = "#f8f6ef";
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = "#c9c2b0";
@@ -152,6 +153,22 @@ function drawReceiptTexture(ctx, w, h, c, inspected) {
     ctx.font = "800 38px ui-monospace, Menlo, monospace";
     ctx.fillText(val, 30, y + 42);
     y += 96;
+  }
+  if (stampLabel) {
+    ctx.save();
+    ctx.translate(w * 0.54, h * 0.68);
+    ctx.rotate(-0.22);
+    const col = stampLabel === "CLEARED" ? "#047857" : stampLabel === "BLOCKED" ? "#b91c1c" : "#b45309";
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(6, Math.round(w * 0.016));
+    const bw = w * 0.58, bh = h * 0.14;
+    ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.fillStyle = col;
+    ctx.font = `900 ${Math.round(w * 0.11)}px ui-monospace, Menlo, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(stampLabel, 0, 2);
+    ctx.restore();
   }
 }
 
@@ -625,30 +642,24 @@ export class VaultRoomStage {
     this.alarmLight.position.set(0, 0.18, 0.35);
     alarmGroup.add(this.alarmLight);
 
-    // === 4. ROLLING CASH TRAY CART (Moves in & out by movement size) ===
+    // === 4. ELEVATED ARMORED CASH TRANSFER TRAY (Glides visibly across desk chute into vault) ===
     this.trayGroup = new THREE.Group();
-    this.trayGroup.position.set(0, 0.04, -2.0);
+    this.trayGroup.position.set(0, 1.065, 2.2);
     scene.add(this.trayGroup);
 
-    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.12, 1.05), steelDark);
-    cartDeck.position.y = 0.16;
+    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.055, 0.72), steelDark);
+    cartDeck.position.y = 0.04;
     cartDeck.castShadow = true;
     cartDeck.receiveShadow = true;
     this.trayGroup.add(cartDeck);
 
-    // Cart wheels
-    for (const wx of [-0.55, 0.55]) {
-      for (const wz of [-0.36, 0.36]) {
-        const wMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 14), steelBright);
-        wMesh.rotation.z = Math.PI / 2;
-        wMesh.position.set(wx, 0.1, wz);
-        this.trayGroup.add(wMesh);
-      }
-    }
+    const cartRim = new THREE.Mesh(new THREE.BoxGeometry(0.71, 0.025, 0.75), brassMat);
+    cartRim.position.y = 0.068;
+    this.trayGroup.add(cartRim);
 
-    // Cash bundle stack container (rebuilt by size tier)
+    // Cash bundle stack container (rebuilt by size tier, clearly visible on desktop & phone)
     this.cashStacks = new THREE.Group();
-    this.cashStacks.position.y = 0.22;
+    this.cashStacks.position.y = 0.08;
     this.trayGroup.add(this.cashStacks);
     this.cashBundleMat = new THREE.MeshStandardMaterial({
       color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.35, roughness: 0.55,
@@ -895,6 +906,7 @@ export class VaultRoomStage {
 
     // === 6. GROUNDED ARCHITECTURAL PROPS & DESK DETAILS ===
     this.roomProps = createRoomProps(scene, deskGroup, { steelDark, steelBright, brassMat });
+    this.roomEvents = createRoomEvents(scene, { steelDark, steelBright, brassMat, deskGroup });
 
     this._redrawAllTextures();
     this._updateCameraPreset();
@@ -905,16 +917,16 @@ export class VaultRoomStage {
     while (this.cashStacks.children.length > 0) {
       this.cashStacks.remove(this.cashStacks.children[0]);
     }
-    const counts = [1, 3, 6, 12][Math.max(0, Math.min(3, tier))] || 3;
-    const geo = new THREE.BoxGeometry(0.32, 0.12, 0.18);
-    const bandGeo = new THREE.BoxGeometry(0.08, 0.126, 0.186);
+    const counts = [1, 4, 9, 16][Math.max(0, Math.min(3, tier))] || 4;
+    const geo = new THREE.BoxGeometry(0.26, 0.085, 0.15);
+    const bandGeo = new THREE.BoxGeometry(0.065, 0.09, 0.156);
 
     for (let i = 0; i < counts; i++) {
-      const col = i % 3;
-      const row = Math.floor(i / 3) % 2;
-      const layer = Math.floor(i / 6);
+      const col = counts === 1 ? 0 : (i % 2) - 0.5;
+      const row = counts === 1 ? 0 : (Math.floor(i / 2) % 2) - 0.5;
+      const layer = Math.floor(i / 4);
       const bundle = new THREE.Mesh(geo, this.cashBundleMat);
-      bundle.position.set((col - 1) * 0.36, 0.06 + layer * 0.13, (row - 0.5) * 0.24);
+      bundle.position.set(col * 0.29, 0.044 + layer * 0.092, row * 0.22);
       bundle.castShadow = true;
       const band = new THREE.Mesh(bandGeo, this.cashBandMat);
       bundle.add(band);
@@ -927,7 +939,7 @@ export class VaultRoomStage {
     const c = this.caseObj;
 
     const rCtx = this.receiptCanvas.getContext("2d");
-    if (rCtx) drawReceiptTexture(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, this.inspected.has(STATIONS.RECEIPT));
+    if (rCtx) drawReceiptTexture(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, this.inspected.has(STATIONS.RECEIPT), this.roomEvents?.getState().stampLabel || null);
     this.receiptTex.needsUpdate = true;
 
     const bCtx = this.badgeCanvas.getContext("2d");
@@ -944,8 +956,10 @@ export class VaultRoomStage {
 
     // Update glass reserve liquid level proportional to balance
     if (this.liquidMesh && c) {
-      const ratio = Math.max(0.18, Math.min(0.95, (c.scaleUsd || 8000) / 11000));
-      const h = 2.15 * ratio;
+      const targetRatio = Math.max(0.18, Math.min(0.95, (c.scaleUsd || 8000) / 11000));
+      this.liquidTargetRatio = targetRatio;
+      if (typeof this.liquidCurrentRatio !== "number") this.liquidCurrentRatio = targetRatio;
+      const h = 2.15 * this.liquidCurrentRatio;
       this.liquidMesh.scale.y = h;
       this.liquidMesh.position.y = 0.45 + h / 2;
       if (c.vaultFrozen && this.inspected.has(STATIONS.SCALE)) {
@@ -1016,14 +1030,19 @@ export class VaultRoomStage {
       this.traySizeTier = absAmt >= 500 ? 3 : absAmt >= 50 ? 2 : absAmt >= 5 ? 1 : 0;
       this._rebuildCashBundles(this.traySizeTier);
 
-      // Door opens wide for delivery; cart rolls IN for deposits, OUT for withdrawals
-      this.doorTargetAngle = -0.82;
+      const deskZNow = this.deskGroup ? this.deskGroup.position.z : 2.55;
+      if (this.roomEvents) this.roomEvents.resetForNewCase(deskZNow);
+      // Pre-move tank level slightly offset so player sees the tank respond to the movement
+      const baseRatio = Math.max(0.18, Math.min(0.95, ((caseObj.beforeUsd ?? caseObj.scaleUsd ?? 8000)) / 11000));
+      this.liquidCurrentRatio = baseRatio;
+      // Door opens wide for delivery; money visibly arrives onto the center desk chute!
+      this.doorTargetAngle = -0.88;
       if (caseObj.direction === "in") {
-        this.trayZ = 1.35;
-        this.trayTargetZ = -1.65;
+        this.trayZ = deskZNow + 0.95;
+        this.trayTargetZ = deskZNow - 0.1;
       } else {
-        this.trayZ = -2.35;
-        this.trayTargetZ = 0.45;
+        this.trayZ = -2.65;
+        this.trayTargetZ = deskZNow - 0.1;
       }
     } else {
       this.doorTargetAngle = 0;
@@ -1066,6 +1085,41 @@ export class VaultRoomStage {
       this.shakeTime = reducedMotionPreferred() ? 0 : 0.45;
     }
     this.wake();
+  }
+
+  playConsequence({ verdict, correct, direction, onDone } = {}) {
+    const deskZNow = this.deskGroup ? this.deskGroup.position.z : 2.55;
+    this.selectedStation = null;
+    this._updateCameraPreset();
+    if (this.roomEvents) {
+      this.roomEvents.startConsequence({
+        verdict,
+        correct: Boolean(correct),
+        direction: direction || this.caseObj?.direction || "in",
+        deskZ: deskZNow,
+        reducedMotion: reducedMotionPreferred(),
+        onDone,
+      });
+    } else if (typeof onDone === "function") {
+      onDone();
+    }
+    if (!correct) {
+      this.shakeTime = reducedMotionPreferred() ? 0 : 0.48;
+      this.feedbackPulse = -1;
+    } else {
+      this.feedbackPulse = 1;
+    }
+    this._redrawAllTextures();
+    this.wake();
+  }
+
+  skipConsequence() {
+    if (this.roomEvents && this.roomEvents.skipConsequence()) {
+      this._redrawAllTextures();
+      this.wake();
+      return true;
+    }
+    return false;
   }
 
   setLightingMode(mode) {
@@ -1428,6 +1482,27 @@ export class VaultRoomStage {
       const caseInHour = this.caseObj ? ((this.caseObj.caseNum - 1) % 4) / 4 : 0;
       this.roomProps.update({ hour, sunriseMix: s, blackoutMix: b, caseProgress: caseInHour });
     }
+    if (this.roomEvents) {
+      const evState = this.roomEvents.update(dt, { stage: this, roomProps: this.roomProps });
+      if (this.roomEvents.isAnimating()) moving = true;
+      if (evState.wheelSpinBoost > 0 && this.doorWheel) {
+        this.doorWheel.rotation.z += dt * 7.5 * evState.wheelSpinBoost;
+        moving = true;
+      }
+      if (evState.wrongJolt > 0) {
+        this.shakeTime = Math.max(this.shakeTime, evState.wrongJolt * 0.25);
+        moving = true;
+      }
+    }
+    if (this.liquidMesh && typeof this.liquidTargetRatio === "number" && typeof this.liquidCurrentRatio === "number") {
+      if (Math.abs(this.liquidTargetRatio - this.liquidCurrentRatio) > 0.001) {
+        this.liquidCurrentRatio += (this.liquidTargetRatio - this.liquidCurrentRatio) * Math.min(1, dt * 3.8);
+        const lh = 2.15 * this.liquidCurrentRatio;
+        this.liquidMesh.scale.y = lh;
+        this.liquidMesh.position.y = 0.45 + lh / 2;
+        moving = true;
+      }
+    }
     if (this.vaultRimLight) {
       if (b > 0.35) {
         this.vaultRimLight.color.setHex(0x991b1b);
@@ -1495,7 +1570,7 @@ export class VaultRoomStage {
 
     // Alarm lamp & arch glow
     if (this.alarmDomeMat && this.alarmLight && this.archGlowMat) {
-      if (this.alarmMode === "alarm") {
+      if (this.alarmMode === "alarm" || this.alarmMode === "bad") {
         const pulse = 0.5 + 0.5 * Math.sin(t * 10);
         this.alarmDomeMat.color.setHex(0xef4444);
         this.alarmDomeMat.emissive.setHex(0xef4444);
@@ -1504,6 +1579,16 @@ export class VaultRoomStage {
         this.alarmLight.intensity = 4 + pulse * 10;
         this.archGlowMat.color.setHex(0xef4444);
         this.archGlowMat.emissive.setHex(0xef4444);
+        moving = true;
+      } else if (this.alarmMode === "hold") {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+        this.alarmDomeMat.color.setHex(0xf59e0b);
+        this.alarmDomeMat.emissive.setHex(0xf59e0b);
+        this.alarmDomeMat.emissiveIntensity = 0.9 + pulse * 1.1;
+        this.alarmLight.color.setHex(0xf59e0b);
+        this.alarmLight.intensity = 3.2 + pulse * 3.5;
+        this.archGlowMat.color.setHex(0xf59e0b);
+        this.archGlowMat.emissive.setHex(0xf59e0b);
         moving = true;
       } else if (b > 0.35) {
         this.alarmDomeMat.color.setHex(0x991b1b);
