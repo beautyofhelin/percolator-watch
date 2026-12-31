@@ -333,7 +333,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       // 0..0.45: Stamp arcs from ink pad onto Receipt Clipboard (x=0.72, z=0.05) and returns
       if (roomProps?.stampGroup && roomProps?.stampRestPos) {
         const rest = roomProps.stampRestPos;
-        const portraitStamp = stage.receiptGroup && stage.width / Math.max(1, stage.height) < 0.85;
+        const portraitStamp = stage.receiptGroup && stage._isPortraitLayout();
         const target = portraitStamp
           ? new THREE.Vector3(stage.receiptGroup.position.x + 0.88, rest.y + 0.48, stage.receiptGroup.position.z - 0.26)
           : new THREE.Vector3(0.96, rest.y + 0.02, 0.14);

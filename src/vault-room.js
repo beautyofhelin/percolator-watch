@@ -1159,7 +1159,7 @@ export class VaultRoomStage {
   _redrawReceiptTexture() {
     const c = this.caseObj;
     const rCtx = this.receiptCanvas.getContext("2d");
-    const portrait = (this.width / Math.max(1, this.height)) < 0.85;
+    const portrait = this._isPortraitLayout();
     if (rCtx) {
       const stamp = this.roomEvents?.getState().stampLabel || null;
       const inspected = this.inspected.has(STATIONS.RECEIPT);
@@ -1215,9 +1215,16 @@ export class VaultRoomStage {
     }
   }
 
+  _isPortraitLayout() {
+    if ((this.width / Math.max(1, this.height)) < 0.85) return true;
+    // Short portrait phones give the room a wide canvas, but still need the phone layout.
+    return this.canvas?.id === "room-canvas" && typeof window !== "undefined" &&
+      window.innerWidth <= 480 && window.innerHeight > window.innerWidth;
+  }
+
   _updateCameraPreset() {
     const aspect = this.width / Math.max(1, this.height);
-    const isPortrait = aspect < 0.85;
+    const isPortrait = this._isPortraitLayout();
     const isWide = aspect > 1.75;
 
     if (this.camera) {
@@ -1350,7 +1357,8 @@ export class VaultRoomStage {
     const bz = deskZ + (isPortrait ? -0.38 : 0.0);
     if (st === STATIONS.RECEIPT) {
       if (isPortrait) {
-        const distance = Math.max(3.35, 0.76 / Math.max(0.4, aspect) * 3.35);
+        let distance = Math.max(3.35, 0.76 / Math.max(0.4, aspect) * 3.35);
+        if (aspect >= 0.85) distance = Math.max(distance, 4.65);
         const tilt = 0.65;
         this.camTargetPos.set(0, 1.98 + distance * Math.cos(tilt), rz + distance * Math.sin(tilt));
         this.camTargetLook.set(0, 1.98, rz);
@@ -1419,7 +1427,7 @@ export class VaultRoomStage {
       this.traySizeTier = absAmt >= 500 ? 3 : absAmt >= 50 ? 2 : absAmt >= 5 ? 1 : 0;
       this._rebuildCashBundles(this.traySizeTier);
 
-      const isPortNow = (this.width / Math.max(1, this.height)) < 0.85;
+      const isPortNow = this._isPortraitLayout();
       const deskZNow = (this.deskGroup ? this.deskGroup.position.z : 2.55) - (isPortNow ? 0.42 : 0.0);
       if (this.roomEvents) this.roomEvents.resetForNewCase(deskZNow);
       // Pre-move tank level slightly offset so player sees the tank respond to the movement
@@ -1463,7 +1471,7 @@ export class VaultRoomStage {
   focusOverview() {
     const wasReceipt = this.selectedStation === STATIONS.RECEIPT;
     this.selectedStation = null;
-    if (wasReceipt && (this.width / Math.max(1, this.height)) < 0.85) this._redrawReceiptTexture();
+    if (wasReceipt && this._isPortraitLayout()) this._redrawReceiptTexture();
     this.dragYaw = 0;
     this.dragPitch = 0;
     this._updateCameraPreset();
@@ -1489,7 +1497,7 @@ export class VaultRoomStage {
     this._fastCamTimer = 0;
     if (this.receiptUnfold) {
       this.receiptUnfold = 0;
-      if (this.receiptGroup && (this.width / Math.max(1, this.height)) < 0.85) {
+      if (this.receiptGroup && this._isPortraitLayout()) {
         this.receiptGroup.scale.set(3.30, 1, 1);
         this.receiptGroup.position.y = 1.31;
         this.receiptPaper.scale.set(1, 1, 1);
@@ -1860,7 +1868,7 @@ export class VaultRoomStage {
     if (this.doorPivot) this.doorPivot.rotation.y = this.doorAngle;
     if (this.doorWheel) this.doorWheel.rotation.z = this.wheelAngle;
 
-    const mobilePortrait = (this.width / Math.max(1, this.height)) < 0.85;
+    const mobilePortrait = this._isPortraitLayout();
     const mobileLandscape = !mobilePortrait && this.canvas?.id === "room-canvas" && typeof window !== "undefined" && window.innerHeight <= 440 && window.innerWidth >= 560;
     if (this.caseObj && (mobilePortrait || mobileLandscape)) {
       // Keep deliveries in front of the raised vault and behind the wide portrait receipt.
@@ -1896,7 +1904,7 @@ export class VaultRoomStage {
       moving = true;
     }
     if (this.receiptGroup) {
-      const upright = (this.width / Math.max(1, this.height)) < 0.85;
+      const upright = this._isPortraitLayout();
       const restTilt = upright ? 0.55 : 0;
       const unfoldTarget = upright && this.selectedStation === STATIONS.RECEIPT ? 1 : 0;
       const unfoldNow = this.receiptUnfold || 0;
@@ -2034,14 +2042,14 @@ export class VaultRoomStage {
     if (this.roomEvents) {
       const evState = this.roomEvents.update(dt, { stage: this, roomProps: this.roomProps });
       const mobileFrame = this.canvas?.id === "room-canvas" &&
-        ((this.width / Math.max(1, this.height)) < 0.85 || window.innerHeight <= 440);
+        (this._isPortraitLayout() || window.innerHeight <= 440);
       if (mobileFrame && this.lightingMode === "sunrise" && !this.roomEvents.isAnimating()) {
         this.roomEvents.securityGateGroup.visible = false;
         this.roomEvents.evidenceHoldGroup.visible = false;
         this.alarmMode = "good";
       }
       {
-        const portrait = (this.width / Math.max(1, this.height)) < 0.85;
+        const portrait = this._isPortraitLayout();
         const landscape = !portrait && this.canvas?.id === "room-canvas" && window.innerHeight <= 440 && window.innerWidth >= 560;
         const events = this.roomEvents;
         const gate = events.securityGateGroup;
@@ -2149,7 +2157,7 @@ export class VaultRoomStage {
       const kB = beamBright(-0.92, 1.15, deskZNow);
       this.badgeCardMat.color.setRGB(kB, kB, kB);
     }
-    const portraitNow = (this.width / Math.max(1, this.height)) < 0.85;
+    const portraitNow = this._isPortraitLayout();
     if (this.scaleScreenMat) {
       const kS = portraitNow ? beamBright(sideXNow, 1.02, this.scaleGroup.position.z + 0.5) : beamBright(sideXNow, 0.9, -0.95);
       this.scaleScreenMat.color.setRGB(kS, kS, kS);
