@@ -8,6 +8,7 @@
 
 import * as THREE from "../vendor/three.module.min.js";
 import { STATIONS } from "./guard.js";
+import { createRoomSkyWindow, drawSkyBackdrop } from "./room-sky.js";
 
 function reducedMotionPreferred() {
   return typeof window !== "undefined" &&
@@ -603,8 +604,11 @@ export class VaultRoomStage {
     this.doorWheel.add(wheelHub);
 
     // === 3. ALARM LAMP (Above vault arch) ===
+    // === 2B. HIGH CLERESTORY WINDOW (Night sky, skyline & real sunrise) ===
+    this.roomSky = createRoomSkyWindow(scene, steelDark, steelBright);
+
     const alarmGroup = new THREE.Group();
-    alarmGroup.position.set(0, 3.88, -2.95);
+    alarmGroup.position.set(0, 3.36, -2.86);
     scene.add(alarmGroup);
 
     const alarmBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.16, 18), steelDark);
@@ -1404,7 +1408,16 @@ export class VaultRoomStage {
     }
     if (this.sunriseLight) {
       this.sunriseLight.color.setHex(0xffc966);
-      this.sunriseLight.intensity = s * 3.8;
+      this.sunriseLight.intensity = s * 4.5;
+    }
+    if (this.roomSky) {
+      const hour = this.caseObj?.hour || 1;
+      this.roomSky.update(dt, {
+        hour,
+        sunriseMix: s,
+        blackoutMix: b,
+        t,
+      });
     }
     if (this.vaultRimLight) {
       if (b > 0.35) {
