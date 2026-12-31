@@ -79,13 +79,14 @@ async function fetchSignaturesSince(vault, untilSig) {
     const opts = { limit: 100, until: untilSig };
     if (before) opts.before = before;
     const { result } = await rpcWithFallback("getSignaturesForAddress", [vault, opts]);
-    if (!Array.isArray(result) || result.length === 0) break;
+    if (!Array.isArray(result)) throw new Error("Invalid signature history returned by RPC");
+    if (result.length === 0) return all.reverse();
     all.push(...result);
-    if (result.length < 100) break;
+    if (result.length < 100) return all.reverse();
     before = result[result.length - 1].signature;
     await sleep(250);
   }
-  return all.reverse(); // oldest first
+  throw new Error("Too many vault transactions to read in one scan; existing feed preserved");
 }
 
 async function main() {
@@ -142,10 +143,27 @@ async function main() {
   const appendedCases = [];
   for (let i = 0; i < newSigs.length; i++) {
     const sigInfo = newSigs[i];
-    const { url, result: tx } = await rpcWithFallback("getTransaction", [
+    let { url, result: tx } = await rpcWithFallback("getTransaction", [
       sigInfo.signature,
       { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" },
     ]);
+    if (!tx || !tx.meta || !tx.transaction?.message) {
+      for (const fallback of RPCS.filter((candidate) => candidate !== url)) {
+        try {
+          const other = await rpcCall(fallback, "getTransaction", [
+            sigInfo.signature,
+            { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" },
+          ]);
+          if (other?.meta && other.transaction?.message) {
+            tx = other;
+            url = fallback;
+            break;
+          }
+        } catch {
+          // Keep the missing transaction pending if every RPC is unavailable.
+        }
+      }
+    }
     rpcSource = url;
 
     const decoded = classifyLiveTransaction(tx, sigInfo, {

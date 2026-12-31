@@ -27,17 +27,26 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Fetch post-snapshot vault movements
-        run: node scripts/live-cases.mjs
-
-      - name: Commit updated feed if changed
+      - name: Fetch and commit vault movements
         run: |
-          if git diff --quiet data/live-cases.json; then
-            echo "Feed unchanged."
-            exit 0
-          fi
           git config user.name "beautyofhelin"
           git config user.email "beautyofhelin@gmail.com"
-          git add data/live-cases.json
-          git commit -m "Update live vault feed"
-          git push origin HEAD:main
+          for attempt in 1 2 3 4; do
+            node scripts/live-cases.mjs
+            if git diff --quiet -- data/live-cases.json; then
+              echo "Feed unchanged."
+              exit 0
+            fi
+            node --test test/live-feed.test.mjs
+            git add data/live-cases.json
+            git commit -m "Update live vault feed"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push failed; refreshing from main before retrying."
+            sleep $((attempt * 3))
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          echo "Could not publish the live vault feed."
+          exit 1

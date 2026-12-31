@@ -491,6 +491,7 @@ export function shouldWriteFeed(existingFeed, nextFeed, nowMs = Date.now()) {
   if (!existingFeed || typeof existingFeed !== "object") return true;
   const stripVolatile = (f) => ({
     vault: f.vault,
+    lastScannedSignature: f.lastScannedSignature,
     snapshotAnchor: f.snapshotAnchor,
     liveBalanceMicro: f.liveBalanceMicro,
     reconciledToLive: f.reconciledToLive,
@@ -506,4 +507,27 @@ export function shouldWriteFeed(existingFeed, nextFeed, nowMs = Date.now()) {
     return true;
   }
   return false;
+}
+
+/** Accept a feed only when every case contains the fields the desk needs to render. */
+export function isUsableFeed(feed, vault = null) {
+  if (!feed || typeof feed !== "object" || feed.schemaVersion !== 1 || !Array.isArray(feed.cases)) return false;
+  if (vault && feed.vault !== vault) return false;
+  const integer = (v) => typeof v === "string" && /^-?\d+$/.test(v);
+  if (!feed.snapshotAnchor || !integer(feed.snapshotAnchor.balanceMicro) || !integer(feed.liveBalanceMicro)) return false;
+  const seen = new Set();
+  for (const c of feed.cases) {
+    if (!c || typeof c !== "object" || typeof c.signature !== "string" || !c.signature || seen.has(c.signature)) return false;
+    seen.add(c.signature);
+    for (const key of ["beforeMicro", "afterMicro", "deltaMicro"]) {
+      if (!integer(c[key])) return false;
+    }
+    if (c.prevBalanceMicro != null && !integer(c.prevBalanceMicro)) return false;
+    if (!c.invariants || typeof c.invariants !== "object") return false;
+    if (c.invariants.chainGapMicro != null && !integer(c.invariants.chainGapMicro)) return false;
+    if (!["normal", "suspicious", "unknown"].includes(c.expectedVerdict)) return false;
+    if (c.logTags != null && !Array.isArray(c.logTags)) return false;
+    if (c.unknownPrograms != null && !Array.isArray(c.unknownPrograms)) return false;
+  }
+  return true;
 }
