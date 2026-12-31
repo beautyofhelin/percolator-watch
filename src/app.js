@@ -361,7 +361,7 @@ function updatePlayHud() {
   const isGuide = Boolean(c && c.isTutorial);
 
   if (sh.finished && sh.won) {
-    $("hud-hour").textContent = narrow ? "06:00 Sunrise" : "06:00 AM · Sunrise — Shift Complete";
+    $("hud-hour").textContent = narrow ? "Dawn" : "06:00 AM · Sunrise — Shift Complete";
   } else {
     $("hud-hour").textContent = narrow
       ? (isGuide ? "Guide" : (c ? "H" + c.hour : "Done"))
@@ -655,8 +655,8 @@ function handleVerdict(verdict, timedOut = false) {
       correct: out.correct,
       direction: c.direction,
       onDone: isSunriseWin && !reduced ? () => {
-        // Hold briefly so the sunrise camera rise + light shafts play out (~2.8s total, skippable via Enter/tap)
-        setTimeout(() => { if (state.consequenceActive) finishConsequenceReveal(); }, 1350);
+        // Short sunrise beat so the room warms before showing the verdict & winning card button (always skippable)
+        setTimeout(() => { if (state.consequenceActive) finishConsequenceReveal(); }, 550);
       } : finishConsequenceReveal,
     });
   } else {
@@ -670,7 +670,7 @@ function handleVerdict(verdict, timedOut = false) {
       if (state.room) state.room.skipConsequence();
       finishConsequenceReveal();
     }
-  }, reduced ? 20 : (sh.finished && sh.won ? 2900 : 1650));
+  }, reduced ? 20 : (sh.finished && sh.won ? 2000 : 1650));
 
   if (out.timedOut) {
     $("feedback-verdict").textContent = `Time ran out — Expected ${out.expected.toUpperCase()} (-34% trust)`;
@@ -718,7 +718,8 @@ function handleVerdict(verdict, timedOut = false) {
     if (sh.won) {
       nextBtn.textContent = "View winning shift card →";
       const hourChip = $("hud-hour");
-      if (hourChip) hourChip.textContent = "06:00 AM · Sunrise — Shift Complete";
+      const isNarrow = typeof window !== "undefined" && window.innerWidth <= 520;
+      if (hourChip) hourChip.textContent = isNarrow ? "Dawn" : "06:00 AM · Sunrise — Shift Complete";
       const bBanner = $("blackout-banner");
       if (bBanner) bBanner.hidden = true;
       if (state.room) {
