@@ -213,7 +213,8 @@ function drawPortraitReceipt(ctx, w, h, c, inspected, stampLabel, ratio, detail 
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 82px system-ui, sans-serif";
+  const titleSize = Math.min(82, Math.floor((headerH - 12) * 0.82));
+  ctx.font = "900 " + titleSize + "px system-ui, sans-serif";
   ctx.fillText("RECEIPT", 48, 20 + (headerH - 12) / 2);
 
   const fit = (text, maxSize, maxWidth, weight = 900) => {
@@ -241,12 +242,15 @@ function drawPortraitReceipt(ctx, w, h, c, inspected, stampLabel, ratio, detail 
   }
 
   if (stampLabel) {
-    const col = stampLabel === "CLEARED" ? "#065f46" : stampLabel === "BLOCKED" ? "#991b1b" : "#92400e";
-    ctx.fillStyle = "#fff7e6";
-    ctx.fillRect(W - 450, 29, 420, headerH - 30);
+    const col = stampLabel === "CLEARED" ? "#003d2c" : stampLabel === "BLOCKED" ? "#5c080d" : "#502b00";
     ctx.fillStyle = col;
+    ctx.fillRect(W - 450, 27, 420, headerH - 26);
+    ctx.strokeStyle = "#fff8e7";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(W - 445, 32, 410, headerH - 36);
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
-    fit(stampLabel, 80, 380);
+    fit(stampLabel, Math.min(80, Math.floor((headerH - 26) * 0.94)), 380);
     ctx.fillText(stampLabel, W - 240, 20 + (headerH - 12) / 2);
     ctx.fillStyle = "#e2e8f0";
     ctx.textAlign = "left";
@@ -357,6 +361,90 @@ function drawBadgeTexture(ctx, w, h, c, inspected) {
   ctx.fillStyle = !c.badgeReadable ? "#fde68a" : c.badgeApproved ? "#6ee7b7" : "#fecaca";
   ctx.font = "900 48px ui-monospace, Menlo, monospace";
   ctx.fillText(statusText, 58, 384);
+  ctx.restore();
+}
+
+function drawPortraitBadge(ctx, w, h, c) {
+  // Tall identification card used only while a portrait player inspects the badge.
+  const W = 768, H = 1100;
+  ctx.save();
+  ctx.scale(w / W, h / H);
+  const accent = !c.badgeReadable ? "#f59e0b" : c.badgeApproved ? "#2dd4bf" : "#f87171";
+  ctx.fillStyle = "#0b161e";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#142630";
+  ctx.fillRect(16, 16, W - 32, H - 32);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 12;
+  ctx.strokeRect(16, 16, W - 32, H - 32);
+  ctx.fillStyle = !c.badgeReadable ? "#78350f" : c.badgeApproved ? "#065f46" : "#7f1d1d";
+  ctx.fillRect(24, 24, W - 48, 130);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  const line = (text, y, size, color, weight = 800, maxWidth = 650) => {
+    text = String(text || "");
+    do {
+      ctx.font = weight + " " + size + "px system-ui, sans-serif";
+      if (ctx.measureText(text).width <= maxWidth) break;
+      size -= 2;
+    } while (size > 24);
+    ctx.fillStyle = color;
+    ctx.fillText(text, W / 2, y);
+  };
+  const wrapped = (text, y, size, color, maxLines = 2) => {
+    const words = String(text || "").split(/\s+/);
+    ctx.font = "800 " + size + "px system-ui, sans-serif";
+    const lines = [];
+    let current = "";
+    for (const word of words) {
+      const next = current ? current + " " + word : word;
+      if (current && ctx.measureText(next).width > 640) {
+        lines.push(current);
+        current = word;
+      } else current = next;
+    }
+    if (current) lines.push(current);
+    if (lines.length > maxLines) {
+      const merged = lines.slice(0, maxLines - 1);
+      merged.push(lines.slice(maxLines - 1).join(" "));
+      lines.splice(0, lines.length, ...merged);
+    }
+    lines.forEach((l, i) => line(l, y + (i - (lines.length - 1) / 2) * (size * 1.15), size, color));
+  };
+
+  line("BADGE SCAN", 91, 58, "#f8fafc", 900);
+
+  // Dedicated identification portrait panel
+  ctx.fillStyle = "#0c1b24";
+  ctx.beginPath();
+  ctx.arc(W / 2, 275, 78, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(W / 2, 254, 25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(W / 2, 313, 43, 25, 0, Math.PI, 0);
+  ctx.fill();
+
+  line(c.badgeName || "Unreadable", 420, 76, "#ffffff", 900);
+  const status = !c.badgeReadable ? "CANNOT READ" : c.badgeApproved ? "ON GUEST LIST" : "NOT ON GUEST LIST";
+  ctx.fillStyle = "#0b161e";
+  ctx.fillRect(56, 480, W - 112, 112);
+  line(status, 537, 60, !c.badgeReadable ? "#fde68a" : c.badgeApproved ? "#6ee7b7" : "#fecaca", 900);
+
+  ctx.fillStyle = "#3c5360";
+  ctx.fillRect(64, 630, W - 128, 3);
+  line("BADGE JOB", 678, 34, "#b6c8d1", 700);
+  wrapped(c.badgeRole || "Unknown", 770, 47, "#f8fafc", 2);
+  ctx.fillStyle = "#3c5360";
+  ctx.fillRect(64, 860, W - 128, 3);
+  line("THIS DELIVERY", 908, 34, "#b6c8d1", 700);
+  wrapped(c.movementRole || "", 992, 54, "#ffffff", 2);
   ctx.restore();
 }
 
@@ -946,6 +1034,8 @@ export class VaultRoomStage {
     paperMesh.position.set(0, 0.022, 0.02);
     this.receiptGroup.add(paperMesh);
     this.receiptPaper = paperMesh;
+    paperMesh.material.emissiveMap = this.receiptTex;
+    paperMesh.material.emissive.setRGB(0, 0, 0);
     this.receiptClip = clipMesh;
 
     const receiptHit = new THREE.Mesh(
@@ -981,6 +1071,7 @@ export class VaultRoomStage {
     badgeCard.rotation.x = -Math.PI / 2 + 0.56;
     badgeCard.position.set(0, 0.30, -0.04);
     this.badgeGroup.add(badgeCard);
+    this.badgeCard = badgeCard;
 
     // Sweeping laser bar
     this.laserBar = new THREE.Mesh(
@@ -1163,14 +1254,15 @@ export class VaultRoomStage {
     if (rCtx) {
       const stamp = this.roomEvents?.getState().stampLabel || null;
       const inspected = this.inspected.has(STATIONS.RECEIPT);
-      if (portrait) {
+      if (portrait || this._isLandscapePhone()) {
         const detail = this.selectedStation === STATIONS.RECEIPT;
         // Match the texture to the paper while the receipt unfolds for reading.
-        const depth = this.receiptGroup ? Math.max(1, this.receiptGroup.scale.z) : 1;
+        const transform = this._wideReceiptTransform(this.receiptUnfold || 0);
+        const depth = transform.depth;
         const paper = this.receiptPaper;
         const paperX = paper ? paper.scale.x : 1;
         const paperY = paper ? paper.scale.y : 1;
-        drawPortraitReceipt(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, inspected, stamp, (0.68 * 3.30 * paperX) / (0.84 * depth * paperY), detail);
+        drawPortraitReceipt(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, inspected, stamp, (0.68 * transform.width * paperX) / (0.84 * depth * paperY), detail || !portrait);
         this._receiptDrawnDepth = depth;
       } else {
         drawReceiptTexture(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, inspected, stamp);
@@ -1186,7 +1278,12 @@ export class VaultRoomStage {
     this._redrawReceiptTexture();
 
     const bCtx = this.badgeCanvas.getContext("2d");
-    if (bCtx) drawBadgeTexture(bCtx, this.badgeCanvas.width, this.badgeCanvas.height, c, this.inspected.has(STATIONS.BADGE));
+    const badgeDetail = Boolean(c && this._isPortraitLayout() && this.selectedStation === STATIONS.BADGE && this.inspected.has(STATIONS.BADGE));
+    this._badgeDrawnDetail = badgeDetail;
+    if (bCtx) {
+      if (badgeDetail) drawPortraitBadge(bCtx, this.badgeCanvas.width, this.badgeCanvas.height, c);
+      else drawBadgeTexture(bCtx, this.badgeCanvas.width, this.badgeCanvas.height, c, this.inspected.has(STATIONS.BADGE));
+    }
     this.badgeTex.needsUpdate = true;
 
     const sCtx = this.scaleCanvas.getContext("2d");
@@ -1222,6 +1319,39 @@ export class VaultRoomStage {
       window.innerWidth <= 480 && window.innerHeight > window.innerWidth;
   }
 
+  _isLandscapePhone() {
+    return !this._isPortraitLayout() && this.canvas?.id === "room-canvas" && typeof window !== "undefined" &&
+      (window.innerHeight <= 440 || (window.innerHeight <= 600 && window.innerWidth <= 1200)) && window.innerWidth >= 560;
+  }
+
+  _shortPortraitAmount() {
+    if (!this._isPortraitLayout() || this.canvas?.id !== "room-canvas") return 0;
+    const aspect = this.width / Math.max(1, this.height);
+    return Math.max(0, Math.min(1, (aspect - 0.80) / 0.15));
+  }
+
+  _wideReceiptTransform(unfold = 0) {
+    const aspect = this.width / Math.max(1, this.height);
+    if (this._isLandscapePhone()) {
+      return {
+        width: 2.10 + (2.85 - 2.10) * unfold,
+        depth: 1.20 + (1.85 - 1.20) * unfold,
+        tilt: 0.55,
+        y: 1.355,
+      };
+    }
+    // Short portrait screens have room on both sides of the receipt.
+    const short = this.canvas?.id === "room-canvas" ? Math.max(0, Math.min(1, (aspect - 0.80) / 0.15)) : 0;
+    const baseWidth = 3.30 + 1.65 * short;
+    const baseDepth = 1 + 0.12 * short;
+    return {
+      width: baseWidth + (3.30 - baseWidth) * unfold,
+      depth: baseDepth + (2.90 - baseDepth) * unfold,
+      tilt: 0.55 + 0.22 * short,
+      y: 1.31 + 0.15 * short,
+    };
+  }
+
   _updateCameraPreset() {
     const aspect = this.width / Math.max(1, this.height);
     const isPortrait = this._isPortraitLayout();
@@ -1232,7 +1362,7 @@ export class VaultRoomStage {
       const portraitFov = this.selectedStation
         ? 60
         : Math.max(63, 2 * Math.atan(Math.tan(65 * Math.PI / 360) * 0.66 / Math.max(0.3, aspect)) * 180 / Math.PI);
-      this.camera.fov = isPortrait ? Math.min(76, portraitFov) : isWide ? 41 : 45;
+      this.camera.fov = isPortrait ? Math.min(76, portraitFov) : this._isLandscapePhone() && !this.selectedStation ? 48 : isWide ? 41 : 45;
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
@@ -1242,7 +1372,7 @@ export class VaultRoomStage {
     // - Mid band: Chain Log (left) & Tank Scale (right) scaled slightly for zero edge clipping
     // - Center focal lane: Delivery Robot holding cash cleanly between upper & lower stations
     // - Lower desk band: Badge (left) & Receipt (right) large, separate, zero overlap
-    const isLandscapePhone = !isPortrait && this.canvas?.id === "room-canvas" && typeof window !== "undefined" && window.innerHeight <= 440 && window.innerWidth >= 560;
+    const isLandscapePhone = !isPortrait && this.canvas?.id === "room-canvas" && typeof window !== "undefined" && (window.innerHeight <= 440 || (window.innerHeight <= 600 && window.innerWidth <= 1200)) && window.innerWidth >= 560;
     const deskZ = isPortrait ? 2.72 : 2.55;
     const evState = this.roomEvents && typeof this.roomEvents.getState === "function" ? this.roomEvents.getState() : null;
     if (!evState || (!evState.active && !evState.verdict)) {
@@ -1253,8 +1383,9 @@ export class VaultRoomStage {
     const sideX = isPortrait ? 1.12 : 2.55;
     // Portrait: the vault sits higher on the back wall, with all four stations below it.
     if (this.archGroup) {
-      this.archGroup.scale.setScalar(isPortrait ? 0.80 : isLandscapePhone ? 0.82 : 1);
-      this.archGroup.position.y = isPortrait ? 2.48 : isLandscapePhone ? 2.54 : 1.85;
+      this.archGroup.scale.setScalar(isPortrait ? 0.80 : isLandscapePhone ? 1.00 : 1);
+      this.archGroup.position.y = isPortrait ? 2.48 : isLandscapePhone ? 2.39 : 1.85;
+      this.archGroup.position.z = isLandscapePhone ? -2.75 : -3.15;
     }
     if (this.alarmGroup) {
       this.alarmGroup.position.set(isPortrait ? -2.72 : isLandscapePhone ? -2.85 : 0, isPortrait ? 3.30 : isLandscapePhone ? 3.55 : 3.36, isPortrait || isLandscapePhone ? -3.30 : -2.86);
@@ -1264,20 +1395,25 @@ export class VaultRoomStage {
       this.vaultPlinth.visible = isPortrait || isLandscapePhone;
       this.vaultPlinth.scale.set(isLandscapePhone ? 1.3 : 1, isLandscapePhone ? 1.35 : 1.25, 1);
       this.vaultPlinth.position.y = this.vaultPlinth.scale.y / 2;
+      this.vaultPlinth.position.z = isLandscapePhone ? -2.88 : -3.28;
     }
-    if (this.roomSky?.group) this.roomSky.group.position.y = isPortrait ? 4.80 : isLandscapePhone ? 4.70 : 3.92;
+    if (this.roomSky?.group) this.roomSky.group.position.y = isPortrait ? 4.80 : isLandscapePhone ? 4.80 : 3.92;
+    if (this.roomSky?.windowFrame) {
+      const f = isLandscapePhone ? 0.58 : 1;
+      this.roomSky.windowFrame.scale.y = f;
+    }
     if (this.roomProps) {
       const props = this.roomProps;
       const place = (o, x, z) => { if (o) { o.position.x = x; o.position.z = z; } };
-      place(props.mugGroup, isPortrait ? 0.72 : 1.78, isPortrait ? -0.4 : 0.28);
-      place(props.mugShadow, isPortrait ? 0.72 : 1.78, isPortrait ? -0.4 : 0.28);
-      place(props.keysGroup, isPortrait ? 1.48 : 1.72, isPortrait ? -0.43 : -0.26);
-      place(props.keysShadow, isPortrait ? 1.48 : 1.72, isPortrait ? -0.43 : -0.26);
+      place(props.mugGroup, isPortrait ? 0.72 : isLandscapePhone ? 1.72 : 1.78, isPortrait ? -0.4 : isLandscapePhone ? -0.92 : 0.28);
+      place(props.mugShadow, isPortrait ? 0.72 : isLandscapePhone ? 1.72 : 1.78, isPortrait ? -0.4 : isLandscapePhone ? -0.92 : 0.28);
+      place(props.keysGroup, isPortrait ? 1.48 : isLandscapePhone ? 2.30 : 1.72, isPortrait ? -0.43 : isLandscapePhone ? -0.92 : -0.26);
+      place(props.keysShadow, isPortrait ? 1.48 : isLandscapePhone ? 2.30 : 1.72, isPortrait ? -0.43 : isLandscapePhone ? -0.92 : -0.26);
       place(props.badgeShadow, isPortrait ? -0.94 : isLandscapePhone ? -1.20 : -1.04, isPortrait ? -0.36 : 0.02);
-      place(props.receiptShadow, isPortrait ? 0 : 0.96, isPortrait ? 0.72 : 0.05);
-      place(props.inkPad, isPortrait ? 1.1 : 1.48, isPortrait ? -0.39 : 0.02);
-      place(props.inkFoam, isPortrait ? 1.1 : 1.48, isPortrait ? -0.39 : 0.02);
-      if (props.stampRestPos) props.stampRestPos.set(isPortrait ? 1.10 : 1.48, props.stampRestPos.y, isPortrait ? -0.39 : 0.02);
+      place(props.receiptShadow, isPortrait ? 0 : isLandscapePhone ? 1.10 : 0.96, isPortrait ? 0.72 : isLandscapePhone ? 0.38 : 0.05);
+      place(props.inkPad, isPortrait ? 1.1 : isLandscapePhone ? 0.85 : 1.48, isPortrait ? -0.39 : isLandscapePhone ? -0.95 : 0.02);
+      place(props.inkFoam, isPortrait ? 1.1 : isLandscapePhone ? 0.85 : 1.48, isPortrait ? -0.39 : isLandscapePhone ? -0.95 : 0.02);
+      if (props.stampRestPos) props.stampRestPos.set(isPortrait ? 1.10 : isLandscapePhone ? 0.85 : 1.48, props.stampRestPos.y, isPortrait ? -0.39 : isLandscapePhone ? -0.95 : 0.02);
     }
     if (this.roomProps?.clockGroup) {
       this.roomProps.clockGroup.position.set(isPortrait ? 2.72 : isLandscapePhone ? 3.65 : 1.88, isPortrait ? 3.30 : isLandscapePhone ? 3.48 : 3.04, -3.32);
@@ -1305,16 +1441,18 @@ export class VaultRoomStage {
       this.deskTrim.position.z = deepDesk ? 3.2 : 0;
     }
     if (this.receiptHalo) {
-      this.receiptHalo.position.x = isPortrait ? 0 : 0.96;
-      this.receiptHalo.position.z = isPortrait ? 0.70 : 0.05;
-      this.receiptHalo.scale.set(isPortrait ? 2.65 : 1, isPortrait ? 1.05 : 1, 1);
+      const wide = isPortrait || isLandscapePhone;
+      const base = wide ? this._wideReceiptTransform(0) : null;
+      this.receiptHalo.position.x = isPortrait ? 0 : isLandscapePhone ? 1.10 : 0.96;
+      this.receiptHalo.position.z = isPortrait ? 0.70 : isLandscapePhone ? 0.38 : 0.05;
+      this.receiptHalo.scale.set(wide ? 2.65 * base.width / 3.30 : 1, wide ? 1.05 * base.depth : 1, 1);
     }
 
     if (this.monitorGroup && this.scaleGroup) {
       this.monitorGroup.position.set(isPortrait ? -1.16 : isLandscapePhone ? -2.82 : -sideX, isPortrait ? 1.80 : 2.05, isPortrait ? -0.30 : -1.15);
       this.monitorGroup.rotation.y = isPortrait ? 0.20 : 0.42;
       this.monitorGroup.scale.setScalar(isPortrait ? 0.77 : 1.0);
-      this.scaleGroup.position.set(isPortrait ? 1.15 : isLandscapePhone ? 2.82 : sideX, 0, isPortrait ? 0.05 : -1.05);
+      this.scaleGroup.position.set(isPortrait ? 1.15 : isLandscapePhone ? 3.12 : sideX, 0, isPortrait ? 0.05 : isLandscapePhone ? -1.40 : -1.05);
       this.scaleGroup.rotation.y = isPortrait ? -0.18 : -0.35;
       this.scaleGroup.scale.setScalar(isPortrait ? 0.72 : 1.0);
     }
@@ -1328,6 +1466,9 @@ export class VaultRoomStage {
             // Keep the brass dial on the front of the tank, above the readout.
             o.position.set(x - 0.62, y + 1.52, z - 0.10);
           }
+        } else if (isLandscapePhone) {
+          // Raise the reserve readout above the wide foreground receipt.
+          o.position.set(x, y + 0.68, z);
         } else {
           o.position.set(x, y, z);
         }
@@ -1338,22 +1479,43 @@ export class VaultRoomStage {
       this.badgeGroup.position.z = isPortrait ? -0.38 : 0.0;
       this.badgeGroup.rotation.y = isPortrait ? 0.08 : 0.22;
       this.badgeGroup.scale.setScalar(isPortrait ? 1.06 : isLandscapePhone ? 0.94 : 1);
-      this.receiptGroup.position.x = isPortrait ? 0 : 0.96;
-      this.receiptGroup.position.z = isPortrait ? 0.70 : 0.0;
-      this.receiptGroup.rotation.y = isPortrait ? 0 : -0.14;
-      const readingDepth = isPortrait && this.receiptUnfold ? 1 + this.receiptUnfold * 1.90 : 1;
-      this.receiptGroup.scale.set(isPortrait ? 3.30 : 1, 1, readingDepth);
-      this.receiptClip.visible = !isPortrait;
-      if (this._receiptPortrait !== isPortrait) {
-        this._receiptPortrait = isPortrait;
+      const wide = isPortrait || isLandscapePhone;
+      const layout = this._wideReceiptTransform(this.receiptUnfold || 0);
+      this.receiptGroup.position.x = isPortrait ? 0 : isLandscapePhone ? 1.10 : 0.96;
+      this.receiptGroup.position.z = isPortrait ? 0.70 : isLandscapePhone ? 0.38 : 0.0;
+      this.receiptGroup.rotation.y = wide ? 0 : -0.14;
+      this.receiptGroup.scale.set(wide ? layout.width : 1, 1, wide ? layout.depth : 1);
+      this.receiptClip.visible = !wide;
+      const textureKey = (isPortrait ? "portrait" : isLandscapePhone ? "landscape" : "desktop") +
+        (wide ? ":" + this._wideReceiptTransform(0).width.toFixed(2) : "") +
+        (isPortrait && this.selectedStation === STATIONS.BADGE ? ":badge" : "");
+      if (this._receiptPortrait !== textureKey) {
+        this._receiptPortrait = textureKey;
         this._redrawAllTextures();
+      }
+    }
+
+    if (this.badgeGroup && this.receiptGroup) {
+      const short = this._shortPortraitAmount();
+      if (short > 0) {
+        // Free the foreground for a wider receipt on short portrait phones.
+        this.badgeGroup.position.x -= 0.50 * short;
+        this.badgeGroup.position.z -= 0.62 * short;
+        if (this.scaleGroup) {
+          this.scaleGroup.position.x += 0.40 * short;
+          this.scaleGroup.position.z -= 0.45 * short;
+        }
+        if (this.roomProps?.badgeShadow) {
+          this.roomProps.badgeShadow.position.x = this.badgeGroup.position.x;
+          this.roomProps.badgeShadow.position.z = this.badgeGroup.position.z + 0.02;
+        }
       }
     }
 
     const st = this.selectedStation;
     const rx = isPortrait ? 0 : 0.96;
     const bx = isPortrait ? -0.94 : -1.04;
-    const rz = deskZ + (isPortrait ? 0.70 : 0.0);
+    const rz = deskZ + (isPortrait ? 0.70 : isLandscapePhone ? 0.38 : 0.0);
     const bz = deskZ + (isPortrait ? -0.38 : 0.0);
     if (st === STATIONS.RECEIPT) {
       if (isPortrait) {
@@ -1363,11 +1525,31 @@ export class VaultRoomStage {
         this.camTargetPos.set(0, 1.98 + distance * Math.cos(tilt), rz + distance * Math.sin(tilt));
         this.camTargetLook.set(0, 1.98, rz);
         this.flashTarget.set(0, 2.0, rz);
+      } else if (isLandscapePhone) {
+        const distance = Math.max(3.25, 3.9 / Math.max(0.8, aspect));
+        const tilt = 0.78;
+        const x = 1.10;
+        this.camTargetPos.set(x, 1.91 + distance * Math.cos(tilt), rz + distance * Math.sin(tilt));
+        this.camTargetLook.set(x, 1.91, rz);
+        this.flashTarget.set(x, 1.91, rz);
       } else {
         this.camTargetPos.set(rx + 0.02, 2.18, rz + 1.32);
         this.camTargetLook.set(rx, 1.24, rz - 0.02);
         this.flashTarget.set(rx, 1.24, rz);
       }
+    } else if (st === STATIONS.BADGE && isPortrait) {
+      // Center a raised, taller badge card and leave comfortable space around it.
+      const tilt = 1.20;
+      const cardW = 0.76 * 1.20 * 1.06;
+      const cardH = cardW / (768 / 1100);
+      const tan = 2 * Math.tan(Math.PI / 6);
+      const distance = Math.max(cardW / (0.84 * tan * Math.max(0.4, aspect)), cardH / (0.78 * tan));
+      const by = 1.04 + 1.06 * 1.18;
+      const cardX = this.badgeGroup.position.x - 0.04 * Math.sin(0.08);
+      const cardZ = deskZ + this.badgeGroup.position.z - 0.04 * Math.cos(0.08);
+      this.camTargetPos.set(cardX + distance * Math.sin(tilt) * Math.sin(0.08), by + distance * Math.cos(tilt), cardZ + distance * Math.sin(tilt) * Math.cos(0.08));
+      this.camTargetLook.set(cardX, by - cardH * 0.02, cardZ);
+      this.flashTarget.set(bx, by, cardZ);
     } else if (st === STATIONS.BADGE) {
       this.camTargetPos.set(bx + (isPortrait ? 0.12 : -0.02), isPortrait ? 2.30 : 2.10, bz + (isPortrait ? 1.95 : 1.26));
       this.camTargetLook.set(bx, isPortrait ? 1.40 : 1.30, bz - 0.02);
@@ -1405,8 +1587,11 @@ export class VaultRoomStage {
       }
     } else if (this.lightingMode === "sunrise") {
       // Share-worthy sunrise payoff: blazing sun disc in Pane 4, golden shafts, sunlit floor/desk & unclipped stations
-      this.camTargetPos.set(isPortrait ? -0.04 : isLandscapePhone ? 0 : -0.14, isPortrait ? 4.55 : isLandscapePhone ? 3.35 : 2.74, isPortrait ? 6.35 : isLandscapePhone ? 6.85 : 5.82);
-      this.camTargetLook.set(isPortrait ? 0.04 : isLandscapePhone ? 0 : 0.22, isPortrait ? 1.48 : isLandscapePhone ? 1.72 : 2.18, isPortrait ? -0.3 : isLandscapePhone ? -0.58 : -1.75);
+      this.camTargetPos.set(isPortrait ? -0.04 : isLandscapePhone ? 0 : -0.14, isPortrait ? 4.55 : isLandscapePhone ? 2.85 : 2.74, isPortrait ? 6.35 : isLandscapePhone ? 6.45 : 5.82);
+      this.camTargetLook.set(isPortrait ? 0.04 : isLandscapePhone ? 0 : 0.22, isPortrait ? 1.48 : isLandscapePhone ? 1.70 : 2.18, isPortrait ? -0.3 : isLandscapePhone ? -0.58 : -1.75);
+    } else if (isLandscapePhone) {
+      this.camTargetPos.set(0, 2.85, 6.45);
+      this.camTargetLook.set(0, 1.70, -0.58);
     } else {
       // Overview framing: vault & window above, robot centered on chute, all 4 stations unclipped & separate below
       this.camTargetPos.set(0, isPortrait ? 4.4 : 2.64, isPortrait ? 6.4 : 6.12);
@@ -1435,7 +1620,7 @@ export class VaultRoomStage {
       this.liquidCurrentRatio = baseRatio;
       // Door opens wide for delivery; robot crosses center chute while moving, then waits off-axis beside chute!
       this.doorTargetAngle = -0.88;
-      const waitX = isPortNow ? -0.22 : (this.canvas?.id === "room-canvas" && typeof window !== "undefined" && window.innerHeight <= 440 && window.innerWidth >= 560 ? -0.40 : -0.54);
+      const waitX = isPortNow ? -0.22 : (this.canvas?.id === "room-canvas" && typeof window !== "undefined" && (window.innerHeight <= 440 || (window.innerHeight <= 600 && window.innerWidth <= 1200)) && window.innerWidth >= 560 ? -0.40 : -0.54);
       const waitZ = 1.48;
       this.trayX = 0;
       this.trayTargetX = waitX;
@@ -1471,7 +1656,8 @@ export class VaultRoomStage {
   focusOverview() {
     const wasReceipt = this.selectedStation === STATIONS.RECEIPT;
     this.selectedStation = null;
-    if (wasReceipt && this._isPortraitLayout()) this._redrawReceiptTexture();
+    if (wasReceipt && (this._isPortraitLayout() || this._isLandscapePhone())) this._redrawReceiptTexture();
+    if (this._badgeDrawnDetail && this.rendererMode === "webgl") this._redrawAllTextures();
     this.dragYaw = 0;
     this.dragPitch = 0;
     this._updateCameraPreset();
@@ -1497,12 +1683,13 @@ export class VaultRoomStage {
     this._fastCamTimer = 0;
     if (this.receiptUnfold) {
       this.receiptUnfold = 0;
-      if (this.receiptGroup && this._isPortraitLayout()) {
-        this.receiptGroup.scale.set(3.30, 1, 1);
-        this.receiptGroup.position.y = 1.31;
+      if (this.receiptGroup && (this._isPortraitLayout() || this._isLandscapePhone())) {
+        const base = this._wideReceiptTransform(0);
+        this.receiptGroup.scale.set(base.width, 1, base.depth);
+        this.receiptGroup.position.y = base.y;
         this.receiptPaper.scale.set(1, 1, 1);
         this.receiptPaper.position.z = 0.02;
-        this.receiptGroup.rotation.x = 0.55;
+        this.receiptGroup.rotation.x = base.tilt;
       }
     }
     this._updateCameraPreset();
@@ -1869,11 +2056,11 @@ export class VaultRoomStage {
     if (this.doorWheel) this.doorWheel.rotation.z = this.wheelAngle;
 
     const mobilePortrait = this._isPortraitLayout();
-    const mobileLandscape = !mobilePortrait && this.canvas?.id === "room-canvas" && typeof window !== "undefined" && window.innerHeight <= 440 && window.innerWidth >= 560;
+    const mobileLandscape = !mobilePortrait && this.canvas?.id === "room-canvas" && typeof window !== "undefined" && (window.innerHeight <= 440 || (window.innerHeight <= 600 && window.innerWidth <= 1200)) && window.innerWidth >= 560;
     if (this.caseObj && (mobilePortrait || mobileLandscape)) {
       // Keep deliveries in front of the raised vault and behind the wide portrait receipt.
       if (mobilePortrait) {
-        this.trayTargetZ = Math.min(this.trayTargetZ, 2.30);
+        this.trayTargetZ = Math.min(this.trayTargetZ, 2.30 - 0.40 * this._shortPortraitAmount());
       } else {
         this.trayTargetZ = Math.max(this.trayTargetZ, 2.25);
       }
@@ -1904,25 +2091,29 @@ export class VaultRoomStage {
       moving = true;
     }
     if (this.receiptGroup) {
-      const upright = this._isPortraitLayout();
-      const restTilt = upright ? 0.55 : 0;
+      const portraitReceipt = this._isPortraitLayout();
+      const landscapeReceipt = this._isLandscapePhone();
+      const upright = portraitReceipt || landscapeReceipt;
+      const baseReceipt = this._wideReceiptTransform(0);
+      const restTilt = upright ? baseReceipt.tilt : 0;
       const unfoldTarget = upright && this.selectedStation === STATIONS.RECEIPT ? 1 : 0;
       const unfoldNow = this.receiptUnfold || 0;
       let unfoldNext = instant || !upright ? unfoldTarget : unfoldNow + (unfoldTarget - unfoldNow) * k;
       if (Math.abs(unfoldTarget - unfoldNext) < 0.005) unfoldNext = unfoldTarget;
       else moving = true;
       this.receiptUnfold = unfoldNext;
-      this.receiptGroup.scale.set(upright ? 3.30 : 1, 1, upright ? 1 + unfoldNext * 1.90 : 1);
+      const wideReceipt = this._wideReceiptTransform(unfoldNext);
+      this.receiptGroup.scale.set(upright ? wideReceipt.width : 1, 1, upright ? wideReceipt.depth : 1);
       // Keep the clipboard border thin while the portrait receipt unfolds.
-      const paperDepth = 1 + unfoldNext * 1.90;
+      const paperDepth = wideReceipt.depth;
       this.receiptPaper.scale.set(
         upright ? 1 + unfoldNext * (0.725 / 0.68 - 1) : 1,
         upright ? 1 + unfoldNext * (((0.94 - 0.12 / paperDepth) / 0.84) - 1) : 1,
         1
       );
       this.receiptPaper.position.z = upright ? 0.02 * (1 - unfoldNext) : 0.02;
-      this.receiptGroup.position.y = 1.04 + (upright ? 0.27 : 0) + (upright ? unfoldNext * 0.67 : this.receiptLift * 0.22);
-      this.receiptGroup.rotation.x = restTilt + (upright ? unfoldNext * 0.10 : this.receiptLift * 0.44);
+      this.receiptGroup.position.y = upright ? baseReceipt.y + unfoldNext * ((landscapeReceipt ? 1.91 : 1.98) - baseReceipt.y) : 1.04 + this.receiptLift * 0.22;
+      this.receiptGroup.rotation.x = restTilt + (upright ? unfoldNext * ((landscapeReceipt ? 0.78 : 0.65) - restTilt) : this.receiptLift * 0.44);
       if (upright && this.rendererMode === "webgl") {
         const depth = this.receiptGroup.scale.z;
         if (this._receiptDrawnDepth !== undefined && Math.abs(depth - this._receiptDrawnDepth) > 0.0001 && (unfoldNext === unfoldTarget || Math.abs(depth - this._receiptDrawnDepth) > 0.12)) {
@@ -1930,7 +2121,7 @@ export class VaultRoomStage {
         }
       }
 
-      // Move the wide foreground receipt out of the way while another portrait station is inspected.
+      // Move the wide foreground receipt out of the way while another station is inspected.
       const clearForeground = upright && this.selectedStation && this.selectedStation !== STATIONS.RECEIPT;
       const clearTarget = clearForeground ? 1 : 0;
       const clearNow = this.receiptClear ?? 0;
@@ -1939,7 +2130,7 @@ export class VaultRoomStage {
       else moving = true;
       this.receiptClear = clearNext;
       if (upright) {
-        this.receiptGroup.position.z = 0.70 + clearNext * 2.7;
+        this.receiptGroup.position.z = (landscapeReceipt ? 0.38 : 0.70) + clearNext * 2.7;
         this.receiptGroup.position.y -= clearNext * 0.25;
         this.receiptGroup.visible = clearNext < 0.99;
         this.receiptHalo.visible = clearNext < 0.01 && unfoldNext < 0.05;
@@ -1950,6 +2141,31 @@ export class VaultRoomStage {
         this.receiptHalo.visible = true;
         if (this.roomProps?.receiptShadow) this.roomProps.receiptShadow.visible = true;
       }
+    }
+
+    // Raise and enlarge the badge for a comfortable portrait close-up.
+    if (this.badgeCard) {
+      const badgeDetail = Boolean(this.caseObj && this._isPortraitLayout() && this.selectedStation === STATIONS.BADGE && this.inspected.has(STATIONS.BADGE));
+      if (this.rendererMode === "webgl" && badgeDetail !== Boolean(this._badgeDrawnDetail)) {
+        const bCtx = this.badgeCanvas.getContext("2d");
+        if (bCtx) {
+          if (badgeDetail) drawPortraitBadge(bCtx, this.badgeCanvas.width, this.badgeCanvas.height, this.caseObj);
+          else drawBadgeTexture(bCtx, this.badgeCanvas.width, this.badgeCanvas.height, this.caseObj, this.inspected.has(STATIONS.BADGE));
+          this.badgeTex.needsUpdate = true;
+        }
+        this._badgeDrawnDetail = badgeDetail;
+      }
+      const badgeTarget = badgeDetail ? 1 : 0;
+      const badgeNow = this.badgeUnfold || 0;
+      let badgeNext = instant || !this._isPortraitLayout() ? badgeTarget : badgeNow + (badgeTarget - badgeNow) * k;
+      if (Math.abs(badgeTarget - badgeNext) < 0.005) badgeNext = badgeTarget;
+      else moving = true;
+      this.badgeUnfold = badgeNext;
+      this.badgeCard.scale.set(1 + 0.20 * badgeNext, 1 + badgeNext * ((0.76 * 1.20 / (768 / 1100)) / 0.5 - 1), 1);
+      this.badgeCard.position.set(0, 0.30 + 0.88 * badgeNext, -0.04);
+      this.badgeGroup.children[0].visible = badgeNext < 0.15;
+      if (this.roomProps?.lampGroup) this.roomProps.lampGroup.visible = badgeNext < 0.15;
+      this.badgeCard.rotation.x = -Math.PI / 2 + 0.56 + badgeNext * (1.20 - 0.56);
     }
 
     // Badge laser sweep: sweeps across card once, then parks clear & invisible below text
@@ -2042,7 +2258,7 @@ export class VaultRoomStage {
     if (this.roomEvents) {
       const evState = this.roomEvents.update(dt, { stage: this, roomProps: this.roomProps });
       const mobileFrame = this.canvas?.id === "room-canvas" &&
-        (this._isPortraitLayout() || window.innerHeight <= 440);
+        (this._isPortraitLayout() || (window.innerHeight <= 440 || (window.innerHeight <= 600 && window.innerWidth <= 1200)));
       if (mobileFrame && this.lightingMode === "sunrise" && !this.roomEvents.isAnimating()) {
         this.roomEvents.securityGateGroup.visible = false;
         this.roomEvents.evidenceHoldGroup.visible = false;
@@ -2050,7 +2266,7 @@ export class VaultRoomStage {
       }
       {
         const portrait = this._isPortraitLayout();
-        const landscape = !portrait && this.canvas?.id === "room-canvas" && window.innerHeight <= 440 && window.innerWidth >= 560;
+        const landscape = !portrait && this.canvas?.id === "room-canvas" && (window.innerHeight <= 440 || (window.innerHeight <= 600 && window.innerWidth <= 1200)) && window.innerWidth >= 560;
         const events = this.roomEvents;
         const gate = events.securityGateGroup;
         const pg = events.portraitGateGroup;
@@ -2063,7 +2279,7 @@ export class VaultRoomStage {
             pg.position.y = Math.max(0, gate.position.y - 1.06);
           }
         }
-        if (this.caseObj && portrait) this.trayTargetZ = Math.min(this.trayTargetZ, 2.30);
+        if (this.caseObj && portrait) this.trayTargetZ = Math.min(this.trayTargetZ, 2.30 - 0.40 * this._shortPortraitAmount());
         if (this.caseObj && landscape) this.trayTargetZ = Math.max(this.trayTargetZ, 2.25);
         const hood = events.evidenceHoldGroup;
         if (landscape) {
@@ -2158,6 +2374,14 @@ export class VaultRoomStage {
       this.badgeCardMat.color.setRGB(kB, kB, kB);
     }
     const portraitNow = this._isPortraitLayout();
+    if (this.receiptPaper) {
+      const mat = this.receiptPaper.material;
+      const keepReadable = (portraitNow && this.canvas?.id === "room-canvas") || this._isLandscapePhone();
+      const glow = keepReadable ? s * 0.65 : 0;
+      mat.emissive.setRGB(glow, glow, glow);
+      const base = keepReadable ? 1 - s * 0.65 : 1;
+      mat.color.setRGB(base, base, base);
+    }
     if (this.scaleScreenMat) {
       const kS = portraitNow ? beamBright(sideXNow, 1.02, this.scaleGroup.position.z + 0.5) : beamBright(sideXNow, 0.9, -0.95);
       this.scaleScreenMat.color.setRGB(kS, kS, kS);

@@ -925,6 +925,46 @@ function syncDeviceRecordsUI() {
   }
 }
 
+let howtoPending = null;
+let howtoOpenedAt = 0;
+let howtoSeen = false;
+let howtoClosedAt = -10000;
+
+function requestShift(options = {}) {
+  if (!state.history) return;
+  if (howtoSeen && options.includeTutorial === false) {
+    startNewShift(options);
+    return;
+  }
+  const dialog = $("howto-dialog");
+  if (!dialog) {
+    startNewShift(options);
+    return;
+  }
+  howtoPending = options;
+  howtoOpenedAt = performance.now();
+  dialog.querySelector(".howto-note").textContent = options.includeTutorial === false
+    ? "You can take your time in Untimed mode."
+    : "We'll guide you through a practice round first.";
+  if (!dialog.open) dialog.showModal();
+  $("howto-start").focus({ preventScroll: true });
+}
+
+window.addEventListener("keydown", (e) => {
+  const dialog = document.getElementById("howto-dialog");
+  if (dialog && dialog.open) {
+    e.stopImmediatePropagation();
+    if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+    return;
+  }
+  if ((e.key === "Enter" || e.key === " ") && (e.repeat || performance.now() - howtoClosedAt < 500)) {
+    if (howtoClosedAt > 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }
+}, true);
+
 function startNewShift({ includeTutorial = true, mode = "standard" } = {}) {
   if (!state.history) return;
   stopCaseTimer();
@@ -1252,7 +1292,23 @@ function bindEvents() {
   soundBtn.addEventListener("click", toggleSound);
 
   // Hero CTAs
-  $("start-shift-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: true }); });
+  $("howto-start").addEventListener("click", () => {
+    if (!howtoPending || performance.now() - howtoOpenedAt < 350) return;
+    const options = howtoPending;
+    howtoPending = null;
+    howtoSeen = true;
+    howtoClosedAt = performance.now();
+    $("howto-dialog").close();
+    sound.playTick();
+    startNewShift(options);
+  });
+  $("howto-dialog").addEventListener("cancel", (e) => {
+    e.preventDefault();
+    howtoPending = null;
+    $("howto-dialog").close();
+  });
+
+  $("start-shift-btn").addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: true }); });
   function openFoldForTarget(targetEl) {
     if (!targetEl) return;
     const ancestorFold = targetEl.closest ? targetEl.closest("details.tech-fold") : null;
@@ -1327,23 +1383,23 @@ function bindEvents() {
 
   // Shift launch & controls
   syncDeviceRecordsUI();
-  $("guard-begin-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: true, mode: "standard" }); });
+  $("guard-begin-btn").addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: true, mode: "standard" }); });
   const dailyBtn = $("start-daily-btn");
-  if (dailyBtn) dailyBtn.addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false, mode: "daily" }); });
+  if (dailyBtn) dailyBtn.addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: false, mode: "daily" }); });
   const otBtn = $("start-overtime-btn");
-  if (otBtn) otBtn.addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false, mode: "overtime" }); });
+  if (otBtn) otBtn.addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: false, mode: "overtime" }); });
   const sumDailyBtn = $("summary-daily-btn");
-  if (sumDailyBtn) sumDailyBtn.addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false, mode: "daily" }); });
+  if (sumDailyBtn) sumDailyBtn.addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: false, mode: "daily" }); });
   const sumOtBtn = $("summary-overtime-btn");
-  if (sumOtBtn) sumOtBtn.addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false, mode: "overtime" }); });
+  if (sumOtBtn) sumOtBtn.addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: false, mode: "overtime" }); });
   const roomCanvasEl = $("room-canvas");
   if (roomCanvasEl) {
     roomCanvasEl.addEventListener("pointerdown", () => {
       if (state.consequenceActive && state.room) skipToResult();
     });
   }
-  $("guard-begin-fast-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false }); });
-  $("new-shift-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false }); });
+  $("guard-begin-fast-btn").addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: false }); });
+  $("new-shift-btn").addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: false }); });
   $("shift-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
   $("summary-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
   const skipTutorial = () => {

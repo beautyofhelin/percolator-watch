@@ -143,6 +143,40 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     addGatePart(0.60, 0.11, side * 1.77, 2.58, steelDark, 0.20);
   }
 
+  // Side barriers stand outside the monitor and reserve tank, where they remain visible.
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Group();
+    wing.position.set(side * 2.35, 0, 1.15);
+    portraitGateGroup.add(wing);
+    const addSide = (w, h, x, y, z = 0, mat = wingMat, depth = 0.14) => {
+      const geo = new THREE.BoxGeometry(w, h, depth);
+      disposables.push(geo);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      wing.add(mesh);
+      return mesh;
+    };
+    for (let i = 0; i < 5; i++) {
+      addSide(i === 0 || i === 4 ? 0.15 : 0.12, 1.65, (i - 2) * 0.30, 0.85);
+    }
+    for (const y of [1.70, 0.04]) {
+      addSide(1.45, 0.12, 0, y, 0, steelDark, 0.20);
+    }
+    addSide(1.35, 0.045, 0, 1.70, 0.11, gateStripeMat, 0.03);
+
+    // Connect each side barrier back to the main gate around the vault.
+    const start = new THREE.Vector3(side * 1.98, 1.10, 0);
+    const end = new THREE.Vector3(side * 1.75, 1.70, 1.15);
+    const length = start.distanceTo(end);
+    const geo = new THREE.BoxGeometry(0.10, 0.10, length);
+    disposables.push(geo);
+    const connector = new THREE.Mesh(geo, steelDark);
+    connector.position.copy(start).add(end).multiplyScalar(0.5);
+    connector.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), end.clone().sub(start).normalize());
+    portraitGateGroup.add(connector);
+  }
+
   // Allow the landscape barrier to sit lower while preserving its drop animation.
   const gateOffsetGroup = new THREE.Group();
   for (const child of [...securityGateGroup.children]) gateOffsetGroup.add(child);
@@ -333,9 +367,13 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       // 0..0.45: Stamp arcs from ink pad onto Receipt Clipboard (x=0.72, z=0.05) and returns
       if (roomProps?.stampGroup && roomProps?.stampRestPos) {
         const rest = roomProps.stampRestPos;
-        const portraitStamp = stage.receiptGroup && stage._isPortraitLayout();
+        const portraitStamp = stage.receiptGroup && (stage._isPortraitLayout() || stage._isLandscapePhone());
+        const landscapeStamp = stage.receiptGroup && stage._isLandscapePhone();
         const target = portraitStamp
-          ? new THREE.Vector3(stage.receiptGroup.position.x + 0.88, rest.y + 0.48, stage.receiptGroup.position.z - 0.26)
+          ? new THREE.Vector3(
+              stage.receiptGroup.position.x + (landscapeStamp ? 0.42 : 0.88),
+              rest.y + (landscapeStamp ? 0.35 : stage.receiptGroup.position.y - 1.31 + 0.48),
+              stage.receiptGroup.position.z - (landscapeStamp ? 0.12 : 0.26))
           : new THREE.Vector3(0.96, rest.y + 0.02, 0.14);
         if (p < 0.22) {
           const k = easeInOutCubic(p / 0.22);

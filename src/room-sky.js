@@ -226,34 +226,36 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex });
   const skyPane = new THREE.Mesh(new THREE.PlaneGeometry(winW - 0.16, winH - 0.14), skyMat);
   skyPane.position.z = -0.02;
-  group.add(skyPane);
+  const windowFrame = new THREE.Group();
+  group.add(windowFrame);
+  windowFrame.add(skyPane);
 
   // Outer recessed steel frame & projecting sill
   const topBar = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.16, 0.14, 0.24), steelDark);
   topBar.position.set(0, winH / 2, 0.04);
-  group.add(topBar);
+  windowFrame.add(topBar);
 
   const sill = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.26, 0.14, 0.34), steelBright);
   sill.position.set(0, -winH / 2, 0.08);
   sill.receiveShadow = true;
-  group.add(sill);
+  windowFrame.add(sill);
 
   for (const sx of [-winW / 2, winW / 2]) {
     const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.16, winH + 0.14, 0.24), steelDark);
     jamb.position.set(sx, 0, 0.04);
-    group.add(jamb);
+    windowFrame.add(jamb);
   }
 
   // Vertical architectural steel mullions
   for (const mx of [-2.8, -1.4, 0, 1.4, 2.8]) {
     const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.08, winH, 0.14), steelDark);
     mullion.position.set(mx, 0, 0.05);
-    group.add(mullion);
+    windowFrame.add(mullion);
   }
   // Horizontal transom bar
   const transom = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.05, 0.1), steelDark);
   transom.position.set(0, 0.36, 0.04);
-  group.add(transom);
+  windowFrame.add(transom);
 
   // Soft-feathered volumetric sunrise shafts streaming from the window into the room
   const beamTex = makeSoftBeamTexture();
@@ -362,5 +364,5 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
     for (const m of beamMats) m.dispose();
   }
 
-  return { group, update, dispose };
+  return { group, windowFrame, update, dispose };
 }

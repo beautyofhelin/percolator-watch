@@ -72,7 +72,7 @@ function makeApp() {
     section(source, 'function handleVerdict(', 'function renderShiftSummary()'),
     section(source, '  if (roomCanvasEl) {', '  $("guard-begin-fast-btn")'),
     section(source, '  let nextPressBlocked = false;', '  const ovBtn ='),
-    section(source, 'window.addEventListener("keydown"', 'window.addEventListener("resize"'),
+    section(source, '  window.addEventListener("keydown"', 'window.addEventListener("resize"'),
   ].join('\n');
   vm.runInContext(code, context);
   return {
