@@ -1,5 +1,5 @@
 import { scanMainnet, validSnapshot } from "./chain.js";
-import { formatElapsed, vaultStatus, countdownLabel } from "./status.js";
+import { formatElapsed, vaultStatus, countdownLabel, computeVaultBacking } from "./status.js";
 import { evaluateAlarm, ALARM_FIXTURES } from "./alarm.js";
 import {
   createShift,
@@ -13,6 +13,7 @@ import {
   submitDecision,
   gradeShift,
   getPercolatorProofNote,
+  buildShiftShareText,
   fmtMoney,
   fmtSignedMoney,
   VERDICTS,
@@ -237,6 +238,25 @@ function renderStatus() {
   const bc = $("burn-count");
   if (bc) bc.textContent = burned + " / " + d.programs.length + " burned · " + matched + " / " + d.programs.length + " hashes match";
 
+  const backingWrap = $("vault-backing-check");
+  const backingText = $("vault-backing-text");
+  if (backingWrap && backingText) {
+    const bk = computeVaultBacking(d);
+    if (bk) {
+      const fmt2 = (micro) => "$" + (Number(micro) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const srcTag = state.mode === "live" ? "live" : "snapshot";
+      backingWrap.hidden = false;
+      backingWrap.classList.toggle("is-short", !bk.covered);
+      if (bk.covered) {
+        backingText.textContent = `Backing check (partial, ${srcTag}): Vault ${fmt2(bk.vaultMicro)} ≥ ${fmt2(bk.trackedMicro)} tracked (${bk.portfolioCount} portfolios + ${bk.marketCount} market pools; +${fmt2(bk.headroomMicro)} headroom)`;
+      } else {
+        backingText.textContent = `Backing check (partial, ${srcTag}): Vault ${fmt2(bk.vaultMicro)} < ${fmt2(bk.trackedMicro)} tracked (${bk.portfolioCount} portfolios + ${bk.marketCount} market pools)`;
+      }
+    } else {
+      backingWrap.hidden = true;
+    }
+  }
+
   const slotStr = Number(d.slot).toLocaleString("en-US");
   const sv = $("slot-value");
   if (sv) sv.textContent = "Slot " + slotStr;
@@ -402,9 +422,44 @@ function setFocusMode(on) {
   }
 }
 
+function formatShortUtcDate(iso) {
+  if (!iso || typeof iso !== "string") return "UTC";
+  const parts = iso.split("-");
+  if (parts.length !== 3) return iso;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const m = months[Number(parts[1]) - 1];
+  const d = Number(parts[2]);
+  return m && d ? `${m} ${d}` : iso;
+}
+
+function updatePlayModeBanner(sh) {
+  const notice = $("play-notice");
+  if (!notice || !sh) return;
+  const fullEl = notice.querySelector(".notice-full");
+  const shortEl = notice.querySelector(".notice-short");
+  const rec = loadDeviceRecords();
+  if (sh.mode === "daily") {
+    const dayLabel = formatShortUtcDate(sh.dailyDate || getUtcDateKey());
+    const bestBit = rec.bestRight > 0 ? ` · Best ${rec.bestRight}/12` : "";
+    notice.classList.add("is-daily");
+    if (fullEl) fullEl.textContent = `Daily Shift · ${dayLabel} UTC${bestBit} · Training (some records altered)`;
+    if (shortEl) shortEl.textContent = `Daily Shift · ${dayLabel}${bestBit}`;
+  } else if (sh.mode === "overtime") {
+    const otBest = rec.overtimeBest > 0 ? ` · Best ${rec.overtimeBest}` : "";
+    notice.classList.remove("is-daily");
+    if (fullEl) fullEl.textContent = `Endless Overtime${otBest} · Training (some records altered)`;
+    if (shortEl) shortEl.textContent = `Overtime${otBest}`;
+  } else {
+    notice.classList.remove("is-daily");
+    if (fullEl) fullEl.textContent = "Training: some records altered · real ones from Solana";
+    if (shortEl) shortEl.textContent = "Training: some records altered";
+  }
+}
+
 function updatePlayHud() {
   const sh = state.shift;
   if (!sh) return;
+  updatePlayModeBanner(sh);
 
   // During post-call reveal, keep header locked on the judged movement (never jump ahead to next movement!)
   const showingReveal = Boolean(state.awaitingNext && state.lastOutcome);
@@ -453,14 +508,15 @@ function updatePlayHud() {
   const maxB = c ? c.inspectionBudget : 3;
   const rem = showingReveal ? (state.lastChecksLeft ?? 0) : remainingInspections(sh);
   checksEl.textContent = (typeof window !== "undefined" && window.innerWidth <= 520)
-    ? `Looks ${rem}/${maxB}`
-    : `Looks left ${rem}/${maxB}`;
-  checksEl.title = "Looks left: how many clues you can still open for this delivery";
+    ? `Clues ${rem}/${maxB}`
+    : `Clues left ${rem}/${maxB}`;
+  checksEl.title = "Clues left: how many stations you can still inspect on this delivery";
 
   const scoreEl = $("hud-score");
   if (scoreEl) {
     scoreEl.hidden = isGuide;
-    scoreEl.textContent = sh.overtime ? "Right " + (sh.score || 0) : "Right " + (sh.score || 0) + "/12";
+    scoreEl.textContent = sh.overtime ? "Score " + (sh.score || 0) : "Score " + (sh.score || 0) + "/12";
+    scoreEl.title = "Correct verdicts so far in this shift";
   }
   checksEl.className = "hud-chip mono" + (rem === 0 && !showingReveal ? " warn" : "");
 
@@ -1571,25 +1627,8 @@ function bindEvents() {
       if (!state.shift) return;
       const sh = state.shift;
       const g = gradeShift(sh);
-      const total = sh.mode === "overtime" ? sh.results.length : sh.cases.length;
-      const modeLabel = sh.mode === "daily"
-        ? "Daily Shift" + (sh.dailyDate ? " (" + sh.dailyDate + ")" : "")
-        : sh.mode === "overtime"
-          ? "Overtime Shift"
-          : "Night Shift";
-      const cells = sh.results.map((r) => (r.correct ? "🟩" : "🟥"));
-      const groups = [];
-      for (let i = 0; i < cells.length; i += 4) groups.push(cells.slice(i, i + 4).join(""));
-      const grid = groups.join(" ");
-      const lines = [
-        `Percolator Watch · ${modeLabel}`,
-        sh.mode === "overtime"
-          ? `${g.rank} (${g.badge}) · ${sh.score} cleared · ${sh.trust}% trust`
-          : `${g.rank} (${g.badge}) · ${sh.score}/${total} right · ${sh.trust}% trust`,
-        grid,
-        "Live Solana Round 17 vault watch: https://beautyofhelin.github.io/percolator-watch/",
-      ].filter(Boolean);
-      copyText(lines.join("\n"), $("shift-card-note"), "Share text copied");
+      const text = buildShiftShareText(sh, g);
+      copyText(text, $("shift-card-note"), "Share text copied");
       sound.playTick();
     });
   }

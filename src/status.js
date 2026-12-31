@@ -40,3 +40,48 @@ export function countdownLabel(secondsLeft) {
   const s = Math.max(0, Math.ceil(secondsLeft));
   return "Next scan in " + s + "s";
 }
+
+/**
+ * Partial live backing check: compares the USDC vault balance against the recorded
+ * obligations of the tracked Round 17 accounts (PFLO portfolios + MKTP insurance/buffer pools,
+ * without double-counting INSP pool pointers). Returns null if data is incomplete.
+ */
+export function computeVaultBacking(data) {
+  if (!data || !data.vault || data.vault.amount == null || !Array.isArray(data.accounts) || !Array.isArray(data.markets)) {
+    return null;
+  }
+  try {
+    const vaultMicro = BigInt(data.vault.amount);
+    let portfoliosMicro = 0n;
+    let portfolioCount = 0;
+    for (const a of data.accounts) {
+      if (a && a.exists !== false && a.record === "PFLO" && a.capital != null) {
+        portfoliosMicro += BigInt(a.capital);
+        portfolioCount += 1;
+      }
+    }
+    let poolsMicro = 0n;
+    let marketCount = 0;
+    for (const m of data.markets) {
+      if (m && (m.insurance != null || m.buffer != null)) {
+        poolsMicro += BigInt(m.insurance || "0") + BigInt(m.buffer || "0");
+        marketCount += 1;
+      }
+    }
+    if (portfolioCount === 0 && marketCount === 0) return null;
+    const trackedMicro = portfoliosMicro + poolsMicro;
+    const headroomMicro = vaultMicro - trackedMicro;
+    return {
+      vaultMicro,
+      portfoliosMicro,
+      poolsMicro,
+      trackedMicro,
+      headroomMicro,
+      covered: vaultMicro >= trackedMicro,
+      portfolioCount,
+      marketCount,
+    };
+  } catch {
+    return null;
+  }
+}

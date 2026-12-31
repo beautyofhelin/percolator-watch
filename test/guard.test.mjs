@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   createShift,
+  createDailyShift,
   getActiveCase,
   inspectStation,
   remainingInspections,
   submitDecision,
   gradeShift,
   getPercolatorProofNote,
+  buildShiftShareText,
   solveCaseFromVisibleClues,
   simulateArchetype,
   pickDisplayPrecision,
@@ -21,6 +23,7 @@ import {
   CHANGE_KINDS,
   SYNTHETIC_BADGES,
 } from "../src/guard.js";
+import { computeVaultBacking } from "../src/status.js";
 
 const history = JSON.parse(await readFile(new URL("../data/history.json", import.meta.url), "utf8"));
 const round = JSON.parse(await readFile(new URL("../data/round.json", import.meta.url), "utf8"));
@@ -329,4 +332,82 @@ test("percolator proof notes link to pinned commit 54c7ebe for deposits, withdra
   assert.match(wd.links[1].url, /54c7ebe\/Percolator\/Core\/Audit\/WithdrawCollateral\.lean$/);
   const frz = getPercolatorProofNote({ changeKind: "vault-frozen", movementKind: "deposit" });
   assert.match(frz.links[0].url, /54c7ebe\/AUDIT\.md#5-what-is-not-covered$/);
+});
+
+test("getPercolatorProofNote matches the decisive clue for every anomaly and real case", () => {
+  const seal = getPercolatorProofNote({ changeKind: "seal-broken", movementKind: "pool-deposit" });
+  assert.ok(seal.links.some((l) => l.label === "Never.RulesNeverChange" && l.url.includes("54c7ebe/Percolator/Core/Audit/Never.lean")));
+  assert.ok(seal.links.some((l) => l.url.includes("54c7ebe/AUDIT.md#4-what-is-assumed-about-solana")));
+
+  const frozen = getPercolatorProofNote({ changeKind: "vault-frozen", movementKind: "deposit" });
+  assert.ok(frozen.links.some((l) => l.url.includes("54c7ebe/AUDIT.md#5-what-is-not-covered")));
+
+  for (const ck of ["receipt-math", "scale-mismatch", "order-break"]) {
+    const note = getPercolatorProofNote({ changeKind: ck, movementKind: "deposit" });
+    assert.ok(note.links.some((l) => l.label === "Never.RecordsFollowTheVault"), ck);
+    assert.ok(note.links.some((l) => l.label === "Headline.StaysSane"), ck);
+  }
+
+  for (const ck of ["unlisted-badge", "role-mismatch"]) {
+    const note = getPercolatorProofNote({ changeKind: ck, movementKind: "withdraw" });
+    assert.ok(note.links.some((l) => l.label === "Never.VaultFallsOnlyForSigners"), ck);
+  }
+
+  const poolOut = getPercolatorProofNote({ changeKind: null, movementKind: "pool-withdraw" });
+  assert.ok(poolOut.links.some((l) => l.url.includes("54c7ebe/Percolator/Core/Audit/PotPayout.lean")));
+
+  const traderOut = getPercolatorProofNote({ changeKind: null, movementKind: "withdraw" });
+  assert.ok(traderOut.links.some((l) => l.label === "WithdrawCollateral.LeavesTheInitialMargin"));
+});
+
+test("Daily Shift is deterministic per UTC day and changes the next day", () => {
+  const a = createDailyShift(history, "2026-12-31");
+  const b = createDailyShift(history, "2026-12-31");
+  const c = createDailyShift(history, "2027-01-01");
+  assert.equal(a.cases.length, 12);
+  assert.deepEqual(
+    a.cases.map((x) => [x.signature, x.expected, x.changeKind, x.amount]),
+    b.cases.map((x) => [x.signature, x.expected, x.changeKind, x.amount]),
+  );
+  assert.notDeepEqual(
+    a.cases.map((x) => [x.signature, x.expected, x.changeKind]),
+    c.cases.map((x) => [x.signature, x.expected, x.changeKind]),
+  );
+});
+
+test("buildShiftShareText formats Daily Shift with date, standard Night Shift, and Overtime cleanly", () => {
+  const daily = createDailyShift(history, "2026-12-31");
+  daily.results = daily.cases.map(() => ({ correct: true }));
+  daily.score = 12;
+  daily.trust = 100;
+  daily.finished = true;
+  daily.won = true;
+  const dailyText = buildShiftShareText(daily, gradeShift(daily));
+  assert.ok(dailyText.includes("Daily Shift (2026-12-31 UTC)"));
+  assert.ok(dailyText.includes("12/12 right"));
+  assert.ok(!dailyText.includes("undefined"));
+
+  const std = createShift(history, 42, { includeTutorial: false });
+  std.results = std.cases.map((_, i) => ({ correct: i < 10 }));
+  std.score = 10;
+  std.trust = 32;
+  std.finished = true;
+  std.won = true;
+  const stdText = buildShiftShareText(std, gradeShift(std));
+  assert.ok(stdText.includes("Percolator Watch · Night Shift"));
+  assert.ok(stdText.includes("10/12 right"));
+  assert.ok(!stdText.includes("Daily Shift"));
+  assert.ok(!stdText.includes("undefined"));
+});
+
+test("computeVaultBacking verifies vault >= tracked obligations without double-counting and handles bad input", async () => {
+  const snap = JSON.parse(await readFile(new URL("../data/snapshot.json", import.meta.url), "utf8"));
+  const bk = computeVaultBacking(snap);
+  assert.ok(bk);
+  assert.equal(bk.portfolioCount, 5);
+  assert.equal(bk.marketCount, 2);
+  assert.equal(bk.covered, true);
+  assert.ok(bk.headroomMicro > 0n);
+  assert.equal(computeVaultBacking(null), null);
+  assert.equal(computeVaultBacking({ vault: { amount: "bad" }, accounts: [], markets: [] }), null);
 });

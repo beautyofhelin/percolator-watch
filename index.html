@@ -91,6 +91,10 @@
             <span id="vault-scene-caption">Live 3D vault · All 5 vault locks sealed &amp; verified</span>
             <span class="mono" id="vault-scene-slot">Verified snapshot</span>
           </div>
+          <div class="vault-backing" id="vault-backing-check" title="Partial check: compares the USDC vault balance against the 5 tracked portfolios and 2 market pools (BTC &amp; ETH insurance + buffer). Untracked trader portfolios and fee pots are excluded.">
+            <span class="backing-dot" aria-hidden="true"></span>
+            <span id="vault-backing-text">Backing check (partial): loading…</span>
+          </div>
         </div>
       </div>
     </section>
@@ -159,9 +163,9 @@
               <strong class="mono" id="hud-trust-val">100%</strong>
             </div>
             <span class="hud-chip mono" id="hud-timer">36s</span>
-            <span class="hud-chip mono hud-score" id="hud-score" title="Right calls so far">Right 0</span>
-            <span class="hud-chip mono" id="hud-streak">Streak 0</span>
-            <span class="hud-chip mono" id="hud-checks">Checks 3/3</span>
+            <span class="hud-chip mono hud-score" id="hud-score" title="Correct verdicts so far in this 12-delivery shift">Score 0/12</span>
+            <span class="hud-chip mono" id="hud-streak" title="Consecutive correct verdicts">Streak 0</span>
+            <span class="hud-chip mono" id="hud-checks" title="Clues left: how many stations you can still inspect on this delivery">Clues left 3/3</span>
           </div>
 
           <div class="room-stage-wrap">

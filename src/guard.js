@@ -1273,12 +1273,50 @@ const LEAN_PIN = "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe";
 
 export function getPercolatorProofNote(caseObj) {
   if (!caseObj) return null;
-  if (caseObj.changeKind === "vault-frozen") {
+  const ck = caseObj.changeKind || null;
+
+  // Match the decisive clue first so a code-lock, freeze, badge, or math drill never cites an unrelated theorem.
+  if (ck === "seal-broken") {
+    return {
+      text: "Real Percolator guarantee: deployed programs cannot be upgraded (burned authority) and a market's rules never change.",
+      links: [
+        { label: "AUDIT.md (No program upgrades)", url: `${LEAN_PIN}/AUDIT.md#4-what-is-assumed-about-solana` },
+        { label: "Never.RulesNeverChange", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` },
+      ],
+    };
+  }
+  if (ck === "vault-frozen") {
     return {
       text: "Real Percolator note: Lean proofs assume nobody freezes the USDC token account — Circle's freeze authority is outside the proof.",
       links: [{ label: "AUDIT.md (Frozen token accounts)", url: `${LEAN_PIN}/AUDIT.md#5-what-is-not-covered` }],
     };
   }
+  if (ck === "receipt-math" || ck === "scale-mismatch" || ck === "order-break") {
+    return {
+      text: "Real Percolator guarantee: program records follow the vault (rising by at most what arrived, falling by at least what left) and the vault stays backed.",
+      links: [
+        { label: "Never.RecordsFollowTheVault", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` },
+        { label: "Headline.StaysSane", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean` },
+      ],
+    };
+  }
+  if (ck === "unlisted-badge" || ck === "role-mismatch") {
+    return {
+      text: "Real Percolator guarantee: tokens leave the vault only for signers whose Core records give them up, via the deployed programs.",
+      links: [
+        { label: "Never.VaultFallsOnlyForSigners", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` },
+        { label: "AUDIT.md (The programs)", url: `${LEAN_PIN}/AUDIT.md#1-the-programs` },
+      ],
+    };
+  }
+  if (ck === "log-gap" || ck === "badge-unreadable") {
+    return {
+      text: "Real Percolator note: on-chain records follow the vault on every step, so when a local log or scanner read is missing, call Unknown instead of guessing.",
+      links: [{ label: "Never.RecordsFollowTheVault", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` }],
+    };
+  }
+
+  // Real (Normal) Solana movements: point to the specific operation proof.
   const kind = caseObj.movementKind || (caseObj.direction === "in" ? "deposit" : "withdraw");
   if (kind === "deposit" || kind === "pool-deposit") {
     return {
@@ -1286,7 +1324,13 @@ export function getPercolatorProofNote(caseObj) {
       links: [{ label: "PayIn.TokensArrive", url: `${LEAN_PIN}/Percolator/Core/Audit/PayIn.lean` }],
     };
   }
-  if (kind === "withdraw" || kind === "pool-withdraw") {
+  if (kind === "pool-withdraw") {
+    return {
+      text: "Real Percolator promise: pool payouts leave the vault only for the pool's key holder and match the market pot record.",
+      links: [{ label: "PotPayout.lean", url: `${LEAN_PIN}/Percolator/Core/Audit/PotPayout.lean` }],
+    };
+  }
+  if (kind === "withdraw") {
     return {
       text: "Real Percolator promise: only the owner can withdraw, and enough initial margin stays behind.",
       links: [
@@ -1303,6 +1347,29 @@ export function getPercolatorProofNote(caseObj) {
   }
   return {
     text: "Real Percolator promise: Core keeps vault capital, isolation, and pools accounted for.",
-    links: [{ label: "Headline.lean", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean` }],
+    links: [{ label: "Headline.StaysSane", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean` }],
   };
+}
+
+export function buildShiftShareText(sh, g) {
+  if (!sh || !g) return "";
+  const total = sh.mode === "overtime" ? sh.results.length : sh.cases.length;
+  const modeLabel = sh.mode === "daily"
+    ? "Daily Shift" + (sh.dailyDate ? ` (${sh.dailyDate} UTC)` : "")
+    : sh.mode === "overtime"
+      ? "Overtime Shift"
+      : "Night Shift";
+  const cells = sh.results.map((r) => (r.correct ? "🟩" : "🟥"));
+  const groups = [];
+  for (let i = 0; i < cells.length; i += 4) groups.push(cells.slice(i, i + 4).join(""));
+  const grid = groups.join(" ");
+  const lines = [
+    `Percolator Watch · ${modeLabel}`,
+    sh.mode === "overtime"
+      ? `${g.rank} (${g.badge}) · ${sh.score} cleared · ${sh.trust}% trust`
+      : `${g.rank} (${g.badge}) · ${sh.score}/${total} right · ${sh.trust}% trust`,
+    grid,
+    "Live Solana Round 17 vault watch: https://beautyofhelin.github.io/percolator-watch/",
+  ].filter(Boolean);
+  return lines.join("\n");
 }

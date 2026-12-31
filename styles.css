@@ -1766,3 +1766,42 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
 }
 .feedback-proof[hidden] { display: none; }
 .feedback-proof a { color: #7af5c4; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Live partial vault backing check under the hero tank */
+.vault-backing {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(126, 232, 198, 0.14);
+  background: rgba(8, 17, 22, 0.88);
+  color: #b7d7cf;
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+.vault-backing[hidden] { display: none; }
+.vault-backing .backing-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #48e5a7;
+  box-shadow: 0 0 8px rgba(72, 229, 167, 0.55);
+}
+.vault-backing.is-short {
+  color: #ffd0c6;
+  background: rgba(45, 16, 16, 0.9);
+  border-top-color: rgba(255, 114, 98, 0.35);
+}
+.vault-backing.is-short .backing-dot {
+  background: #ff6b57;
+  box-shadow: 0 0 8px rgba(255, 107, 87, 0.6);
+}
+
+/* Distinct Daily Shift banner tint while playing */
+.play-notice.is-daily {
+  border-color: rgba(72, 229, 167, 0.45);
+  background: rgba(12, 40, 36, 0.9);
+  color: #c8f7e5;
+}
