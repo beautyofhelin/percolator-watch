@@ -133,6 +133,7 @@ export function initLiveCases({
     filter: "all",
   };
   let transitionAt = -Infinity;
+  let renderedSig = null;
   let refreshError = false;
 
   function saveJudgments() {
