@@ -30,6 +30,7 @@ import { createRevealGuard } from "./reveal-guard.js";
 import { initLiveCases } from "./live-cases-ui.js";
 import { initLastPot } from "./last-pot-ui.js";
 import { isUsableFeed } from "./live-feed.js";
+import { createTimerPreference } from "./timer-pref.js";
 
 const $ = (id) => document.getElementById(id);
 /* Keep homepage space stable by reserving room for the longest status text. */
@@ -1196,6 +1197,18 @@ function setPaused(paused) {
 }
 
 
+const timerPref = createTimerPreference(() => window.localStorage);
+function syncUntimedCheckbox() {
+  const box = $("untimed-checkbox");
+  if (box) box.checked = timerPref.isUntimed();
+}
+if ($("untimed-checkbox")) {
+  $("untimed-checkbox").addEventListener("change", (e) => {
+    timerPref.setUntimed(e.target.checked);
+  });
+}
+syncUntimedCheckbox();
+
 const STORAGE_KEY = "percolator_watch_guard_v1";
 let memoryRecords = null;
 let storageBroken = false;
@@ -1363,13 +1376,14 @@ function startNewShift({ includeTutorial = true, mode = "standard" } = {}) {
   stopCaseTimer();
   state.consequenceActive = false;
   state.awaitingNext = false;
-  const untimedChecked = $("untimed-checkbox") ? $("untimed-checkbox").checked : false;
+  const untimedChecked = timerPref.isUntimed();
+  syncUntimedCheckbox();
   if (mode === "retrain") {
     const base = state.lastFinishedShift;
     const level = nextRetrainLevel(base);
     const drill = base ? createRetrainShift(state.history, base, (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0, {
       level,
-      timedMode: base.timedMode !== false,
+      timedMode: !untimedChecked,
     }) : null;
     if (!drill) return;
     state.shift = drill;
@@ -2003,6 +2017,8 @@ function bindEvents() {
   $("shift-untimed-btn").addEventListener("click", () => {
     if (!state.shift || state.shift.finished) return;
     state.shift.timedMode = !state.shift.timedMode;
+    timerPref.setUntimed(!state.shift.timedMode);
+    syncUntimedCheckbox();
     if (state.shift.timedMode) startCaseClock();
     else stopCaseTimer();
     updatePlayHud();
