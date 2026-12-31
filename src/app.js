@@ -29,6 +29,43 @@ import { initLiveCases } from "./live-cases-ui.js";
 import { isUsableFeed } from "./live-feed.js";
 
 const $ = (id) => document.getElementById(id);
+/* Keep homepage space stable by reserving room for the longest status text. */
+const HERO_RESERVED_TEXT = {
+  "alarm-pill": ["LIVE · BALANCE UP SINCE SNAPSHOT"],
+  "hero-vault-label": ["Last verified snapshot"],
+  "vault-status": ["ABOVE $6,504 START"],
+  "vault-backing-text": ["Backing check (partial, snapshot): Vault $8,960.05 ≥ $8,660.53 tracked (5 portfolios + 2 market pools; +$299.52 headroom)"],
+  "vault-scene-caption": ["Live 3D vault · All 5 vault locks sealed & verified"],
+  "vault-scene-slot": ["Verified snapshot"],
+};
+
+function setHeroText(id, text) {
+  const el = $(id);
+  if (!el) return;
+  let current = el.querySelector(":scope > .hero-text-current");
+  if (!current) {
+    el.textContent = "";
+    el.classList.add("hero-stable-text");
+    current = document.createElement("span");
+    current.className = "hero-text-current";
+    el.appendChild(current);
+    for (const variant of HERO_RESERVED_TEXT[id]) {
+      const ghost = document.createElement("span");
+      ghost.className = "hero-text-ghost";
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.dataset.reserve = variant;
+      el.appendChild(ghost);
+    }
+  }
+  if (current.textContent !== text) current.textContent = text;
+}
+
+for (const id of Object.keys(HERO_RESERVED_TEXT)) {
+  const el = $(id);
+  if (el) setHeroText(id, el.textContent);
+}
+
+
 const revealGuard = createRevealGuard();
 
 // Verdict input guard: after a transition (Next, Start Hour 1, new shift) the second click/tap of a
@@ -200,7 +237,7 @@ function renderAlarm() {
   const banner = $("alarm-fixture-banner");
 
   if (pill) {
-    pill.textContent = al.simulated ? ("TEST: " + al.shortLabel) : al.shortLabel;
+    setHeroText("alarm-pill", al.simulated ? ("TEST: " + al.shortLabel) : al.shortLabel);
     pill.dataset.severity = al.severity;
   }
   if (panel) panel.dataset.severity = al.severity;
@@ -273,7 +310,7 @@ function renderStatus() {
   const heroBal = $("hero-balance");
   if (heroBal) heroBal.textContent = shortBal;
   const heroLabel = $("hero-vault-label");
-  if (heroLabel) heroLabel.textContent = state.mode === "live" ? "Live vault balance" : "Last verified snapshot";
+  setHeroText("hero-vault-label", state.mode === "live" ? "Live vault balance" : "Last verified snapshot");
 
   const vb = $("vault-balance");
   if (vb) vb.textContent = "$" + balGrouped;
@@ -295,9 +332,9 @@ function renderStatus() {
       backingWrap.hidden = false;
       backingWrap.classList.toggle("is-short", !bk.covered);
       if (bk.covered) {
-        backingText.textContent = `Backing check (partial, ${srcTag}): Vault ${fmt2(bk.vaultMicro)} ≥ ${fmt2(bk.trackedMicro)} tracked (${bk.portfolioCount} portfolios + ${bk.marketCount} market pools; +${fmt2(bk.headroomMicro)} headroom)`;
+        setHeroText("vault-backing-text", `Backing check (partial, ${srcTag}): Vault ${fmt2(bk.vaultMicro)} ≥ ${fmt2(bk.trackedMicro)} tracked (${bk.portfolioCount} portfolios + ${bk.marketCount} market pools; +${fmt2(bk.headroomMicro)} headroom)`);
       } else {
-        backingText.textContent = `Backing check (partial, ${srcTag}): Vault ${fmt2(bk.vaultMicro)} < ${fmt2(bk.trackedMicro)} tracked (${bk.portfolioCount} portfolios + ${bk.marketCount} market pools)`;
+        setHeroText("vault-backing-text", `Backing check (partial, ${srcTag}): Vault ${fmt2(bk.vaultMicro)} < ${fmt2(bk.trackedMicro)} tracked (${bk.portfolioCount} portfolios + ${bk.marketCount} market pools)`);
       }
     } else {
       backingWrap.hidden = true;
@@ -308,14 +345,14 @@ function renderStatus() {
   const sv = $("slot-value");
   if (sv) sv.textContent = "Slot " + slotStr;
   const vss = $("vault-scene-slot");
-  if (vss) vss.textContent = state.mode === "live" ? "Live from Solana" : "Verified snapshot";
+  if (vss) setHeroText("vault-scene-slot", state.mode === "live" ? "Live from Solana" : "Verified snapshot");
 
   const tv = $("time-value");
   if (tv) tv.textContent = d.blockTime ? utc(d.blockTime) : (d.capturedAtUtc || "—");
 
   const pill = $("vault-status");
   if (pill) {
-    pill.textContent = vs.label;
+    setHeroText("vault-status", vs.label);
     pill.dataset.kind = vs.kind;
   }
 
@@ -334,11 +371,11 @@ function renderStatus() {
   const cap = $("vault-scene-caption");
   if (cap) {
     const allSealed = d.programs.length > 0 && d.programs.every((p) => p.burned && p.hashMatches);
-    cap.textContent = state.mode === "live"
+    setHeroText("vault-scene-caption", state.mode === "live"
       ? (allSealed
         ? `Live 3D vault · All ${d.programs.length} vault locks sealed & verified`
         : "Live 3D vault · Program check needs attention")
-      : "Saved snapshot · live check paused";
+      : "Saved snapshot · live check paused");
   }
 
   if (state.scene && state.alarmFixtureId === "live") {

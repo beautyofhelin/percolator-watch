@@ -2850,10 +2850,6 @@ html { scrollbar-gutter: stable; }
   .hero-copy .eyebrow-row { min-height: 29px; }
 }
 
-@media (max-width: 1100px) and (min-width: 721px) {
-  .topbar .topbar-inner { flex-wrap: nowrap; }
-  .topbar .nav { overflow-x: auto; min-width: 0; flex: 1 1 auto; }
-}
 
 @media (max-width: 720px) {
   .topbar .topbar-inner {
@@ -2948,4 +2944,79 @@ html { scrollbar-gutter: stable; }
 }
 @media (prefers-reduced-motion: reduce) {
   #live-cases *, #hero-live-btn * { animation: none !important; transition: none !important; }
+}
+
+/* Reserve the final dimensions of each changing homepage label. */
+html { scrollbar-gutter: auto; }
+.hero-stable-text { display: inline-grid !important; grid-template-columns: minmax(0, 1fr); align-items: center; }
+.hero-stable-text > .hero-text-current,
+.hero-stable-text > .hero-text-ghost { grid-area: 1 / 1; min-width: 0; }
+.hero-text-ghost { visibility: hidden; user-select: none; pointer-events: none; }
+.hero-text-ghost::before { content: attr(data-reserve); }
+#hero-vault-label.hero-stable-text { display: grid !important; }
+#vault-backing-text.hero-stable-text { display: grid !important; flex: 1 1 0; }
+#vault-status { min-height: 0; }
+#hero-live-badge { min-width: 9ch; box-sizing: content-box; }
+
+.hero-stage .vault-backing,
+.hero-stage .vault-caption { min-height: 0; }
+
+.hero-stage .eyebrow-row,
+.hero-copy .eyebrow-row {
+  min-height: 0;
+  align-content: normal;
+}
+
+@media (min-width: 961px) {
+  .hero-stage .eyebrow { letter-spacing: .02em; font-size: .7rem; }
+  .hero-stage #alarm-pill { font-size: .68rem; letter-spacing: 0; padding: 3px 7px; }
+  .hero-stage .eyebrow-row { flex-wrap: nowrap; align-items: center; gap: 6px; }
+}
+
+@media (max-width: 960px) {
+  .hero-stage .eyebrow-row { flex-wrap: wrap; }
+  .hero-stage #alarm-pill { max-width: 100%; }
+  .hero-stage .vault-caption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+    text-align: left;
+  }
+}
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .hero-stage .hero-uptime {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .hero-stage #elapsed { white-space: nowrap; font-size: .85rem; }
+  .hero-stage #vault-status { grid-column: 1 / -1; justify-self: start; }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1200px) and (max-height: 600px) {
+  .hero-stage .eyebrow-row {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 6px;
+    min-height: 0;
+  }
+  .hero-stage .eyebrow { display: none; }
+  .hero-stage .hero-cta { flex-wrap: wrap; gap: 4px; }
+  .hero-stage #hero-live-btn .live-pulse-dot { display: none; }
+  .hero-stage #vault-status { min-height: 0; }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  .topbar .nav { gap: 10px; padding: 4px 0; }
+  .topbar .nav a { white-space: nowrap; }
+  .topbar .brand { white-space: nowrap; }
+}
+
+.nav-live-pill { min-width: 22px; box-sizing: border-box; }
+@media (min-width: 721px) and (max-width: 840px) and (orientation: portrait) {
+  .topbar .topbar-inner { min-height: 0; }
 }

@@ -54,14 +54,14 @@
         <div class="hero-copy">
           <div class="eyebrow-row">
             <span class="eyebrow">Live public vault watch · read-only</span>
-            <span class="alarm-pill" id="alarm-pill" data-severity="ok">ALL CLEAR</span>
+            <span class="hero-stable-text alarm-pill" id="alarm-pill" data-severity="ok"><span class="hero-text-current">ALL CLEAR</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="LIVE · BALANCE UP SINCE SNAPSHOT"></span></span>
           </div>
           <h1 id="hero-title">You are the night guard of a $9,000 vault.</h1>
           <p class="lead" id="hero-howto"><strong>How to play:</strong> open the clues for each delivery. If they match, tap <b class="v-normal">Normal</b>. If they differ, tap <b class="v-suspicious">Suspicious</b>. If something is missing, tap <b class="v-unknown">Unknown</b>. Finish 12 deliveries before Trust hits 0% (up to 2 mistakes allowed).</p>
 
           <div class="hero-balance-card">
             <div class="hero-balance-main">
-              <span class="metric-label" id="hero-vault-label">Last verified snapshot</span>
+              <span class="hero-stable-text metric-label" id="hero-vault-label"><span class="hero-text-current">Last verified snapshot</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="Last verified snapshot"></span></span>
               <div class="hero-balance-row">
                 <span class="hero-amount mono" id="hero-balance">$8,959.98</span>
                 <span class="hero-unit">USDC</span>
@@ -73,7 +73,7 @@
             <div class="hero-uptime">
               <span class="metric-label">Time running</span>
               <span class="elapsed mono" id="elapsed" aria-live="off">—</span>
-              <span class="status-pill" id="vault-status" data-kind="unknown">—</span>
+              <span class="hero-stable-text status-pill" id="vault-status" data-kind="unknown"><span class="hero-text-current">—</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="ABOVE $6,504 START"></span></span>
             </div>
           </div>
 
@@ -91,12 +91,12 @@
         <div class="vault-frame">
           <canvas id="vault-canvas" class="vault-canvas" aria-label="Illuminated vault chamber showing the steel vault door, rotating combination wheel, security status beacon, and live USDC reserve level."></canvas>
           <div class="vault-caption">
-            <span id="vault-scene-caption">Live 3D vault · All 5 vault locks sealed &amp; verified</span>
-            <span class="mono" id="vault-scene-slot">Verified snapshot</span>
+            <span id="vault-scene-caption" class="hero-stable-text"><span class="hero-text-current">Live 3D vault · All 5 vault locks sealed &amp; verified</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="Live 3D vault · All 5 vault locks sealed &amp; verified"></span></span>
+            <span class="hero-stable-text mono" id="vault-scene-slot"><span class="hero-text-current">Verified snapshot</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="Verified snapshot"></span></span>
           </div>
           <div class="vault-backing" id="vault-backing-check" title="Partial check: compares the USDC vault balance against the 5 tracked portfolios and 2 market pools (BTC &amp; ETH insurance + buffer). Untracked trader portfolios and fee pots are excluded.">
             <span class="backing-dot" aria-hidden="true"></span>
-            <span id="vault-backing-text">Backing check (partial): loading…</span>
+            <span id="vault-backing-text" class="hero-stable-text"><span class="hero-text-current">Backing check (partial): loading…</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="Backing check (partial, snapshot): Vault $8,960.05 ≥ $8,660.53 tracked (5 portfolios + 2 market pools; +$299.52 headroom)"></span></span>
           </div>
         </div>
       </div>

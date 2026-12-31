@@ -218,7 +218,7 @@ export function initLiveCases({
         heroBadge.textContent = "OFFLINE";
         heroBtn.dataset.liveState = "error";
       } else if (stats.unjudged > 0) {
-        heroBadge.textContent = stats.unjudged === 1 ? "NEW LIVE CASE" : `${stats.unjudged} NEW LIVE`;
+        heroBadge.textContent = stats.unjudged + " NEW";
         heroBtn.dataset.liveState = feedStatus.isStale ? "stale" : "new";
       } else if (stats.total > 0) {
         heroBadge.textContent = `${stats.total}/${stats.total} JUDGED`;
