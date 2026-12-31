@@ -8,6 +8,7 @@ import {
   remainingInspections,
   submitDecision,
   gradeShift,
+  getPercolatorProofNote,
   solveCaseFromVisibleClues,
   simulateArchetype,
   pickDisplayPrecision,
@@ -318,4 +319,14 @@ test("shift money values default to 2 decimals unless extra digits are needed an
     }
   }
   assert.ok(twoDecCases / totalCases >= 0.95, `Expected >=95% of cases to use 2 decimals, got ${twoDecCases}/${totalCases}`);
+});
+
+test("percolator proof notes link to pinned commit 54c7ebe for deposits, withdrawals, and frozen accounts", () => {
+  const dep = getPercolatorProofNote({ movementKind: "deposit", direction: "in" });
+  assert.match(dep.links[0].url, /54c7ebe\/Percolator\/Core\/Audit\/PayIn\.lean$/);
+  const wd = getPercolatorProofNote({ movementKind: "withdraw", direction: "out" });
+  assert.match(wd.links[0].url, /54c7ebe\/Percolator\/Core\/Audit\/Never\.lean$/);
+  assert.match(wd.links[1].url, /54c7ebe\/Percolator\/Core\/Audit\/WithdrawCollateral\.lean$/);
+  const frz = getPercolatorProofNote({ changeKind: "vault-frozen", movementKind: "deposit" });
+  assert.match(frz.links[0].url, /54c7ebe\/AUDIT\.md#5-what-is-not-covered$/);
 });

@@ -56,11 +56,11 @@
             <span class="alarm-pill" id="alarm-pill" data-severity="ok">ALL CLEAR</span>
           </div>
           <h1 id="hero-title">You are the night guard of a $9,000 vault.</h1>
-          <p class="lead">Real money rolls in and out of a public Solana vault while anyone on Earth tries to break its code. Step inside the 3D vault room, inspect the clues, and catch what looks off.</p>
+          <p class="lead" id="hero-howto"><strong>How to play:</strong> open the clues for each delivery. If they match, tap <b class="v-normal">Normal</b>. If they differ, tap <b class="v-suspicious">Suspicious</b>. If something is missing, tap <b class="v-unknown">Unknown</b>. Finish 12 deliveries before Trust hits 0% (up to 2 mistakes allowed).</p>
 
           <div class="hero-balance-card">
             <div class="hero-balance-main">
-              <span class="metric-label" id="hero-vault-label">Live vault balance</span>
+              <span class="metric-label" id="hero-vault-label">Last verified snapshot</span>
               <div class="hero-balance-row">
                 <span class="hero-amount mono" id="hero-balance">$8,959.98</span>
                 <span class="hero-unit">USDC</span>
@@ -81,14 +81,15 @@
             <button class="btn btn-lg" id="jump-replay-btn" type="button">Replay full round</button>
             <a class="btn btn-ghost" href="#alarm">Test alarms</a>
           </div>
-          <p class="hero-note" id="hero-prize-note">This watch game pays no money — winners earn a rank and a card to share. The real vault holds live trader deposits plus Percolator's own separate mainnet bug bounty, not prizes for this game. Read-only, no wallet or tracking.</p>
+          <p class="hero-daily" id="hero-daily"><strong>Daily Shift:</strong> everyone gets the same 12 deliveries today. <span id="hero-records"></span></p>
+          <p class="hero-note" id="hero-prize-note">This watch game pays no money — winners earn a rank and a card to share. The real vault holds shared USDC: live trader deposits, pools, and Percolator's Round 17 mainnet bug bounty (team-controlled market-maker/keeper working funds are separate), not prizes for this game. Read-only, no wallet or tracking.</p>
         </div>
 
         <div class="vault-frame">
           <canvas id="vault-canvas" class="vault-canvas" aria-label="Illuminated vault chamber showing the steel vault door, rotating combination wheel, security status beacon, and live USDC reserve level."></canvas>
           <div class="vault-caption">
             <span id="vault-scene-caption">Live 3D vault · All 5 vault locks sealed &amp; verified</span>
-            <span class="mono" id="vault-scene-slot">Updated live</span>
+            <span class="mono" id="vault-scene-slot">Verified snapshot</span>
           </div>
         </div>
       </div>
@@ -115,10 +116,10 @@
             <ul class="guard-rules-list">
               <li><strong>Three escalating hours (12 movements):</strong> 3 checks in Hour 1, then only 2 checks in Hours 2–3 with combined clues that require real judgment.</li>
               <li><strong>Trust meter:</strong> starts at 100%. Three mistakes end your shift early; survive all 12 movements to win.</li>
-              <li><strong>Plain checks, real Solana facts:</strong> check if the Receipt adds up, if the Badge is on the guest list for that job, if the Tank Scale matches, and if the Chain Log connects.</li>
+              <li><strong>Plain checks, real Solana facts:</strong> check if the Receipt adds up, if the Badge matches one of the 5 verified Percolator programs for that job, if the Tank Scale matches, and if the Chain Log connects.</li>
               <li><strong>Controls:</strong> click or tap stations inside the vault room, or use <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> to inspect, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to decide, <kbd>P</kbd> to pause.</li>
             </ul>
-            <p class="prize-disclosure"><strong>No cash payout:</strong> this watch game pays no money — you earn a rank and a shareable card. The real vault holds live trader deposits and Percolator's own separate mainnet bug bounty (start prize $6,504.00; keeper working funds excluded), not payouts for this game.</p>
+            <p class="prize-disclosure"><strong>No cash payout:</strong> this watch game pays no money — you earn a rank and a shareable card. The real vault holds shared USDC: live trader deposits, pools, and Percolator's Round 17 mainnet bug bounty (start prize $6,504.00; team-controlled market-maker/keeper working funds excluded), not payouts for this game.</p>
             <div class="mode-records-bar" id="device-records" aria-label="Records saved on this device">
               <span class="record-pill">Daily streak: <strong class="mono" id="rec-daily-streak">0</strong></span>
               <span class="record-pill">Overtime best: <strong class="mono" id="rec-overtime-best">—</strong></span>
@@ -153,11 +154,12 @@
             <span class="hud-chip mono" id="hud-hour">01:00 AM</span>
             <span class="hud-chip mono" id="hud-case">1 / 12</span>
             <div class="trust-wrap" aria-label="Trust meter">
-              <span class="trust-label">Trust</span>
+              <span class="trust-label" title="Trust left. Each wrong call or timeout costs 34%. At 0% the shift ends.">Trust</span>
               <div class="trust-track"><div class="trust-fill" id="hud-trust-fill" style="width:100%"></div></div>
               <strong class="mono" id="hud-trust-val">100%</strong>
             </div>
             <span class="hud-chip mono" id="hud-timer">36s</span>
+            <span class="hud-chip mono hud-score" id="hud-score" title="Right calls so far">Right 0</span>
             <span class="hud-chip mono" id="hud-streak">Streak 0</span>
             <span class="hud-chip mono" id="hud-checks">Checks 3/3</span>
           </div>
@@ -168,7 +170,7 @@
             <div class="blackout-banner" id="blackout-banner" hidden>Training drill: Vault lights out — aim your flashlight to finish Hour 3</div>
             <button class="btn btn-chip room-overview-btn" id="room-overview-btn" type="button" hidden>Room view <kbd>0</kbd></button>
             <div class="tutorial-banner" id="tutorial-banner" hidden>
-              <span><strong>Guide:</strong> Tap <strong>Badge</strong> in the room to scan who sent this delivery, then choose your call.</span>
+              <span id="tutorial-text"><strong>Guide 1/3:</strong> Tap the glowing <strong>Badge</strong> button to see which program handled this delivery.</span>
               <button class="btn btn-chip" id="skip-tutorial-btn" type="button">Skip</button>
             </div>
           </div>
@@ -218,6 +220,7 @@
               <span class="source-badge" id="feedback-source-badge">—</span>
             </div>
             <p class="feedback-takeaway" id="feedback-takeaway">—</p>
+            <p class="feedback-proof" id="feedback-proof" hidden></p>
             <div class="feedback-primary-row">
               <span id="feedback-explorer"></span>
               <button class="btn btn-primary" id="next-case-btn" type="button">Next movement →</button>
@@ -250,7 +253,7 @@
             <div class="clue-box"><span class="clue-label">Trust left</span><strong class="clue-val mono" id="summary-trust">—</strong></div>
             <div class="clue-box"><span class="clue-label">Missed clue</span><strong class="clue-val" id="summary-missed">—</strong></div>
           </div>
-          <p class="prize-disclosure" id="summary-prize-note">This game pays no money — you earned your watch rank and a card to share. The real vault holds live trader deposits and Percolator's own separate mainnet bug bounty (start prize $6,504.00; keeper working funds excluded), not payouts for this game.</p>
+          <p class="prize-disclosure" id="summary-prize-note">This game pays no money — you earned your watch rank and a card to share. The real vault holds shared USDC: live trader deposits, pools, and Percolator's Round 17 mainnet bug bounty (start prize $6,504.00; team-controlled market-maker/keeper working funds excluded), not payouts for this game.</p>
           <div class="summary-showcase">
             <div class="summary-card-preview-wrap">
               <img id="summary-card-img" class="summary-card-img" alt="Shareable Night Guard Shift result card preview">
@@ -265,9 +268,11 @@
                 <button class="btn" id="summary-daily-btn" type="button">Play Daily Shift</button>
                 <button class="btn" id="summary-overtime-btn" type="button" hidden>Enter Endless Overtime</button>
                 <button class="btn" id="download-shift-card" type="button">Download result card PNG</button>
+                <p class="save-card-hint" id="save-card-hint" hidden>If the download did not start, press and hold the card image above, then choose Save Image.</p>
                 <button class="btn" id="copy-shift-share" type="button">Copy share text</button>
                 <button class="btn btn-ghost" id="summary-exit-btn" type="button">Back to vault page</button>
                 <span class="action-note" id="shift-card-note" role="status"></span>
+                <textarea class="manual-copy" id="shift-share-manual" readonly hidden aria-label="Share text. Select it and copy."></textarea>
               </div>
             </div>
           </div>
@@ -287,7 +292,7 @@
           <div class="tech-fold-meta">
             <span class="tech-fold-eyebrow">LIVE DATA · TIME REPLAY</span>
             <span class="tech-fold-title">Full Round 17 Time Replay</span>
-            <span class="tech-fold-desc">Step through every real balance-changing transaction on the USDC vault from $0.00 to today.</span>
+            <span class="tech-fold-desc">Step through 317 verified balance-changing transactions on the USDC vault from $0.00 to the captured snapshot ($8,959.98).</span>
           </div>
           <span class="tech-fold-toggle" aria-hidden="true"></span>
         </summary>
@@ -295,7 +300,7 @@
       <div class="section-head">
         <div>
           <h2 id="replay-title">Full Round 17 Time Replay</h2>
-          <p class="section-sub" id="replay-subtitle">Every balance-changing mainnet movement on the USDC vault from $0.00 to today, matching the live balance to the last decimal.</p>
+          <p class="section-sub" id="replay-subtitle">317 verified Round 17 mainnet movements on the USDC vault from $0.00 to the captured snapshot (Dec 30, 21:38 UTC), reconciled to the exact micro-USDC.</p>
         </div>
         <div class="replay-badges">
           <span class="pill-ok mono" id="replay-reconciled-pill">Every movement accounted for</span>
@@ -686,7 +691,7 @@
       <div class="section-head">
         <p class="eyebrow">03 · AUDIT.MD MAP</p>
         <h2 id="audit-title">Proved vs assumed</h2>
-        <p class="section-sub">Left: pages of promises proved in Lean 4. Right: what <a href="https://github.com/aeyakovenko/percolator-lean/blob/main/AUDIT.md" target="_blank" rel="noopener">AUDIT.md</a> itself lists as assumed or not covered. Proofs in Lean are not an audit.</p>
+        <p class="section-sub">Left: pages of promises proved in Lean 4. Right: what <a href="https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/AUDIT.md" target="_blank" rel="noopener">AUDIT.md</a> itself lists as assumed or not covered. Proofs in Lean are not an audit.</p>
         <div class="pills" role="group" aria-label="Filter the map">
           <button class="pill is-on" type="button" data-filter="all" aria-pressed="true">All</button>
           <button class="pill" type="button" data-filter="proved" aria-pressed="false">Proved</button>
@@ -800,16 +805,17 @@
       <ol class="howto-steps">
         <li>You are the night guard at the vault.</li>
         <li>A robot brings money in or takes it out.</li>
-        <li>Tap the glowing things to read the clues.</li>
+        <li>Tap the glowing things, compare the clues, then choose below.</li>
       </ol>
       <ul class="howto-choices">
         <li class="howto-normal"><strong>Normal</strong><span>Everything matches</span></li>
         <li class="howto-suspicious"><strong>Suspicious</strong><span>Something is wrong</span></li>
         <li class="howto-unknown"><strong>Unknown</strong><span>Some info is missing</span></li>
       </ul>
-      <p class="howto-goal">Get 12 right to reach sunrise.</p>
+      <p class="howto-goal">Goal: finish 12 deliveries to reach sunrise.<br>Wrong calls lower your Trust (2 mistakes allowed; 3rd ends the shift).</p>
       <button class="howto-start" id="howto-start" type="button" autofocus>Start</button>
       <p class="howto-note">We'll guide you through a practice round first.</p>
+      <p class="howto-daily">Daily Shift: everyone gets the same 12 deliveries today. Win on back-to-back days to grow your streak.</p>
     </div>
   </dialog>
 </body>

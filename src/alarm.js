@@ -77,7 +77,7 @@ export function evaluateAlarm({ mode, data, history }) {
       isAlarm: true,
       title: "Unexplained outflow or balance gap",
       shortLabel: "ALERT: UNEXPLAINED OUTFLOW",
-      summary: "A vault outflow could not be reconciled to the five certified programs. An unexplained outflow is not proof of theft — inspect the transaction signature and logs before drawing conclusions.",
+      summary: "Percolator is permissionless, so any user or wrapper program can call it. This outflow involved a program outside the five tracked Round 17 programs or had a balance gap. It is not proof of theft — inspect the transaction signature and logs before drawing conclusions.",
       details: [
         ...(gaps.length > 0 ? [`Reconciliation gaps detected: ${gaps.length}`] : []),
         ...(unknownProgOutflows.length > 0 ? [`Outflows involving unrecognized programs: ${unknownProgOutflows.length}`] : []),

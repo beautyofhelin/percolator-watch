@@ -357,7 +357,7 @@ function drawBadgeTexture(ctx, w, h, c, inspected) {
 
   const statusText = !c.badgeReadable
     ? "CANNOT READ"
-    : c.badgeApproved ? "ON GUEST LIST" : "NOT ON GUEST LIST";
+    : c.badgeApproved ? "VERIFIED PROGRAM" : "UNVERIFIED PROGRAM";
   ctx.fillStyle = !c.badgeReadable ? "#fde68a" : c.badgeApproved ? "#6ee7b7" : "#fecaca";
   ctx.font = "900 48px ui-monospace, Menlo, monospace";
   ctx.fillText(statusText, 58, 384);
@@ -432,7 +432,7 @@ function drawPortraitBadge(ctx, w, h, c) {
   ctx.fill();
 
   line(c.badgeName || "Unreadable", 420, 76, "#ffffff", 900);
-  const status = !c.badgeReadable ? "CANNOT READ" : c.badgeApproved ? "ON GUEST LIST" : "NOT ON GUEST LIST";
+  const status = !c.badgeReadable ? "CANNOT READ" : c.badgeApproved ? "VERIFIED PROGRAM" : "UNVERIFIED PROGRAM";
   ctx.fillStyle = "#0b161e";
   ctx.fillRect(56, 480, W - 112, 112);
   line(status, 537, 60, !c.badgeReadable ? "#fde68a" : c.badgeApproved ? "#6ee7b7" : "#fecaca", 900);
@@ -2657,7 +2657,7 @@ export class VaultRoomStage {
     drawPanel(
       STATIONS.SCALE, boxes[STATIONS.SCALE], "RESERVE SCALE",
       this.inspected.has(STATIONS.SCALE) ? (c?.scaleText || "Checked") : "Glass tank",
-      this.inspected.has(STATIONS.SCALE) ? (c?.vaultFrozen ? "LOCK FROZEN" : "Lock Open") : "Tap to weigh & check lock",
+      this.inspected.has(STATIONS.SCALE) ? (c?.vaultFrozen ? "LOCK FROZEN" : "Lock Open") : "Tap to weigh",
       true
     );
     drawPanel(

@@ -28,23 +28,23 @@ export const TRAINING_NOTICE =
   "Training: some records altered. Real cases show only Solana facts; after each call you see which.";
 
 export const APPROVED_BADGES = [
-  { id: "core", name: "Main Vault Desk", techName: "Core", role: "Handles trader deposits and withdrawals", tag: "GUEST-01", allowedKinds: ["deposit", "withdraw"] },
-  { id: "insurance", name: "Backup Fund Desk", techName: "Insurance pools", role: "Handles backup fund deposits and payouts", tag: "GUEST-02", allowedKinds: ["pool-deposit", "pool-withdraw"] },
-  { id: "reward", name: "Fee Auction Desk", techName: "Reward auctions", role: "Handles fee auction payouts", tag: "GUEST-03", allowedKinds: ["reward-auction"] },
-  { id: "oracle", name: "Price Feed Desk", techName: "Oracle adapter", role: "Checks prices only — never moves vault money", tag: "GUEST-04", allowedKinds: [] },
-  { id: "propamm", name: "Quote Desk", techName: "PropAMM", role: "Sets trade quotes only — never moves vault money", tag: "GUEST-05", allowedKinds: [] },
+  { id: "core", name: "Main Vault Desk", techName: "Core", role: "Core vault accounting: trader deposits, withdrawals, and settlement", tag: "PROG-01", allowedKinds: ["deposit", "withdraw", "pool-deposit", "pool-withdraw", "reward-auction"] },
+  { id: "insurance", name: "Backup Pool Desk", techName: "Insurance pools", role: "Handles insurance and buffer pool moves", tag: "PROG-02", allowedKinds: ["pool-deposit", "pool-withdraw"] },
+  { id: "reward", name: "Fee Auction Desk", techName: "Reward auctions", role: "Handles fee auction payouts", tag: "PROG-03", allowedKinds: ["reward-auction"] },
+  { id: "oracle", name: "Price Feed Desk", techName: "Oracle adapter", role: "Records prices only — never moves vault USDC", tag: "PROG-04", allowedKinds: [] },
+  { id: "propamm", name: "Quote Desk", techName: "PropAMM", role: "Quotes trades only — never moves vault USDC", tag: "PROG-05", allowedKinds: [] },
 ];
 
 export const APPROVED_NAMES = new Set(APPROVED_BADGES.map((b) => b.name));
 
 // Clearly invented training badge names verified not to match real companies or protocols.
 export const SYNTHETIC_BADGES = [
-  { name: "Drill Courier 01", tag: "TRN-901", role: "Not on the approved guest list" },
-  { name: "Practice Desk West", tag: "TRN-904", role: "Not on the approved guest list" },
-  { name: "Training Gate 08", tag: "TRN-908", role: "Not on the approved guest list" },
-  { name: "Mock Teller North", tag: "TRN-912", role: "Not on the approved guest list" },
-  { name: "Test Counter 17", tag: "TRN-917", role: "Not on the approved guest list" },
-  { name: "Sample Pass South", tag: "TRN-923", role: "Not on the approved guest list" },
+  { name: "Drill Courier 01", tag: "TRN-901", role: "Not one of the 5 verified Percolator programs" },
+  { name: "Practice Desk West", tag: "TRN-904", role: "Not one of the 5 verified Percolator programs" },
+  { name: "Training Gate 08", tag: "TRN-908", role: "Not one of the 5 verified Percolator programs" },
+  { name: "Mock Teller North", tag: "TRN-912", role: "Not one of the 5 verified Percolator programs" },
+  { name: "Test Counter 17", tag: "TRN-917", role: "Not one of the 5 verified Percolator programs" },
+  { name: "Sample Pass South", tag: "TRN-923", role: "Not one of the 5 verified Percolator programs" },
 ];
 
 export const CHANGE_KINDS = [
@@ -181,16 +181,16 @@ export function fmtEquation(beforeText, deltaUsd, precision, afterText) {
 
 function plainMovementTitle(ev) {
   const amt = Math.abs(Number(ev.deltaUsd));
-  if (ev.kind === "pool-deposit") return amt >= 500 ? "Big backup fund deposit" : "Backup fund deposit";
-  if (ev.kind === "pool-withdraw") return "Backup fund payout";
+  if (ev.kind === "pool-deposit") return amt >= 500 ? "Big backup pool deposit" : "Backup pool deposit";
+  if (ev.kind === "pool-withdraw") return "Backup pool withdrawal";
   if (ev.kind === "reward-auction") return "Fee auction payout";
   if (ev.direction === "in") return amt >= 50 ? "Large trader deposit" : "Trader deposit";
   return amt >= 50 ? "Large trader withdrawal" : "Trader withdrawal";
 }
 
 function plainKindRole(kind) {
-  if (kind === "pool-deposit") return "Backup fund deposit";
-  if (kind === "pool-withdraw") return "Backup fund payout";
+  if (kind === "pool-deposit") return "Backup pool deposit";
+  if (kind === "pool-withdraw") return "Backup pool withdrawal";
   if (kind === "reward-auction") return "Fee auction payout";
   if (kind === "deposit") return "Trader deposit";
   return "Trader withdrawal";
@@ -250,7 +250,7 @@ const FOCUS_PAIR_CUES = {
     late: "The wall screen chimed out of step right as the paper slip printed.",
   },
   "badge+scale": {
-    hour1: "Hint: Check the Badge guest list and the Tank Scale lock.",
+    hour1: "Hint: Check the Badge program and the Tank Scale lock.",
     late: "The heavy vault latch rattled right after the delivery unit tapped its card.",
   },
   "monitor+scale": {
@@ -258,7 +258,7 @@ const FOCUS_PAIR_CUES = {
     late: "The wall screen flickered while the glass tank level settled.",
   },
   "badge+monitor": {
-    hour1: "Hint: Check the Badge guest list and the Chain Log.",
+    hour1: "Hint: Check the Badge program and the Chain Log.",
     late: "The desk card reader and the wall screen both pinged on arrival.",
   },
 };
@@ -309,7 +309,7 @@ export function createTutorialCase() {
     badgeRoleMatches: false,
     badgeReadable: true,
     badgeCode: "Practice pass",
-    badgeRole: "Not on the approved guest list",
+    badgeRole: "Not one of the 5 verified Percolator programs",
     scaleUsd: 8839.98,
     scaleText: fmtMoneyAt(8839.98, 2),
     scaleMatches: true,
@@ -324,14 +324,14 @@ export function createTutorialCase() {
     monitorGapLabel: "+42s after previous",
     monitorNote: "Practice log matches receipt order and balance.",
     focusStations: [STATIONS.BADGE, STATIONS.RECEIPT],
-    roomCue: "Guide: Tap the Badge Scanner on the desk to see who requested this delivery.",
+    roomCue: "Guide: Tap the Badge Scanner to see which program handled this delivery.",
     roomTell: STATIONS.BADGE,
     signature: null,
     explorerUrl: null,
-    changeSummary: "The badge was replaced with 'Practice Badge 00', which is not on the 5-badge approved list.",
+    changeSummary: "The program badge was replaced with 'Practice Badge 00', which is not one of the 5 verified Percolator programs.",
     clueShort: "Unlisted training badge (practice)",
-    takeaway: "What gave it away: 'Practice Badge 00' is not on the approved guest list.",
-    explanation: "The receipt math adds up ($8,959.98 - $120.00 = $8,839.98), but the badge belongs to 'Practice Badge 00', which is not on the approved guest list.",
+    takeaway: "What gave it away: 'Practice Badge 00' is not one of the 5 verified Percolator programs.",
+    explanation: "The receipt math adds up ($8,959.98 - $120.00 = $8,839.98), but the badge shows 'Practice Badge 00', which is not one of the 5 verified Percolator programs.",
     solanaFacts: [],
     techDetail: "Practice drill only — not a real Solana record. Real movements in your shift list exact Solana facts and Explorer links after your call.",
   };
@@ -431,7 +431,7 @@ function buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng) {
     changeSummary: null,
     clueShort: "Cleared a normal real movement",
     takeaway: `What confirmed it: Every number matched Solana, '${badgeObj.name}' is approved for this job, and the vault stayed open and sealed.`,
-    explanation: `Real, unchanged Solana movement. ${fmtEquation(beforeText, deltaUsd, precision, afterText)}, the tank scale matches, the vault is open with its code locked, '${badgeObj.name}' is on the guest list for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.${precision > 2 ? " Extra sub-cent digits are shown here so the exact cent math stays accurate." : ""}`,
+    explanation: `Real, pre-verified Round 17 Solana movement. ${fmtEquation(beforeText, deltaUsd, precision, afterText)}, the recorded post-balance on the tank scale matches, the vault is open with its program code locked, '${badgeObj.name}' (${badgeObj.techName}) is one of the 5 verified Percolator programs for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.${precision > 2 ? " Extra sub-cent digits are shown here so the exact cent math stays accurate." : ""}`,
     solanaFacts: [
       `Recorded delivery #${ev.index} of ${totalCount} on Solana`,
       `Time: ${shortTime(ev.utc)}`,
@@ -595,25 +595,25 @@ function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
     clueShort = "Scale disagreed with receipt";
     explanation = `Changed for training. The paper receipt adds up on its own, but the real tank balance does not match it.`;
   } else if (kind === "unlisted-badge") {
-    takeaway = `What gave it away: '${badgeName}' is not on the approved guest list.`;
-    changeSummary = `Badge was swapped to an invented training name ('${badgeName}') not on the guest list.`;
-    clueShort = `Unlisted badge (${badgeName})`;
-    explanation = `Changed for training. Only the five approved desks on the guest list are allowed at this vault.`;
+    takeaway = `What gave it away: '${badgeName}' is not one of the 5 verified Percolator programs.`;
+    changeSummary = `Program badge was swapped to an invented training name ('${badgeName}') outside the 5 verified Percolator programs.`;
+    clueShort = `Unverified program (${badgeName})`;
+    explanation = `Changed for training. Percolator is permissionless (anyone can trade), but this badge shows which program ran first — '${badgeName}' is not one of the 5 verified Round 17 programs.`;
   } else if (kind === "role-mismatch") {
-    takeaway = `What gave it away: '${badgeName}' is on the guest list, but its job (${badgeRole.toLowerCase()}) does not cover a ${plainKindRole(ev.kind).toLowerCase()}.`;
-    changeSummary = `'${badgeName}' was used for a ${plainKindRole(ev.kind).toLowerCase()}, which is outside its job.`;
-    clueShort = `Wrong desk for this job (${badgeName})`;
-    explanation = `Changed for training. Even an approved badge is suspicious when it tries to make a delivery outside its job.`;
+    takeaway = `What gave it away: '${badgeName}' is a verified Percolator program, but its job (${badgeRole.toLowerCase()}) does not cover a ${plainKindRole(ev.kind).toLowerCase()}.`;
+    changeSummary = `'${badgeName}' was shown on a ${plainKindRole(ev.kind).toLowerCase()}, which is outside its program role.`;
+    clueShort = `Wrong program role (${badgeName})`;
+    explanation = `Changed for training. Even one of the 5 Percolator programs is suspicious if it claims a delivery outside its role.`;
   } else if (kind === "vault-frozen") {
-    takeaway = "What gave it away: The vault door lock showed FROZEN instead of Open.";
-    changeSummary = "Vault door lock was switched to FROZEN for training.";
-    clueShort = "Vault lock showed FROZEN";
-    explanation = "Changed for training. A frozen vault should never have normal money rolling through.";
+    takeaway = "What gave it away: The USDC vault account showed FROZEN instead of Open.";
+    changeSummary = "Vault freeze state was switched to FROZEN for training.";
+    clueShort = "USDC vault showed FROZEN";
+    explanation = "Changed for training. A frozen USDC account means Circle (the USDC issuer) froze it — not protocol fraud, and not a bounty win — but normal transfers cannot move while frozen.";
   } else if (kind === "seal-broken") {
-    takeaway = "What gave it away: The code lock showed UNLOCKED instead of Sealed.";
-    changeSummary = "Vault code lock was switched to UNLOCKED for training.";
-    clueShort = "Vault code lock was unlocked";
-    explanation = "Changed for training. All five vault programs are permanently locked, so an unlocked code seal is suspicious.";
+    takeaway = "What gave it away: The program code lock showed UNLOCKED instead of Sealed.";
+    changeSummary = "Program upgrade lock was switched to UNLOCKED for training.";
+    clueShort = "Program code lock unlocked";
+    explanation = "Changed for training. This checks program-level immutability (separate from an individual transfer's math): all 5 Round 17 programs have burned upgrade authorities, so an unlocked seal is suspicious.";
   } else if (kind === "order-break") {
     if (monitorGapOverride) {
       takeaway = "What gave it away: The Chain Log timestamp arrived BEFORE the previous delivery.";
@@ -632,10 +632,10 @@ function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
     clueShort = "Chain Log offline (Unknown)";
     explanation = "Changed for training. Nothing proved foul play, but key proof was missing — so Unknown is the fair call.";
   } else if (kind === "badge-unreadable") {
-    takeaway = "Why it was Unknown: The badge reader could not read who sent this delivery.";
-    changeSummary = "Badge scanner read was blanked out for training so the sender could not be checked.";
+    takeaway = "Why it was Unknown: The badge reader could not read which program handled this delivery.";
+    changeSummary = "Badge scanner read was blanked out for training so the program could not be checked.";
     clueShort = "Badge unreadable (Unknown)";
-    explanation = "Changed for training. Without knowing who sent the delivery, you cannot call it Normal or Suspicious — call Unknown.";
+    explanation = "Changed for training. Without knowing which program handled the delivery, you cannot call it Normal or Suspicious — call Unknown.";
   }
 
   return {
@@ -769,9 +769,11 @@ function getHistoryPool(history) {
   const cleanPool = pool.filter(isTwoDecClean);
   const workPool = cleanPool.length >= 24 ? cleanPool : pool;
   const highlights = workPool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 50 || nearIds.has(e.index));
+  const bigWithdrawals = workPool.filter((e) => e.direction === "out" && Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e));
+  const smallWithdrawals = workPool.filter((e) => e.direction === "out" && Math.abs(Number(e.deltaUsd) || 0) < 5 && !highlights.includes(e));
   const notable = workPool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e));
   const medium = workPool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 1 && Math.abs(Number(e.deltaUsd) || 0) < 5);
-  const cached = { totalCount: allEvents.length, prevByIndex, pool, highlights, notable, medium, nearIds };
+  const cached = { totalCount: allEvents.length, prevByIndex, pool, workPool, highlights, bigWithdrawals, smallWithdrawals, notable, medium, nearIds };
   if (history && typeof history === "object") historyIndexCache.set(history, cached);
   return cached;
 }
@@ -794,27 +796,33 @@ function sampleWithoutReplacement(arr, count, rng, excludeSet = null) {
 
 function selectInterestingShiftEvents(cached, count, rng) {
   const used = new Set();
-  // Always prioritize interesting real movements: >= $50, the two $1,000 deposits, near-simultaneous clusters, and >= $5 notable moves
-  const hiTarget = Math.min(4, cached.highlights.length, count);
+  // Opening half: clear >= $5 moves (highlights + notable withdrawals + deposits). Second half: broader pool including smaller real withdrawals.
+  const firstHalfCount = Math.min(6, count);
+  const hiTarget = Math.min(3, cached.highlights.length, firstHalfCount);
   const hi = sampleWithoutReplacement(cached.highlights, hiTarget, rng, used);
-  const midTarget = Math.max(0, count - hi.length);
-  const mid = sampleWithoutReplacement(cached.notable, midTarget, rng, used);
-  const chosen = [...hi, ...mid];
-  if (chosen.length < count) {
-    chosen.push(...sampleWithoutReplacement(cached.medium, count - chosen.length, rng, used));
+  const bigWdTarget = Math.min(Math.max(0, 3 - hi.filter((e) => e.direction === "out").length), cached.bigWithdrawals.length, firstHalfCount - hi.length);
+  const bigWd = sampleWithoutReplacement(cached.bigWithdrawals, bigWdTarget, rng, used);
+  const firstFill = sampleWithoutReplacement(cached.notable, firstHalfCount - hi.length - bigWd.length, rng, used);
+  const firstHalf = shuffle([...hi, ...bigWd, ...firstFill], rng);
+  const firstHiIdx = firstHalf.findIndex((e) => cached.highlights.includes(e) && Math.abs(Number(e.deltaUsd) || 0) >= 5);
+  if (firstHiIdx > 0) {
+    const tmp = firstHalf[0];
+    firstHalf[0] = firstHalf[firstHiIdx];
+    firstHalf[firstHiIdx] = tmp;
   }
-  if (chosen.length < count) {
-    chosen.push(...sampleWithoutReplacement(cached.pool, count - chosen.length, rng, used));
+
+  const restCount = Math.max(0, count - firstHalf.length);
+  const smWdTarget = Math.min(Math.ceil(restCount * 0.5), cached.smallWithdrawals.length);
+  const smWd = sampleWithoutReplacement(cached.smallWithdrawals, smWdTarget, rng, used);
+  const restMid = sampleWithoutReplacement(cached.notable, Math.max(0, Math.floor((restCount - smWd.length) * 0.5)), rng, used);
+  const secondHalf = [...smWd, ...restMid];
+  if (secondHalf.length < restCount) {
+    secondHalf.push(...sampleWithoutReplacement(cached.workPool || cached.medium, restCount - secondHalf.length, rng, used));
   }
-  // Put at least one highlight in the opening 2 cases so the shift starts with visually clear money
-  const shuffled = shuffle(chosen, rng);
-  const firstHiIdx = shuffled.findIndex((e) => cached.highlights.includes(e));
-  if (firstHiIdx > 1) {
-    const tmp = shuffled[0];
-    shuffled[0] = shuffled[firstHiIdx];
-    shuffled[firstHiIdx] = tmp;
+  if (secondHalf.length < restCount) {
+    secondHalf.push(...sampleWithoutReplacement(cached.pool, restCount - secondHalf.length, rng, used));
   }
-  return shuffled;
+  return [...firstHalf, ...shuffle(secondHalf, rng)];
 }
 
 export function getUtcDateKey(date = new Date()) {
@@ -1258,5 +1266,43 @@ export function simulateArchetype(history, archetype, numShifts = 2000, baseSeed
     wins,
     winRate: +(wins / numShifts).toFixed(4),
     avgScore: +(totalScore / numShifts).toFixed(2),
+  };
+}
+
+const LEAN_PIN = "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe";
+
+export function getPercolatorProofNote(caseObj) {
+  if (!caseObj) return null;
+  if (caseObj.changeKind === "vault-frozen") {
+    return {
+      text: "Real Percolator note: Lean proofs assume nobody freezes the USDC token account — Circle's freeze authority is outside the proof.",
+      links: [{ label: "AUDIT.md (Frozen token accounts)", url: `${LEAN_PIN}/AUDIT.md#5-what-is-not-covered` }],
+    };
+  }
+  const kind = caseObj.movementKind || (caseObj.direction === "in" ? "deposit" : "withdraw");
+  if (kind === "deposit" || kind === "pool-deposit") {
+    return {
+      text: "Real Percolator promise: deposited USDC arrives in the vault account.",
+      links: [{ label: "PayIn.TokensArrive", url: `${LEAN_PIN}/Percolator/Core/Audit/PayIn.lean` }],
+    };
+  }
+  if (kind === "withdraw" || kind === "pool-withdraw") {
+    return {
+      text: "Real Percolator promise: only the owner can withdraw, and enough initial margin stays behind.",
+      links: [
+        { label: "Never.OnlyMeTakesOutAndNamesAMatcher", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` },
+        { label: "WithdrawCollateral.LeavesTheInitialMargin", url: `${LEAN_PIN}/Percolator/Core/Audit/WithdrawCollateral.lean` },
+      ],
+    };
+  }
+  if (kind === "reward-auction") {
+    return {
+      text: "Real Percolator promise: every reward auction bidder is paid.",
+      links: [{ label: "EveryBidderPaid.lean", url: `${LEAN_PIN}/Percolator/Reward/Audit/EveryBidderPaid.lean` }],
+    };
+  }
+  return {
+    text: "Real Percolator promise: Core keeps vault capital, isolation, and pools accounted for.",
+    links: [{ label: "Headline.lean", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean` }],
   };
 }

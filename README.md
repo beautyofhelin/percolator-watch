@@ -4,7 +4,7 @@ Read-only live tracker and interactive 3D **Night Guard** vault room for Percola
 
 - **No wallet connection, no signing, no tracking.**
 - **Live vault watch & alarm states:** checks all five burned upgrade authorities, program hashes, live USDC balance, and freeze state straight from Solana mainnet (with honest snapshot fallback when RPC requests fail — network failures never raise a false alarm).
-- **Full Round 17 Time Replay:** scrub all 317 real balance-changing vault movements from $0.00 to the live balance, matching to the exact micro-USDC.
+- **Full Round 17 Time Replay:** scrub 317 verified balance-changing vault movements from $0.00 to the captured snapshot, reconciled to the exact micro-USDC.
 - **3D Night Guard Shift:** step inside a Three.js architectural vault room (with automatic 2D Canvas fallback if WebGL is unavailable or context is lost). Inspect four stations — **Receipt**, **Badge Scanner**, **Tank Scale & Lock**, and **Solana Chain Log** — across three escalating hours:
   - Every station costs a check (3 checks in Hour 1, 2 checks in Hours 2–3), so choosing which clues to inspect and cross-check is a real decision.
   - Real unchanged movements contain **only real Solana mainnet facts** (slot, time, balances, program, lock state, and Solana Explorer link).

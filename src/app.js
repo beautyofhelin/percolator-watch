@@ -12,6 +12,7 @@ import {
   remainingInspections,
   submitDecision,
   gradeShift,
+  getPercolatorProofNote,
   fmtMoney,
   fmtSignedMoney,
   VERDICTS,
@@ -26,7 +27,36 @@ import { createRevealGuard } from "./reveal-guard.js";
 const $ = (id) => document.getElementById(id);
 const revealGuard = createRevealGuard();
 
+
+// Practice round only: make the next thing to tap glow, so a first-time player sees where to go.
+function setGuidePointer(step) {
+  if (typeof document === "undefined" || !document.querySelectorAll) return;
+  document.querySelectorAll(".station-tab").forEach((b) => {
+    if (b.classList) b.classList.toggle("guide-point", step === "badge" && b.dataset.station === "badge");
+  });
+  const sus = $("btn-suspicious");
+  if (sus && sus.classList) sus.classList.toggle("guide-point", step === "answer");
+}
+
+function updateGuideCoach() {
+  const sh = state.shift;
+  const el = $("tutorial-text");
+  if (!sh || !el) return;
+  const c = getActiveCase(sh);
+  if (!c || !c.isTutorial) { setGuidePointer(null); return; }
+  const seenBadge = sh.inspected.has(STATIONS.BADGE);
+  setGuidePointer(seenBadge ? "answer" : "badge");
+  if (!seenBadge) {
+    el.innerHTML = "<strong>Guide 1/3:</strong> Tap the glowing <strong>Badge</strong> button to see which program handled this delivery.";
+  } else if (c.badgeReadable && !c.badgeApproved) {
+    el.innerHTML = "<strong>Guide 2/3:</strong> The badge is <strong>UNVERIFIED PROGRAM</strong> (not one of the 5 Percolator programs). <strong>Guide 3/3:</strong> Tap <strong>Suspicious</strong>.";
+  } else {
+    el.innerHTML = "<strong>Guide 2/3:</strong> Read the clues, then choose <strong>Normal</strong>, <strong>Suspicious</strong>, or <strong>Unknown</strong>.";
+  }
+}
+
 function setTutorialVisible(visible) {
+  if (!visible) setGuidePointer(null);
   $("tutorial-banner").hidden = !visible;
   const landscapeSkip = $("skip-tutorial-landscape");
   if (landscapeSkip) landscapeSkip.hidden = !visible;
@@ -211,7 +241,7 @@ function renderStatus() {
   const sv = $("slot-value");
   if (sv) sv.textContent = "Slot " + slotStr;
   const vss = $("vault-scene-slot");
-  if (vss) vss.textContent = "Verified snapshot";
+  if (vss) vss.textContent = state.mode === "live" ? "Live from Solana" : "Verified snapshot";
 
   const tv = $("time-value");
   if (tv) tv.textContent = d.blockTime ? utc(d.blockTime) : (d.capturedAtUtc || "—");
@@ -422,9 +452,16 @@ function updatePlayHud() {
   const checksEl = $("hud-checks");
   const maxB = c ? c.inspectionBudget : 3;
   const rem = showingReveal ? (state.lastChecksLeft ?? 0) : remainingInspections(sh);
-  checksEl.textContent = (typeof window !== "undefined" && window.innerWidth <= 380)
-    ? `${rem}/${maxB} left`
-    : `Checks ${rem}/${maxB}`;
+  checksEl.textContent = (typeof window !== "undefined" && window.innerWidth <= 520)
+    ? `Looks ${rem}/${maxB}`
+    : `Looks left ${rem}/${maxB}`;
+  checksEl.title = "Looks left: how many clues you can still open for this delivery";
+
+  const scoreEl = $("hud-score");
+  if (scoreEl) {
+    scoreEl.hidden = isGuide;
+    scoreEl.textContent = sh.overtime ? "Right " + (sh.score || 0) : "Right " + (sh.score || 0) + "/12";
+  }
   checksEl.className = "hud-chip mono" + (rem === 0 && !showingReveal ? " warn" : "");
 
   const untimedBtn = $("shift-untimed-btn");
@@ -463,7 +500,7 @@ function renderStationReadout(station, blockedMsg = null) {
   });
 
   if (blockedMsg) {
-    titleEl.textContent = "No checks left for this movement";
+    titleEl.textContent = "No looks left for this delivery";
     bodyEl.textContent = blockedMsg;
     return;
   }
@@ -472,7 +509,16 @@ function renderStationReadout(station, blockedMsg = null) {
     const dirWord = c.direction === "in" ? "Deposit IN" : "Withdrawal OUT";
     titleEl.textContent = `${c.headline} · ${dirWord}`;
     const remChecks = remainingInspections(sh);
-      bodyEl.textContent = c.roomCue + ` (You have ${remChecks} ${remChecks === 1 ? "check" : "checks"} — tap any glowing object in the 3D room or a station tab.)`;
+      if (c.isTutorial) {
+        const seenBadge = sh.inspected.has(STATIONS.BADGE);
+        bodyEl.textContent = seenBadge
+          ? (c.badgeReadable && !c.badgeApproved
+            ? "Guide: The badge is UNVERIFIED PROGRAM (not one of the 5 Percolator programs). Tap Suspicious."
+            : "Guide: Read the clues, then choose Normal, Suspicious, or Unknown.")
+          : "Guide: Tap Badge to see which program handled this delivery. You can open " + remChecks + " clues.";
+        return;
+      }
+      bodyEl.textContent = c.roomCue + ` (You can open ${remChecks} ${remChecks === 1 ? "clue" : "clues"} — tap any glowing object in the 3D room or a station tab.)`;
     return;
   }
 
@@ -490,10 +536,11 @@ function renderStationReadout(station, blockedMsg = null) {
       return;
     }
     const listText = c.badgeApproved
-      ? "This badge is on the approved guest list."
-      : "This badge is NOT on the approved guest list.";
+      ? "Verified Percolator program (first program in this transaction)."
+      : "NOT one of the 5 verified Percolator programs.";
     titleEl.textContent = `Badge · ${c.badgeName}`;
-    bodyEl.textContent = `${listText} Job: ${c.badgeRole}. This delivery is a ${c.movementRole.toLowerCase()}.`;
+    bodyEl.textContent = `${listText} Role: ${c.badgeRole}. This delivery is a ${c.movementRole.toLowerCase()}.`;
+    if (c.isTutorial && !c.badgeApproved) bodyEl.textContent += " Unverified program, so tap Suspicious.";
     return;
   }
 
@@ -527,7 +574,7 @@ function handleSelectStation(station) {
   const res = inspectStation(sh, station);
   if (!res.ok) {
     sound.playWrong();
-    renderStationReadout(state.activeStation, "You used all available checks for this movement. Use the clues you already inspected to make your call.");
+    renderStationReadout(state.activeStation, "You already opened all the clues you can for this delivery. Use the clues you opened to make your call.");
     updatePlayHud();
     return;
   }
@@ -537,6 +584,7 @@ function handleSelectStation(station) {
     state.room.setInspected(sh.inspected, station);
   }
   renderStationReadout(station);
+  updateGuideCoach();
   updatePlayHud();
 }
 
@@ -589,6 +637,7 @@ function renderActiveCase() {
   $("case-feedback").hidden = true;
   $("play-controls-dock").hidden = false;
   setTutorialVisible(Boolean(c.isTutorial));
+  updateGuideCoach();
 
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = false; });
 
@@ -730,6 +779,20 @@ function handleVerdict(verdict, timedOut = false) {
     badge.className = "source-badge real";
   }
 
+  const proofEl = $("feedback-proof");
+  if (proofEl && typeof getPercolatorProofNote === "function") {
+    const note = getPercolatorProofNote(c);
+    if (note) {
+      proofEl.hidden = false;
+      const linksHtml = note.links
+        .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)
+        .join(" · ");
+      proofEl.innerHTML = esc(note.text) + " " + linksHtml;
+    } else {
+      proofEl.hidden = true;
+      proofEl.innerHTML = "";
+    }
+  }
   $("feedback-evidence").textContent = c.explanation;
   const factsEl = $("feedback-facts");
   if (factsEl) {
@@ -858,16 +921,17 @@ const STORAGE_KEY = "percolator_watch_guard_v1";
 function loadDeviceRecords() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { overtimeUnlocked: false, overtimeBest: 0, dailyStreak: 0, lastDailyWinDate: null };
+    if (!raw) return { overtimeUnlocked: false, overtimeBest: 0, dailyStreak: 0, lastDailyWinDate: null, bestRight: 0 };
     const parsed = JSON.parse(raw);
     return {
       overtimeUnlocked: Boolean(parsed.overtimeUnlocked),
       overtimeBest: Math.max(0, Number(parsed.overtimeBest) || 0),
       dailyStreak: Math.max(0, Number(parsed.dailyStreak) || 0),
       lastDailyWinDate: parsed.lastDailyWinDate || null,
+      bestRight: Math.max(0, Math.min(12, Number(parsed.bestRight) || 0)),
     };
   } catch {
-    return { overtimeUnlocked: false, overtimeBest: 0, dailyStreak: 0, lastDailyWinDate: null };
+    return { overtimeUnlocked: false, overtimeBest: 0, dailyStreak: 0, lastDailyWinDate: null, bestRight: 0 };
   }
 }
 
@@ -879,6 +943,9 @@ function saveDeviceRecords(rec) {
 
 function recordShiftOutcome(sh) {
   const rec = loadDeviceRecords();
+  if (!sh.overtime) {
+    rec.bestRight = Math.max(rec.bestRight || 0, Math.min(12, Number(sh.score) || 0));
+  }
   if (sh.overtime) {
     if (sh.score > rec.overtimeBest) rec.overtimeBest = sh.score;
   } else if (sh.won) {
@@ -919,9 +986,16 @@ function syncDeviceRecordsUI() {
   if (sumOtBtn) {
     sumOtBtn.hidden = !rec.overtimeUnlocked;
   }
+  const heroRec = $("hero-records");
+  if (heroRec) {
+    const bits = [];
+    if (rec.bestRight > 0) bits.push("Your best: " + rec.bestRight + "/12 right.");
+    if (rec.dailyStreak > 0) bits.push("Daily streak: " + rec.dailyStreak + (rec.dailyStreak === 1 ? " day." : " days."));
+    heroRec.textContent = bits.join(" ");
+  }
   const sumRec = $("summary-device-records");
   if (sumRec) {
-    sumRec.textContent = `Saved on this device · Daily streak: ${rec.dailyStreak} · Overtime best: ${rec.overtimeBest > 0 ? rec.overtimeBest + " cases" : "—"}`;
+    sumRec.textContent = `Saved on this device · Best: ${rec.bestRight || 0}/12 right · Daily streak: ${rec.dailyStreak} · Overtime best: ${rec.overtimeBest > 0 ? rec.overtimeBest + " cases" : "—"}`;
   }
 }
 
@@ -1091,7 +1165,8 @@ function initReplay() {
 
   const sub = $("replay-subtitle");
   if (sub) {
-    sub.textContent = `All ${events.length} real balance-changing mainnet transactions (${state.history.summary.setupCount} setup + ${state.history.summary.roundCount} Round 17), reconciled from $0.00 to $${grouped(state.history.liveBalanceUsd)} with ${state.history.summary.gaps.length} gaps.`;
+    const capDate = state.history.capturedAtUtc ? state.history.capturedAtUtc.replace("T", " ").replace(":00Z", " UTC").replace("Z", " UTC") : "captured snapshot";
+    sub.textContent = `${events.length} verified balance-changing mainnet transactions (${state.history.summary.setupCount} setup + ${state.history.summary.roundCount} Round 17), reconciled from $0.00 to the ${grouped(state.history.liveBalanceUsd)} snapshot (${capDate}) with ${state.history.summary.gaps.length} gaps.`;
   }
   const heroRec = $("hero-reconciled");
   if (heroRec) heroRec.textContent = `${events.length} real moves tracked`;
@@ -1165,19 +1240,52 @@ function exportJson() {
 }
 
 async function copyText(text, noteEl, label) {
+  let copied = false;
   try {
-    await navigator.clipboard.writeText(text);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
   } catch {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    ta.remove();
+    copied = false;
+  }
+  if (!copied) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      copied = document.execCommand("copy") === true;
+      ta.remove();
+    } catch {
+      copied = false;
+    }
+  }
+  const manual = noteEl && noteEl.id === "shift-card-note" ? $("shift-share-manual") : null;
+  if (copied) {
+    if (manual) manual.hidden = true;
+    if (noteEl) {
+      noteEl.textContent = label;
+      setTimeout(() => { if (noteEl.textContent === label) noteEl.textContent = ""; }, 2600);
+    }
+    return;
+  }
+  if (manual) {
+    manual.hidden = false;
+    manual.value = text;
+    manual.focus({ preventScroll: true });
+    manual.select();
+    manual.setSelectionRange(0, text.length);
   }
   if (noteEl) {
-    noteEl.textContent = label;
-    setTimeout(() => { if (noteEl.textContent === label) noteEl.textContent = ""; }, 2600);
+    noteEl.textContent = manual
+      ? "Copy is blocked here. The text is selected below: copy it yourself."
+      : "Copy is blocked here. Please copy the text by hand.";
   }
 }
 
@@ -1453,6 +1561,8 @@ function bindEvents() {
       vaultText: Number(state.data.vault.amountText).toFixed(2),
     });
     downloadCanvasPng(canvas, "percolator-night-guard-shift.png", $("shift-card-note"));
+    const hint = $("save-card-hint");
+    if (hint && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) hint.hidden = false;
   });
 
   const copyShareBtn = $("copy-shift-share");
@@ -1473,7 +1583,9 @@ function bindEvents() {
       const grid = groups.join(" ");
       const lines = [
         `Percolator Watch · ${modeLabel}`,
-        `${g.grade} (${g.badge}) · ${sh.correct}/${total} · ${sh.trust}% trust`,
+        sh.mode === "overtime"
+          ? `${g.rank} (${g.badge}) · ${sh.score} cleared · ${sh.trust}% trust`
+          : `${g.rank} (${g.badge}) · ${sh.score}/${total} right · ${sh.trust}% trust`,
         grid,
         "Live Solana Round 17 vault watch: https://beautyofhelin.github.io/percolator-watch/",
       ].filter(Boolean);
