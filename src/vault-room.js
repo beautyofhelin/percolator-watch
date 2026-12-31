@@ -117,74 +117,74 @@ function drawReceiptTexture(ctx, w, h, c, inspected, stampLabel = null) {
   ctx.scale(s, s);
   const W = 768, H = Math.round(h / s);
 
-  ctx.fillStyle = "#faf8f2";
+  // Warm matte ledger paper (no blown-out pure white glare)
+  ctx.fillStyle = "#f0ece0";
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "#b8b09c";
+  ctx.strokeStyle = "#475569";
   ctx.lineWidth = 10;
   ctx.strokeRect(18, 18, W - 36, H - 36);
 
-  ctx.fillStyle = "#122029";
+  ctx.fillStyle = "#0b1520";
   ctx.fillRect(36, 36, W - 72, 118);
-  ctx.fillStyle = "#ecfdf5";
+  ctx.fillStyle = "#f8fafc";
   ctx.font = "900 62px ui-monospace, Menlo, monospace";
   ctx.fillText("RECEIPT", 66, 116);
 
   if (!c || !inspected) {
-    // Bold readable icon + headline at overview distance
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#05080f";
     ctx.font = "900 84px system-ui, sans-serif";
     ctx.fillText("SLIP", 66, 330);
     ctx.fillText("READY", 66, 428);
-    ctx.fillStyle = "#d97706";
-    ctx.fillRect(66, 476, W - 132, 22);
-    ctx.fillStyle = "#334155";
-    ctx.font = "800 54px system-ui, sans-serif";
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(66, 476, W - 132, 24);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 56px system-ui, sans-serif";
     ctx.fillText("Tap to read", 66, 588);
     ctx.restore();
     return;
   }
 
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "800 44px system-ui, sans-serif";
+  ctx.fillStyle = "#05080f";
+  ctx.font = "900 46px system-ui, sans-serif";
   ctx.fillText((c.movementRole || c.headline || "").slice(0, 26), 54, 224);
 
   const rows = [
-    ["BEFORE", c.beforeText, "#1e293b"],
-    ["CHANGE", c.deltaText, c.direction === "in" ? "#047857" : "#b45309"],
-    ["AFTER", c.afterText, "#0f172a"],
+    ["BEFORE", c.beforeText, "#05080f"],
+    ["CHANGE", c.deltaText, c.direction === "in" ? "#044e37" : "#8b1111"],
+    ["AFTER", c.afterText, "#05080f"],
   ];
   let y = 286;
   for (const [label, val, col] of rows) {
-    ctx.fillStyle = "#475569";
-    ctx.font = "800 36px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = "#111827";
+    ctx.font = "900 38px ui-monospace, Menlo, monospace";
     ctx.fillText(label, 54, y);
     ctx.fillStyle = col;
-    ctx.font = "900 66px ui-monospace, Menlo, monospace";
-    ctx.fillText(val || "", 54, y + 68);
+    ctx.font = "900 70px ui-monospace, Menlo, monospace";
+    ctx.fillText(val || "", 54, y + 70);
     y += 156;
   }
 
-  // Dedicated bottom stamp box (never overlaps BEFORE/CHANGE/AFTER numbers!)
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 4;
+  // Dedicated bottom stamp box (high contrast border, never overlaps numbers)
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 5;
   ctx.strokeRect(48, 762, W - 96, 150);
   if (stampLabel) {
     ctx.save();
     ctx.translate(W * 0.5, 838);
-    ctx.rotate(-0.05);
-    const col = stampLabel === "CLEARED" ? "#047857" : stampLabel === "BLOCKED" ? "#b91c1c" : "#b45309";
+    ctx.rotate(-0.04);
+    const col = stampLabel === "CLEARED" ? "#044e37" : stampLabel === "BLOCKED" ? "#991b1b" : "#92400e";
     ctx.strokeStyle = col;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(-230, -52, 460, 104);
+    ctx.lineWidth = 14;
+    ctx.strokeRect(-234, -52, 468, 104);
     ctx.fillStyle = col;
-    ctx.font = "900 72px ui-monospace, Menlo, monospace";
+    ctx.font = "900 74px ui-monospace, Menlo, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(stampLabel, 0, 4);
     ctx.restore();
   } else {
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "700 30px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = "#334155";
+    ctx.font = "800 32px ui-monospace, Menlo, monospace";
     ctx.textAlign = "center";
     ctx.fillText("GUARD STAMP AREA", W * 0.5, 846);
     ctx.textAlign = "left";
@@ -1060,52 +1060,53 @@ export class VaultRoomStage {
     const isWide = aspect > 1.75;
 
     if (this.camera) {
-      this.camera.fov = isPortrait ? 58 : isWide ? 41 : 45;
+      this.camera.fov = isPortrait ? 52 : isWide ? 41 : 45;
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
 
-    // Portrait phone layout: all 4 stations, clock, ramp, vault & skylight fully inside frame with zero cropping
-    const deskZ = isPortrait ? 2.18 : 2.55;
+    // Portrait phone layout: tighter closer framing removes the empty black desk front and makes all 4 stations larger & fully visible
+    const deskZ = isPortrait ? 2.38 : 2.55;
     if (this.deskGroup) this.deskGroup.position.z = deskZ;
-    const sideX = isPortrait ? 1.38 : 2.55;
+    const sideX = isPortrait ? 1.24 : 2.55;
     if (this.monitorGroup && this.scaleGroup) {
       this.monitorGroup.position.x = -sideX;
-      this.scaleGroup.position.x = isPortrait ? 1.48 : sideX;
+      this.scaleGroup.position.x = isPortrait ? 1.32 : sideX;
     }
     if (this.badgeGroup && this.receiptGroup) {
-      this.badgeGroup.position.x = isPortrait ? -0.82 : -1.04;
-      this.receiptGroup.position.x = isPortrait ? 0.82 : 0.96;
+      this.badgeGroup.position.x = isPortrait ? -0.78 : -1.04;
+      this.receiptGroup.position.x = isPortrait ? 0.78 : 0.96;
     }
 
     const st = this.selectedStation;
-    const rx = isPortrait ? 0.82 : 0.96;
-    const bx = isPortrait ? -0.82 : -1.04;
+    const rx = isPortrait ? 0.78 : 0.96;
+    const bx = isPortrait ? -0.78 : -1.04;
     if (st === STATIONS.RECEIPT) {
-      this.camTargetPos.set(rx + 0.02, 2.22, deskZ + (isPortrait ? 1.65 : 1.34));
+      this.camTargetPos.set(rx + 0.02, 2.18, deskZ + (isPortrait ? 1.48 : 1.32));
       this.camTargetLook.set(rx, 1.24, deskZ - 0.02);
       this.flashTarget.set(rx, 1.24, deskZ);
     } else if (st === STATIONS.BADGE) {
-      this.camTargetPos.set(bx - 0.02, 2.12, deskZ + (isPortrait ? 1.62 : 1.26));
+      this.camTargetPos.set(bx - 0.02, 2.10, deskZ + (isPortrait ? 1.48 : 1.26));
       this.camTargetLook.set(bx, 1.30, deskZ - 0.02);
       this.flashTarget.set(bx, 1.30, deskZ);
     } else if (st === STATIONS.SCALE) {
-      const sx = isPortrait ? 1.48 : sideX;
-      this.camTargetPos.set(sx - (isPortrait ? 0.55 : 0.85), 1.56, isPortrait ? 3.25 : 2.55);
-      this.camTargetLook.set(sx - 0.1, 1.05, -0.68);
-      this.flashTarget.set(sx - 0.1, 1.05, -0.68);
+      // Positioned cleanly IN FRONT of the desk (z = 1.42) so the Receipt clipboard NEVER overlaps the Tank Scale screen!
+      const sx = isPortrait ? 1.32 : sideX;
+      this.camTargetPos.set(sx - (isPortrait ? 0.34 : 0.68), isPortrait ? 1.54 : 1.52, isPortrait ? 1.42 : 1.65);
+      this.camTargetLook.set(sx - 0.04, 1.15, -0.68);
+      this.flashTarget.set(sx - 0.04, 1.15, -0.68);
     } else if (st === STATIONS.MONITOR) {
-      this.camTargetPos.set(-sideX + (isPortrait ? 0.55 : 0.9), 2.08, isPortrait ? 2.65 : 1.72);
+      this.camTargetPos.set(-sideX + (isPortrait ? 0.42 : 0.85), 2.06, isPortrait ? 2.15 : 1.68);
       this.camTargetLook.set(-sideX, 2.05, -1.15);
       this.flashTarget.set(-sideX, 2.05, -1.05);
     } else if (this.lightingMode === "sunrise") {
-      // Dramatic sunrise payoff: camera slowly rises & looks up toward the clerestory window & sun over the skyline!
-      this.camTargetPos.set(0, isPortrait ? 2.95 : 2.92, isPortrait ? 6.15 : 5.45);
-      this.camTargetLook.set(0, isPortrait ? 2.42 : 2.56, -2.2);
+      // Sunrise payoff: camera rises smoothly toward the clerestory window while keeping warm sunlight on the desk & floor in view
+      this.camTargetPos.set(0, isPortrait ? 2.86 : 2.88, isPortrait ? 5.35 : 5.45);
+      this.camTargetLook.set(0, isPortrait ? 2.38 : 2.50, -2.0);
     } else {
-      // Overview framing: all 4 stations, wall clock, elevated cash ramp, vault & window 100% visible!
-      this.camTargetPos.set(0, isPortrait ? 2.94 : 2.64, isPortrait ? 6.45 : 6.12);
-      this.camTargetLook.set(0, isPortrait ? 1.66 : 1.52, isPortrait ? -0.85 : -0.58);
+      // Overview framing: desk edge sits near bottom of frame (no empty black desk front on phone), all 4 stations + robot + clock + window clearly visible
+      this.camTargetPos.set(0, isPortrait ? 2.72 : 2.64, isPortrait ? 5.18 : 6.12);
+      this.camTargetLook.set(0, isPortrait ? 1.72 : 1.52, isPortrait ? -0.65 : -0.58);
     }
   }
 

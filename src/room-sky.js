@@ -131,20 +131,30 @@ export function drawSkyBackdrop(ctx, w, h, { hour = 1, sunriseMix = 0, blackoutM
 
   // Rising sun disc & blazing atmospheric horizon glow on win
   if (sunriseMix > 0.02) {
-    const sunX = w * 0.62;
-    const sunY = h * lerp(1.02, 0.44, sunriseMix);
-    const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, w * 0.34);
-    halo.addColorStop(0, `rgba(255, 248, 214, ${(0.95 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(0.22, `rgba(255, 198, 108, ${(0.68 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(0.6, `rgba(244, 126, 86, ${(0.28 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(1, "rgba(244, 126, 86, 0)");
+    const sunX = w * 0.56;
+    const sunY = h * lerp(0.96, 0.34, sunriseMix);
+    // Warm golden atmospheric glow around the rising sun
+    const halo = ctx.createRadialGradient(sunX, sunY, 24, sunX, sunY, w * 0.36);
+    halo.addColorStop(0, `rgba(255, 244, 196, ${(0.92 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(0.24, `rgba(255, 188, 88, ${(0.68 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(0.58, `rgba(244, 118, 66, ${(0.26 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(1, "rgba(244, 118, 66, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, w, h);
 
-    ctx.fillStyle = `rgba(255, 250, 226, ${Math.min(1, sunriseMix * 1.15).toFixed(3)})`;
+    // Clear, crisp rising solar disc with warm golden rim (never a pale blur)
+    const discR = 30 + sunriseMix * 14;
+    const discGrad = ctx.createRadialGradient(sunX, sunY, discR * 0.15, sunX, sunY, discR);
+    discGrad.addColorStop(0, "#fffdf0");
+    discGrad.addColorStop(0.75, "#ffe494");
+    discGrad.addColorStop(1, "#ffae42");
+    ctx.fillStyle = discGrad;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 24 + sunriseMix * 10, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, discR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = `rgba(255, 224, 130, ${Math.min(1, sunriseMix * 1.1).toFixed(3)})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
   }
 
   // Soft horizon cloud streaks
@@ -268,6 +278,42 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
   const windowSpill = new THREE.PointLight(0x8bb8e8, 2.4, 12, 1.5);
   windowSpill.position.set(0.8, -0.3, 0.9);
   group.add(windowSpill);
+
+  // Warm golden directional sunlight pouring from the clerestory window onto the floor and guard desk
+  const sunSpot = new THREE.SpotLight(0xffb957, 0, 18, 0.72, 0.58, 1.1);
+  sunSpot.position.set(0.7, 4.1, -2.55);
+  sunSpot.target.position.set(0, 0.9, 1.45);
+  scene.add(sunSpot);
+  scene.add(sunSpot.target);
+
+  // Visible warm golden sunlight patch landing across the floor & desk top during sunrise
+  const patchCanvas = document.createElement("canvas");
+  patchCanvas.width = 256;
+  patchCanvas.height = 256;
+  const pctx = patchCanvas.getContext("2d");
+  const pg = pctx.createRadialGradient(128, 128, 10, 128, 128, 124);
+  pg.addColorStop(0, "rgba(255, 214, 120, 0.65)");
+  pg.addColorStop(0.55, "rgba(255, 178, 76, 0.28)");
+  pg.addColorStop(1, "rgba(255, 160, 60, 0)");
+  pctx.fillStyle = pg;
+  pctx.fillRect(0, 0, 256, 256);
+  const patchTex = new THREE.CanvasTexture(patchCanvas);
+  const patchMat = new THREE.MeshBasicMaterial({
+    map: patchTex,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const floorSunPatch = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.8), patchMat);
+  floorSunPatch.rotation.x = -Math.PI / 2;
+  floorSunPatch.position.set(0.15, 0.025, 0.65);
+  scene.add(floorSunPatch);
+
+  const deskSunPatch = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.25), patchMat);
+  deskSunPatch.rotation.x = -Math.PI / 2;
+  deskSunPatch.position.set(0.1, 1.072, 2.35);
+  scene.add(deskSunPatch);
 
   let lastDrawKey = "";
   let lastDrawTime = -99;
