@@ -842,15 +842,28 @@ export function initLiveCases({
 
   const refreshBtn = $("lc-refresh-btn");
   if (refreshBtn && onReloadFeed) {
+    let refreshResetTimer = null;
     refreshBtn.addEventListener("click", async () => {
       if (sound) sound.playTick();
+      if (refreshResetTimer) {
+        clearTimeout(refreshResetTimer);
+        refreshResetTimer = null;
+      }
       refreshBtn.disabled = true;
       refreshBtn.textContent = "Checking…";
       const fresh = await onReloadFeed();
-      if (fresh) state.feed = fresh;
+      if (fresh) {
+        state.feed = fresh;
+        refreshBtn.textContent = "Up to date";
+      } else {
+        refreshBtn.textContent = "Retry failed";
+      }
       refreshBtn.disabled = false;
-      refreshBtn.textContent = "Refresh feed";
       render();
+      refreshResetTimer = setTimeout(() => {
+        refreshBtn.textContent = "Refresh feed";
+        refreshResetTimer = null;
+      }, fresh ? 1200 : 1800);
     });
   }
 
