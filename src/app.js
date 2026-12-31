@@ -25,6 +25,7 @@ import { VaultScene, drawReplayChart, drawShiftCard } from "./vault-scene.js";
 import { VaultRoomStage, HeroVault3D } from "./vault-room.js";
 import { sound } from "./sound.js";
 import { createRevealGuard } from "./reveal-guard.js";
+import { initLiveCases } from "./live-cases-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const revealGuard = createRevealGuard();
@@ -1539,6 +1540,9 @@ async function scanLive() {
     const live = await scanMainnet(state.round, state.customRpc ? { rpc: state.customRpc } : {});
     state.data = live;
     state.mode = "live";
+    if (state.liveCasesUi && live?.vault?.amount != null) {
+      state.liveCasesUi.setLiveRpcBalance(live.vault.amount);
+    }
     setBanner("", "");
   } catch (e) {
     state.failures.push(String(e && e.message ? e.message : e));
@@ -1983,11 +1987,17 @@ async function boot() {
   initAlarmFixtures();
   bindEvents();
 
-  const [round, audit, snapshot, history] = await Promise.all([
+  const fetchLiveFeed = () =>
+    fetch("./data/live-cases.json?t=" + Date.now(), { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+
+  const [round, audit, snapshot, history, liveFeed] = await Promise.all([
     fetch("./data/round.json").then((r) => r.json()),
     fetch("./data/audit.json").then((r) => r.json()),
     fetch("./data/snapshot.json").then((r) => r.json()),
     fetch("./data/history.json").then((r) => r.json()),
+    fetchLiveFeed(),
   ]);
 
   state.round = round;
@@ -2002,6 +2012,12 @@ async function boot() {
   renderAudit();
   renderAll();
   initReplay();
+  state.liveCasesUi = initLiveCases({
+    feed: liveFeed,
+    round,
+    sound,
+    onReloadFeed: fetchLiveFeed,
+  });
   markStartButtonsReady();
 
   // Support direct Daily Shift deep-link (?daily=1)

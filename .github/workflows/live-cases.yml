@@ -1,0 +1,43 @@
+name: Update live vault feed
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-cases-feed
+  cancel-in-progress: false
+
+jobs:
+  sync-live-cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Fetch post-snapshot vault movements
+        run: node scripts/live-cases.mjs
+
+      - name: Commit updated feed if changed
+        run: |
+          if git diff --quiet data/live-cases.json; then
+            echo "Feed unchanged."
+            exit 0
+          fi
+          git config user.name "beautyofhelin"
+          git config user.email "beautyofhelin@gmail.com"
+          git add data/live-cases.json
+          git commit -m "Update live vault feed"
+          git push origin HEAD:main

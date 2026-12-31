@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "cluster": "mainnet-beta",
+  "round": 17,
+  "vault": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
+  "checkedAtUtc": "2026-12-31T15:10:48.637Z",
+  "rpcSource": "https://api.mainnet-beta.solana.com",
+  "snapshotAnchor": {
+    "capturedAtUtc": "2026-12-30T21:38:40Z",
+    "signature": "5jBf8TFBjHphks2qh4g2nVcYBDnf8vSHSREJ2MDACAGUjeNDQ7WwtwrWkZgUrG7F1P96HeGXDnnEJ12BVaAvHqf2",
+    "slot": 487881044,
+    "blockTime": 1798652478,
+    "balanceMicro": "8959984309",
+    "balanceUsd": "8959.984309",
+    "eventCount": 317
+  },
+  "liveSlot": 488238774,
+  "liveBalanceMicro": "8960049912",
+  "liveBalanceUsd": "8960.049912",
+  "netDeltaSinceSnapshotMicro": "65603",
+  "netDeltaSinceSnapshotUsd": "+0.065603",
+  "reconciledToLive": true,
+  "lastScannedSignature": "4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc",
+  "totalPostSnapshotCount": 5,
+  "maxCasesRetained": 100,
+  "stats": {
+    "failedCount": 0,
+    "zeroDeltaCount": 0,
+    "noVaultBalanceCount": 0,
+    "missingTxCount": 0
+  },
+  "cases": [
+    {
+      "caseNumber": 1,
+      "signature": "5o9PWkVy2DNtJAQa4vztjMfxJTeoCEaGHvPdJsGC7r6wS5S6MhmGyvPcmdwDFVyMbTFs6LSKszctkWFK66MJtGtQ",
+      "slot": 488009838,
+      "blockTime": 1798680360,
+      "utc": "2026-12-31T01:26:00.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8959984309",
+      "afterMicro": "8959046815",
+      "deltaMicro": "-937494",
+      "beforeUsd": "8959.984309",
+      "afterUsd": "8959.046815",
+      "deltaUsd": "-0.937494",
+      "prevBalanceMicro": "8959984309",
+      "prevBlockTime": 1798652478,
+      "prevSlot": 487881044,
+      "gapSec": 27882,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "937494",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($0.937494).",
+      "leanSpec": {
+        "title": "Exit & No-Stuck-Funds",
+        "summary": "Core proves traders can withdraw their free collateral (including closing a portfolio) whenever the vault is not frozen.",
+        "file": "Percolator/Core/Audit/Exit.lean",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Exit.lean"
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5o9PWkVy2DNtJAQa4vztjMfxJTeoCEaGHvPdJsGC7r6wS5S6MhmGyvPcmdwDFVyMbTFs6LSKszctkWFK66MJtGtQ",
+      "solscanUrl": "https://solscan.io/tx/5o9PWkVy2DNtJAQa4vztjMfxJTeoCEaGHvPdJsGC7r6wS5S6MhmGyvPcmdwDFVyMbTFs6LSKszctkWFK66MJtGtQ"
+    },
+    {
+      "caseNumber": 2,
+      "signature": "2PT69K3vWs3onMPDytikz9R8VTZcBnHHvc5nsF44UtMhki8z8kfMBZmJY3GNS91mggjdrfGNDvNnFUzW4Y2EZtmp",
+      "slot": 488010279,
+      "blockTime": 1798680455,
+      "utc": "2026-12-31T01:27:35.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8959046815",
+      "afterMicro": "8959596815",
+      "deltaMicro": "550000",
+      "beforeUsd": "8959.046815",
+      "afterUsd": "8959.596815",
+      "deltaUsd": "+0.550000",
+      "prevBalanceMicro": "8959046815",
+      "prevBlockTime": 1798680360,
+      "prevSlot": 488009838,
+      "gapSec": 95,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "550000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.550000).",
+      "leanSpec": {
+        "title": "Core Headline & Conservation",
+        "summary": "Core proves collateral deposits credit the matching portfolio without draining other traders or shared pools.",
+        "file": "Percolator/Core/Audit/Headline.lean",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Headline.lean"
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2PT69K3vWs3onMPDytikz9R8VTZcBnHHvc5nsF44UtMhki8z8kfMBZmJY3GNS91mggjdrfGNDvNnFUzW4Y2EZtmp",
+      "solscanUrl": "https://solscan.io/tx/2PT69K3vWs3onMPDytikz9R8VTZcBnHHvc5nsF44UtMhki8z8kfMBZmJY3GNS91mggjdrfGNDvNnFUzW4Y2EZtmp"
+    },
+    {
+      "caseNumber": 3,
+      "signature": "5rwGdood5iCCsH58btbgNpugLmX5Mybg8qnWZQcgjmsqFydScvpcVxNhcUkBq95zDNafqMkR2YuuRvDojGz91rUZ",
+      "slot": 488095678,
+      "blockTime": 1798698917,
+      "utc": "2026-12-31T06:35:17.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8959596815",
+      "afterMicro": "8960049912",
+      "deltaMicro": "453097",
+      "beforeUsd": "8959.596815",
+      "afterUsd": "8960.049912",
+      "deltaUsd": "+0.453097",
+      "prevBalanceMicro": "8959596815",
+      "prevBlockTime": 1798680455,
+      "prevSlot": 488010279,
+      "gapSec": 18462,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "453097",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.453097).",
+      "leanSpec": {
+        "title": "Core Headline & Conservation",
+        "summary": "Core proves collateral deposits credit the matching portfolio without draining other traders or shared pools.",
+        "file": "Percolator/Core/Audit/Headline.lean",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Headline.lean"
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5rwGdood5iCCsH58btbgNpugLmX5Mybg8qnWZQcgjmsqFydScvpcVxNhcUkBq95zDNafqMkR2YuuRvDojGz91rUZ",
+      "solscanUrl": "https://solscan.io/tx/5rwGdood5iCCsH58btbgNpugLmX5Mybg8qnWZQcgjmsqFydScvpcVxNhcUkBq95zDNafqMkR2YuuRvDojGz91rUZ"
+    },
+    {
+      "caseNumber": 4,
+      "signature": "5VCKYm2cwnc7RUkoKMnuwcCYQK2QNaB6N9HNe5MDeasm2VXYoPoxiguEetmcdeHtBApBgySth33VC71SKdBN3DRG",
+      "slot": 488149771,
+      "blockTime": 1798710608,
+      "utc": "2026-12-31T09:50:08.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Portfolio collateral withdrawal",
+      "code": "0x7",
+      "beforeMicro": "8960049912",
+      "afterMicro": "8959949912",
+      "deltaMicro": "-100000",
+      "beforeUsd": "8960.049912",
+      "afterUsd": "8959.949912",
+      "deltaUsd": "-0.100000",
+      "prevBalanceMicro": "8960049912",
+      "prevBlockTime": 1798698917,
+      "prevSlot": 488095678,
+      "gapSec": 11691,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x7"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "100000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($0.100000).",
+      "leanSpec": {
+        "title": "Exit & No-Stuck-Funds",
+        "summary": "Core proves traders can withdraw their free collateral (including closing a portfolio) whenever the vault is not frozen.",
+        "file": "Percolator/Core/Audit/Exit.lean",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Exit.lean"
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5VCKYm2cwnc7RUkoKMnuwcCYQK2QNaB6N9HNe5MDeasm2VXYoPoxiguEetmcdeHtBApBgySth33VC71SKdBN3DRG",
+      "solscanUrl": "https://solscan.io/tx/5VCKYm2cwnc7RUkoKMnuwcCYQK2QNaB6N9HNe5MDeasm2VXYoPoxiguEetmcdeHtBApBgySth33VC71SKdBN3DRG"
+    },
+    {
+      "caseNumber": 5,
+      "signature": "4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc",
+      "slot": 488154283,
+      "blockTime": 1798711583,
+      "utc": "2026-12-31T10:06:23.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8959949912",
+      "afterMicro": "8960049912",
+      "deltaMicro": "100000",
+      "beforeUsd": "8959.949912",
+      "afterUsd": "8960.049912",
+      "deltaUsd": "+0.100000",
+      "prevBalanceMicro": "8959949912",
+      "prevBlockTime": 1798710608,
+      "prevSlot": 488149771,
+      "gapSec": 975,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "100000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.100000).",
+      "leanSpec": {
+        "title": "Core Headline & Conservation",
+        "summary": "Core proves collateral deposits credit the matching portfolio without draining other traders or shared pools.",
+        "file": "Percolator/Core/Audit/Headline.lean",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Headline.lean"
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc",
+      "solscanUrl": "https://solscan.io/tx/4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc"
+    }
+  ]
+}

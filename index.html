@@ -31,6 +31,7 @@
       </a>
       <nav class="nav" aria-label="Sections">
         <a href="#guard">Night Guard</a>
+        <a href="#live-cases" class="nav-live-link">Live Cases <span class="nav-live-pill mono" id="nav-live-pill" hidden>0</span></a>
         <a href="#replay">Replay</a>
         <a href="#alarm">Alarm</a>
         <a href="#details">Vault Details</a>
@@ -78,6 +79,7 @@
 
           <div class="hero-cta">
             <button class="btn btn-primary btn-lg" id="hero-daily-btn" type="button" disabled data-loading="1" aria-busy="true">Loading…</button>
+            <a class="btn btn-live btn-lg" id="hero-live-btn" href="#live-cases"><span class="live-pulse-dot" aria-hidden="true"></span><span>Live Cases</span><span class="live-cta-badge mono" id="hero-live-badge">LIVE</span></a>
             <button class="btn btn-lg" id="start-shift-btn" type="button" disabled data-loading="1" aria-busy="true">Loading…</button>
             <button class="btn btn-ghost" id="jump-replay-btn" type="button">Replay round</button>
             <a class="btn btn-ghost" href="#alarm">Alarms</a>
@@ -289,6 +291,94 @@
             </div>
           </div>
           <div class="summary-log" id="summary-log"></div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- LIVE CASES SECTION: REAL POST-SNAPSHOT SOLANA MAINNET MOVES -->
+    <section id="live-cases" class="section live-cases-section" aria-labelledby="live-cases-title" tabindex="-1">
+      <div class="section-head lc-head">
+        <div>
+          <div class="lc-eyebrow-row">
+            <span class="lc-status-pill" id="lc-status-pill">
+              <span class="lc-status-dot" id="lc-status-dot" data-state="ok" aria-hidden="true"></span>
+              <span id="lc-status-label">LIVE MAINNET FEED</span>
+            </span>
+            <span class="lc-progress-pill mono" id="lc-progress-pill">Loading live cases…</span>
+          </div>
+          <h2 id="live-cases-title">Live Vault Cases</h2>
+          <p class="section-sub">Every real balance-changing move on the Round 17 vault since the reconciled snapshot becomes a playable case. Inspect the on-chain receipt, Percolator program logs, chain continuity, and pinned Lean 4 spec, then make your call.</p>
+        </div>
+        <div class="lc-head-actions">
+          <button class="btn btn-chip" id="lc-sort-btn" type="button">Order: Newest first</button>
+          <button class="btn btn-chip" id="lc-refresh-btn" type="button">Refresh feed</button>
+        </div>
+      </div>
+
+      <div class="lc-meta-bar">
+        <span class="mono" id="lc-last-checked">Last checked: —</span>
+        <span class="mono" id="lc-reconciled-summary">Reconciling feed…</span>
+      </div>
+
+      <div id="lc-sparkline-wrap" class="lc-sparkline-wrap" hidden></div>
+      <div id="lc-alert-banner" class="lc-alerts" hidden></div>
+      <div id="lc-debrief" class="lc-debrief" hidden></div>
+      <div id="lc-empty-state" class="lc-empty" hidden></div>
+
+      <div id="lc-workspace" class="lc-workspace" hidden>
+        <aside class="lc-queue" aria-label="Live post-snapshot vault movements">
+          <div class="lc-queue-head">
+            <span>On-chain queue</span>
+            <span class="lc-kbd-hint mono">↑/↓ or J/K</span>
+          </div>
+          <div class="lc-queue-list" id="lc-queue-list"></div>
+        </aside>
+
+        <div class="lc-desk">
+          <div class="lc-desk-header">
+            <div>
+              <span class="lc-case-cat mono" id="lc-case-cat">LIVE CASE #1</span>
+              <h3 class="lc-case-title" id="lc-case-title">—</h3>
+              <p class="lc-case-meta mono" id="lc-case-meta">—</p>
+            </div>
+            <div class="lc-case-delta mono" id="lc-case-delta">—</div>
+          </div>
+
+          <div class="lc-tabs" role="tablist" aria-label="Inspect live case evidence">
+            <button class="btn btn-chip lc-tab is-active" type="button" role="tab" data-tab="receipt" aria-selected="true">
+              <span>Receipt &amp; Math</span> <kbd>Q</kbd>
+            </button>
+            <button class="btn btn-chip lc-tab" type="button" role="tab" data-tab="program" aria-selected="false">
+              <span>Program &amp; Log</span> <kbd>W</kbd>
+            </button>
+            <button class="btn btn-chip lc-tab" type="button" role="tab" data-tab="chain" aria-selected="false">
+              <span>Chain Continuity</span> <kbd>E</kbd>
+            </button>
+            <button class="btn btn-chip lc-tab" type="button" role="tab" data-tab="lean" aria-selected="false">
+              <span>Lean Spec</span> <kbd>R</kbd>
+            </button>
+          </div>
+
+          <div class="lc-evidence-panel" id="lc-evidence-panel" aria-live="polite"></div>
+
+          <div class="lc-verdict-box">
+            <div class="lc-verdict-actions" id="lc-verdict-actions" role="group" aria-label="Judge this live vault move">
+              <div class="lc-verdict-top"><span class="lc-verdict-prompt">Does this real mainnet move match the reconciled history &amp; Percolator invariants?</span><span class="lc-inspect-counter mono" id="lc-inspect-counter">Inspected 1/4 stations</span></div>
+              <div class="lc-verdict-btns">
+                <button class="btn verdict-btn verdict-normal lc-verdict-btn" type="button" data-verdict="normal">
+                  <span>Normal</span> <kbd>1</kbd>
+                </button>
+                <button class="btn verdict-btn verdict-suspicious lc-verdict-btn" type="button" data-verdict="suspicious">
+                  <span>Suspicious</span> <kbd>2</kbd>
+                </button>
+                <button class="btn verdict-btn verdict-unknown lc-verdict-btn" type="button" data-verdict="unknown">
+                  <span>Unknown</span> <kbd>3</kbd>
+                </button>
+              </div>
+            </div>
+            <div class="lc-verdict-reveal" id="lc-verdict-reveal" hidden></div>
+          </div>
         </div>
       </div>
     </section>
