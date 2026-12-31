@@ -3328,3 +3328,10 @@ html { scrollbar-gutter: auto; }
 .lp-misses li { color: var(--muted); }
 .lp-misses li b { color: var(--text); }
 .lp-play, .lp-result { display: block; }
+/* Last Pot header label lines up with the card's inner padding */
+.lp-head { padding: 0 19px; }
+.lp-best { max-width: 100%; overflow-wrap: anywhere; text-align: right; }
+@media (max-width: 720px) {
+  .lp-head { padding: 0 13px; }
+  .lp-best { text-align: left; }
+}
