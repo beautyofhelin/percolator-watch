@@ -1104,8 +1104,8 @@ export class VaultRoomStage {
       this.flashTarget.set(-sideX, 2.05, -1.05);
     } else if (this.lightingMode === "sunrise") {
       // Sunrise payoff: camera rises smoothly toward the clerestory window while keeping warm sunlight on the desk & floor in view
-      this.camTargetPos.set(0, isPortrait ? 2.86 : 2.88, isPortrait ? 5.35 : 5.45);
-      this.camTargetLook.set(0, isPortrait ? 2.38 : 2.50, -2.0);
+      this.camTargetPos.set(isPortrait ? -0.15 : -0.25, isPortrait ? 2.75 : 2.76, isPortrait ? 5.65 : 5.60);
+      this.camTargetLook.set(isPortrait ? 0.25 : 0.35, isPortrait ? 2.18 : 2.28, -1.85);
     } else {
       // Overview framing: desk edge sits near bottom of frame (no empty black desk front on phone), all 4 stations + robot + clock + window clearly visible
       this.camTargetPos.set(0, isPortrait ? 2.78 : 2.64, isPortrait ? 5.48 : 6.12);
@@ -1604,10 +1604,20 @@ export class VaultRoomStage {
       this.scene.background.setRGB(rBg, gBg, bBg);
     }
     if (this.hemiLight) {
-      this.hemiLight.intensity = 1.38 * (1 - b * 0.96) + s * 1.15;
-      this.hemiLight.color.setHex(s > 0.2 ? 0xffdd94 : 0xb5e2ee);
+      this.hemiLight.intensity = 1.38 * (1 - b * 0.96) + s * 1.45;
+      const coolSky = new THREE.Color(0x9ed0e6);
+      const goldSky = new THREE.Color(0xffd07a);
+      const coolGnd = new THREE.Color(0x162430);
+      const goldGnd = new THREE.Color(0x7c481c);
+      this.hemiLight.color.copy(coolSky).lerp(goldSky, s);
+      this.hemiLight.groundColor.copy(coolGnd).lerp(goldGnd, s);
     }
-    if (this.frontFillLight) this.frontFillLight.intensity = 0.95 * (1 - b) + s * 0.45;
+    if (this.frontFillLight) {
+      this.frontFillLight.intensity = 0.95 * (1 - b) + s * 0.85;
+      const coolFill = new THREE.Color(0xb8dcf0);
+      const goldFill = new THREE.Color(0xffc970);
+      this.frontFillLight.color.copy(coolFill).lerp(goldFill, s);
+    }
     if (this.overheadLight) this.overheadLight.intensity = 44 * (1 - b) + s * 10;
     if (this.deskLampLight) {
       this.deskLampLight.color.setHex(s > 0.2 ? 0xffc462 : 0xffb454);

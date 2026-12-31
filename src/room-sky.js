@@ -129,32 +129,38 @@ export function drawSkyBackdrop(ctx, w, h, { hour = 1, sunriseMix = 0, blackoutM
     ctx.restore();
   }
 
-  // Rising sun disc & blazing atmospheric horizon glow on win
+  // Rising sun disc & blazing atmospheric horizon glow on win (positioned cleanly in open right window pane x=0.75)
   if (sunriseMix > 0.02) {
-    const sunX = w * 0.72;
-    const sunY = h * lerp(0.96, 0.34, sunriseMix);
+    const sunX = w * 0.75;
+    const sunY = h * lerp(0.94, 0.34, sunriseMix);
     // Warm golden atmospheric glow around the rising sun
-    const halo = ctx.createRadialGradient(sunX, sunY, 24, sunX, sunY, w * 0.36);
-    halo.addColorStop(0, `rgba(255, 244, 196, ${(0.92 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(0.24, `rgba(255, 188, 88, ${(0.68 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(0.58, `rgba(244, 118, 66, ${(0.26 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(1, "rgba(244, 118, 66, 0)");
+    const halo = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, w * 0.42);
+    halo.addColorStop(0, `rgba(255, 240, 175, ${(0.95 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(0.20, `rgba(255, 176, 68, ${(0.78 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(0.50, `rgba(244, 108, 48, ${(0.36 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(1, "rgba(244, 108, 48, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, w, h);
 
-    // Clear, crisp rising solar disc with warm golden rim (never a pale blur)
-    const discR = 30 + sunriseMix * 14;
-    const discGrad = ctx.createRadialGradient(sunX, sunY, discR * 0.15, sunX, sunY, discR);
-    discGrad.addColorStop(0, "#fffdf0");
-    discGrad.addColorStop(0.75, "#ffe494");
-    discGrad.addColorStop(1, "#ffae42");
+    // Clear, crisp, aspect-corrected rising solar disc (round in 3D!) with blazing golden-orange rim
+    const rx = 28 + sunriseMix * 12;
+    const ry = rx * 1.32;
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    ctx.scale(1, ry / rx);
+    const discGrad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+    discGrad.addColorStop(0, "#fffef5");
+    discGrad.addColorStop(0.62, "#ffe17d");
+    discGrad.addColorStop(0.90, "#ff9d2e");
+    discGrad.addColorStop(1, "#ff6b1a");
     ctx.fillStyle = discGrad;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, discR, 0, Math.PI * 2);
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(255, 224, 130, ${Math.min(1, sunriseMix * 1.1).toFixed(3)})`;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = `rgba(255, 210, 100, ${Math.min(1, sunriseMix * 1.15).toFixed(3)})`;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
+    ctx.restore();
   }
 
   // Soft horizon cloud streaks
@@ -253,9 +259,9 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
   const beamTex = makeSoftBeamTexture();
   const beamMats = [];
   const beamConfigs = [
-    { x: -1.9, rotZ: -0.24, w: 2.7, h: 6.4 },
-    { x: 0.35, rotZ: -0.18, w: 3.2, h: 6.8 },
-    { x: 2.35, rotZ: -0.14, w: 2.6, h: 6.2 },
+    { x: -1.25, rotZ: -0.32, w: 2.8, h: 6.8 },
+    { x: 0.75, rotZ: -0.26, w: 3.4, h: 7.2 },
+    { x: 2.35, rotZ: -0.20, w: 2.9, h: 6.6 },
   ];
   for (const bc of beamConfigs) {
     const bMat = new THREE.MeshBasicMaterial({
@@ -327,15 +333,21 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
       lastDrawTime = t;
     }
 
-    // Sunrise light shafts fade in smoothly with sunriseMix
-    const shaftOpacity = Math.max(0, Math.min(0.62, sunriseMix * 0.58));
+    // Sunrise light shafts + warm golden directional sunlight landing on vault floor & desk
+    const sunMix = Math.max(0, sunriseMix * (1 - blackoutMix));
+    const shaftOpacity = Math.max(0, Math.min(0.72, sunMix * 0.68));
     for (let i = 0; i < beamMats.length; i++) {
-      beamMats[i].opacity = shaftOpacity * (0.88 + 0.12 * Math.sin(t * 0.9 + i));
+      beamMats[i].opacity = shaftOpacity * (0.90 + 0.10 * Math.sin(t * 0.9 + i));
     }
 
-    if (sunriseMix > 0.05) {
-      windowSpill.color.setHex(0xffc978);
-      windowSpill.intensity = 2.4 + sunriseMix * 16.0;
+    sunSpot.intensity = sunMix * 12.5;
+    patchMat.opacity = sunMix * 0.82;
+    floorSunPatch.visible = sunMix > 0.02;
+    deskSunPatch.visible = sunMix > 0.02;
+
+    if (sunMix > 0.04) {
+      windowSpill.color.setHex(0xffbe5c);
+      windowSpill.intensity = 2.6 + sunMix * 20.0;
     } else {
       windowSpill.color.setHex(blackoutMix > 0.5 ? 0x26354d : 0x7aa8d8);
       windowSpill.intensity = Math.max(0.25, 2.4 * (1 - blackoutMix * 0.85));
