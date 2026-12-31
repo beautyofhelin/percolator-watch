@@ -1077,7 +1077,8 @@ export class VaultRoomStage {
     // - Center focal lane: Delivery Robot holding cash cleanly between upper & lower stations
     // - Lower desk band: Badge (left) & Receipt (right) large, separate, zero overlap
     const deskZ = isPortrait ? 2.48 : 2.55;
-    if (!this.roomEvents || !this.roomEvents.isActive()) {
+    const evState = this.roomEvents && typeof this.roomEvents.getState === "function" ? this.roomEvents.getState() : null;
+    if (!evState || (!evState.active && !evState.verdict)) {
       this.trayTargetX = isPortrait ? -0.44 : -0.54;
     }
     if (this.deskGroup) this.deskGroup.position.z = deskZ;
