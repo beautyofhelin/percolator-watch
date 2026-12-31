@@ -13,6 +13,8 @@ Read-only live tracker and interactive 3D **Night Guard** vault room for Percola
   - After a shift, **Mistake review** explains each wrong call and shows which stations you opened. **Retrain** deals four to eight new cases based on those mistakes, mixed with unchanged real movements. Practice drills do not change saved records.
   - Smart decimal precision ensures every one of the 308 Round 17 movements (and all 317 total movements) adds up visually without rounding confusion.
 
+- **Last Pot Desk:** eight training slips per round built from the Lean rule for reward auctions (`StartEpoch`, including #499: a pot is sold without a reserve price only if nothing more can come in). You call whether the next epoch opens with a reserve price, opens with none, is refused so the pot waits, or is Unknown because a reading is missing. The slips use example amounts, not vault transactions, and link to the Lean source at commit `be20f92b59`.
+
 ## Live Vault Cases
 
 Every 15 minutes, a GitHub Action (`.github/workflows/live-cases.yml`) runs `scripts/live-cases.mjs` against public Solana mainnet RPCs (`api.mainnet-beta.solana.com`, falling back to `solana-rpc.publicnode.com`). It checks the Round 17 vault (`5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz`) for new balance-changing transactions since the reconciled snapshot, verifies vault continuity and BPF program logs, pins each move to its exact Lean 4 theorem line at commit `54c7ebe`, and updates `data/live-cases.json` (bounded to the latest 100 cases, committing only when the feed changes).

@@ -28,6 +28,7 @@ import { VaultRoomStage, HeroVault3D } from "./vault-room.js";
 import { sound } from "./sound.js";
 import { createRevealGuard } from "./reveal-guard.js";
 import { initLiveCases } from "./live-cases-ui.js";
+import { initLastPot } from "./last-pot-ui.js";
 import { isUsableFeed } from "./live-feed.js";
 
 const $ = (id) => document.getElementById(id);
@@ -2282,3 +2283,5 @@ boot().catch((err) => {
   console.error("Boot failed:", err);
   setBanner("Failed to load local vault data.", "bad");
 });
+
+initLastPot();
