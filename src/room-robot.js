@@ -276,6 +276,7 @@ export function createDeliveryRobot(trayGroup, { steelDark, steelBright, brassMa
   let mode = "idle";
   let lastBadge = "VAULT UNIT";
   let modeTimer = 0;
+  let animTime = 0;
 
   function setMode(nextMode) {
     const m = nextMode || "idle";
@@ -296,10 +297,16 @@ export function createDeliveryRobot(trayGroup, { steelDark, steelBright, brassMa
     }
   }
 
-  function update(dt, elapsed, travelSpeed = 0) {
-    modeTimer += dt;
+  function update(dt, optsOrElapsed = {}, maybeSpeed = 0) {
+    const safeDt = Math.max(0, Math.min(0.1, Number(dt) || 0.016));
+    modeTimer += safeDt;
+    animTime += safeDt;
+    const elapsed = typeof optsOrElapsed === "number" && Number.isFinite(optsOrElapsed) ? optsOrElapsed : animTime;
+    const travelSpeed = typeof optsOrElapsed === "object" && optsOrElapsed && Number.isFinite(optsOrElapsed.travelSpeed)
+      ? optsOrElapsed.travelSpeed
+      : (Number.isFinite(maybeSpeed) ? maybeSpeed : 0);
 
-    const spin = travelSpeed * dt * 8.5;
+    const spin = travelSpeed * safeDt * 8.5;
     if (Math.abs(spin) > 0.0001) {
       for (const w of wheels) w.rotation.x += spin;
     }

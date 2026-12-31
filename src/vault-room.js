@@ -1568,7 +1568,9 @@ export class VaultRoomStage {
 
     // Rolling cash tray (crosses center chute while travelling, parks cleanly off-axis when waiting)
     const zDist = Math.abs(this.trayZ - this.trayTargetZ);
-    const effectiveTargetX = zDist > 0.55 ? 0 : this.trayTargetX;
+    const evSt = this.roomEvents && typeof this.roomEvents.getState === "function" ? this.roomEvents.getState() : null;
+    const onCenter = Boolean(evSt && (evSt.active || evSt.verdict)) || zDist > 1.15;
+    const effectiveTargetX = onCenter ? 0 : this.trayTargetX;
     if (Math.abs(this.trayX - effectiveTargetX) > 0.004) {
       this.trayX += (effectiveTargetX - this.trayX) * (instant ? 1 : Math.min(1, dt * 5.2));
       moving = true;
@@ -1685,7 +1687,8 @@ export class VaultRoomStage {
       if (this.deliveryRobot) {
         const st = this.roomEvents.getState();
         this.deliveryRobot.setMode(st.verdict || "idle");
-        this.deliveryRobot.update(dt, { blackoutMix: b });
+        const spd = Math.abs(this.trayZ - this.trayTargetZ) > 0.01 ? (this.trayTargetZ - this.trayZ) * 2.2 : 0;
+        this.deliveryRobot.update(dt, { blackoutMix: b, travelSpeed: spd });
       }
       if (this.roomEvents.isAnimating()) moving = true;
       if (evState.wheelSpinBoost > 0 && this.doorWheel) {
