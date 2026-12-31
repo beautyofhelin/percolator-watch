@@ -63,7 +63,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
 
   // === 2. HEAVY IRON SECURITY DROP GATE (Drops on Suspicious verdict) ===
   const securityGateGroup = new THREE.Group();
-  const GATE_OPEN_Y = 3.55;
+  const GATE_OPEN_Y = 4.65;
   const GATE_CLOSED_Y = 1.06;
   securityGateGroup.position.set(0, GATE_OPEN_Y, 0.45);
   scene.add(securityGateGroup);

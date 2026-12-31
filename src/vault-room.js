@@ -111,191 +111,222 @@ function createProceduralTextures() {
 }
 
 function drawReceiptTexture(ctx, w, h, c, inspected, stampLabel = null) {
-  ctx.fillStyle = "#f8f6ef";
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = "#c9c2b0";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(10, 10, w - 20, h - 20);
+  const s = w / 768;
+  ctx.save();
+  ctx.scale(s, s);
+  const W = 768, H = Math.round(h / s);
 
-  ctx.fillStyle = "#16222b";
-  ctx.fillRect(20, 22, w - 40, 62);
+  ctx.fillStyle = "#faf8f2";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#b8b09c";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(18, 18, W - 36, H - 36);
+
+  ctx.fillStyle = "#122029";
+  ctx.fillRect(36, 36, W - 72, 118);
   ctx.fillStyle = "#ecfdf5";
-  ctx.font = "800 30px ui-monospace, Menlo, monospace";
-  ctx.fillText("RECEIPT", 38, 64);
+  ctx.font = "900 62px ui-monospace, Menlo, monospace";
+  ctx.fillText("RECEIPT", 66, 116);
 
   if (!c || !inspected) {
-    ctx.fillStyle = "#1e293b";
-    ctx.font = "800 38px system-ui, sans-serif";
-    ctx.fillText("SLIP READY", 36, 210);
-    ctx.fillStyle = "#b45309";
-    ctx.fillRect(36, 240, w - 72, 10);
-    ctx.fillStyle = "#475569";
-    ctx.font = "700 28px system-ui, sans-serif";
-    ctx.fillText("Tap to read", 36, 300);
+    // Bold readable icon + headline at overview distance
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "900 84px system-ui, sans-serif";
+    ctx.fillText("SLIP", 66, 330);
+    ctx.fillText("READY", 66, 428);
+    ctx.fillStyle = "#d97706";
+    ctx.fillRect(66, 476, W - 132, 22);
+    ctx.fillStyle = "#334155";
+    ctx.font = "800 54px system-ui, sans-serif";
+    ctx.fillText("Tap to read", 66, 588);
+    ctx.restore();
     return;
   }
 
   ctx.fillStyle = "#0f172a";
-  ctx.font = "800 24px system-ui, sans-serif";
-  ctx.fillText(c.movementRole || c.headline, 30, 122);
+  ctx.font = "800 44px system-ui, sans-serif";
+  ctx.fillText((c.movementRole || c.headline || "").slice(0, 26), 54, 224);
 
   const rows = [
     ["BEFORE", c.beforeText, "#1e293b"],
     ["CHANGE", c.deltaText, c.direction === "in" ? "#047857" : "#b45309"],
     ["AFTER", c.afterText, "#0f172a"],
   ];
-  let y = 178;
+  let y = 326;
   for (const [label, val, col] of rows) {
-    ctx.fillStyle = "#1e293b";
-    ctx.font = "800 24px ui-monospace, Menlo, monospace";
-    ctx.fillText(label, 30, y);
+    ctx.fillStyle = "#475569";
+    ctx.font = "800 42px ui-monospace, Menlo, monospace";
+    ctx.fillText(label, 54, y);
     ctx.fillStyle = col;
-    ctx.font = "800 38px ui-monospace, Menlo, monospace";
-    ctx.fillText(val, 30, y + 42);
-    y += 96;
+    ctx.font = "900 76px ui-monospace, Menlo, monospace";
+    ctx.fillText(val || "", 54, y + 84);
+    y += 196;
   }
+
   if (stampLabel) {
     ctx.save();
-    ctx.translate(w * 0.54, h * 0.68);
-    ctx.rotate(-0.22);
+    ctx.translate(W * 0.54, H * 0.72);
+    ctx.rotate(-0.2);
     const col = stampLabel === "CLEARED" ? "#047857" : stampLabel === "BLOCKED" ? "#b91c1c" : "#b45309";
     ctx.strokeStyle = col;
-    ctx.lineWidth = Math.max(6, Math.round(w * 0.016));
-    const bw = w * 0.58, bh = h * 0.14;
-    ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.lineWidth = 14;
+    ctx.strokeRect(-220, -68, 440, 136);
     ctx.fillStyle = col;
-    ctx.font = `900 ${Math.round(w * 0.11)}px ui-monospace, Menlo, monospace`;
+    ctx.font = "900 84px ui-monospace, Menlo, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(stampLabel, 0, 2);
+    ctx.fillText(stampLabel, 0, 4);
     ctx.restore();
   }
+  ctx.restore();
 }
 
 function drawBadgeTexture(ctx, w, h, c, inspected) {
-  ctx.fillStyle = "#0f1c24";
-  ctx.fillRect(0, 0, w, h);
+  const s = w / 768;
+  ctx.save();
+  ctx.scale(s, s);
+  const W = 768, H = Math.round(h / s);
+
+  ctx.fillStyle = "#0b161e";
+  ctx.fillRect(0, 0, W, H);
 
   const accent = !inspected ? "#38bdf8" : (!c?.badgeReadable ? "#f59e0b" : c?.badgeApproved ? "#2dd4bf" : "#f87171");
-  ctx.fillStyle = "#192a36";
-  ctx.fillRect(12, 12, w - 24, h - 24);
+  ctx.fillStyle = "#162632";
+  ctx.fillRect(20, 20, W - 40, H - 40);
   ctx.strokeStyle = accent;
-  ctx.lineWidth = 6;
-  ctx.strokeRect(12, 12, w - 24, h - 24);
+  ctx.lineWidth = 12;
+  ctx.strokeRect(20, 20, W - 40, H - 40);
 
-  ctx.fillStyle = !inspected ? "#1e3a52" : (!c?.badgeReadable ? "#78350f" : c?.badgeApproved ? "#065f46" : "#7f1d1d");
-  ctx.fillRect(16, 16, w - 32, 56);
+  ctx.fillStyle = !inspected ? "#1a364c" : (!c?.badgeReadable ? "#78350f" : c?.badgeApproved ? "#065f46" : "#7f1d1d");
+  ctx.fillRect(28, 28, W - 56, 108);
 
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "800 26px ui-monospace, Menlo, monospace";
-  ctx.fillText("BADGE SCAN", 32, 53);
+  ctx.font = "900 52px ui-monospace, Menlo, monospace";
+  ctx.fillText("BADGE SCAN", 58, 102);
 
   if (!c || !inspected) {
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "800 40px system-ui, sans-serif";
-    ctx.fillText("BADGE", 32, 148);
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "900 86px system-ui, sans-serif";
+    ctx.fillText("BADGE", 58, 288);
     ctx.fillStyle = "#94a3b8";
-    ctx.font = "700 26px system-ui, sans-serif";
-    ctx.fillText("Tap to scan", 32, 198);
+    ctx.font = "800 50px system-ui, sans-serif";
+    ctx.fillText("Tap to scan", 58, 390);
+    ctx.restore();
     return;
   }
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 34px system-ui, sans-serif";
-  ctx.fillText(c.badgeName || "Unreadable", 32, 134);
+  ctx.font = "900 66px system-ui, sans-serif";
+  ctx.fillText((c.badgeName || "Unreadable").slice(0, 18), 58, 266);
 
   const statusText = !c.badgeReadable
     ? "CANNOT READ"
     : c.badgeApproved ? "ON GUEST LIST" : "NOT ON GUEST LIST";
   ctx.fillStyle = !c.badgeReadable ? "#fde68a" : c.badgeApproved ? "#6ee7b7" : "#fecaca";
-  ctx.font = "800 24px ui-monospace, Menlo, monospace";
-  ctx.fillText(statusText, 32, 186);
+  ctx.font = "900 48px ui-monospace, Menlo, monospace";
+  ctx.fillText(statusText, 58, 384);
+  ctx.restore();
 }
 
 function drawScaleTexture(ctx, w, h, c, inspected) {
-  ctx.fillStyle = "#0c1820";
-  ctx.fillRect(0, 0, w, h);
+  const s = w / 768;
+  ctx.save();
+  ctx.scale(s, s);
+  const W = 768, H = Math.round(h / s);
+
+  ctx.fillStyle = "#0a151d";
+  ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = "#38bdf8";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 8, w - 16, h - 16);
+  ctx.lineWidth = 12;
+  ctx.strokeRect(16, 16, W - 32, H - 32);
 
   ctx.fillStyle = "#7dd3fc";
-  ctx.font = "800 24px ui-monospace, Menlo, monospace";
-  ctx.fillText("TANK SCALE", 24, 44);
+  ctx.font = "900 46px ui-monospace, Menlo, monospace";
+  ctx.fillText("TANK SCALE", 46, 86);
 
   if (!c || !inspected) {
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "800 42px system-ui, sans-serif";
-    ctx.fillText("SCALE", 24, 134);
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "900 88px system-ui, sans-serif";
+    ctx.fillText("SCALE", 46, 268);
     ctx.fillStyle = "#94a3b8";
-    ctx.font = "700 26px system-ui, sans-serif";
-    ctx.fillText("Tap to weigh", 24, 186);
+    ctx.font = "800 50px system-ui, sans-serif";
+    ctx.fillText("Tap to weigh", 46, 376);
+    ctx.restore();
     return;
   }
 
   ctx.fillStyle = "#ecfdf5";
-  ctx.font = "800 42px ui-monospace, Menlo, monospace";
-  ctx.fillText(c.scaleText || "", 24, 108);
+  ctx.font = "900 80px ui-monospace, Menlo, monospace";
+  ctx.fillText(c.scaleText || "", 46, 210);
 
   const lockBad = c.vaultFrozen;
   const sealBad = !c.sealIntact;
 
   ctx.fillStyle = lockBad ? "#7f1d1d" : "#064e3b";
-  ctx.fillRect(22, 128, w - 44, 48);
+  ctx.fillRect(42, 250, W - 84, 96);
   ctx.fillStyle = lockBad ? "#fecaca" : "#6ee7b7";
-  ctx.font = "800 23px ui-monospace, Menlo, monospace";
-  ctx.fillText(lockBad ? "DOOR: FROZEN" : "DOOR: OPEN", 34, 160);
+  ctx.font = "900 44px ui-monospace, Menlo, monospace";
+  ctx.fillText(lockBad ? "DOOR: FROZEN" : "DOOR: OPEN", 64, 314);
 
   ctx.fillStyle = sealBad ? "#7f1d1d" : "#064e3b";
-  ctx.fillRect(22, 186, w - 44, 48);
+  ctx.fillRect(42, 368, W - 84, 96);
   ctx.fillStyle = sealBad ? "#fecaca" : "#6ee7b7";
-  ctx.font = "800 23px ui-monospace, Menlo, monospace";
-  ctx.fillText(sealBad ? "CODE: UNLOCKED" : "CODE: SEALED", 34, 218);
+  ctx.font = "900 44px ui-monospace, Menlo, monospace";
+  ctx.fillText(sealBad ? "CODE: UNLOCKED" : "CODE: SEALED", 64, 432);
+  ctx.restore();
 }
 
 function drawMonitorTexture(ctx, w, h, c, inspected) {
-  ctx.fillStyle = "#0a171f";
-  ctx.fillRect(0, 0, w, h);
+  const s = w / 768;
+  ctx.save();
+  ctx.scale(s, s);
+  const W = 768, H = Math.round(h / s);
+
+  ctx.fillStyle = "#08141c";
+  ctx.fillRect(0, 0, W, H);
 
   ctx.strokeStyle = inspected && c && !c.monitorAvailable ? "#f59e0b" : "#2dd4bf";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 8, w - 16, h - 16);
+  ctx.lineWidth = 12;
+  ctx.strokeRect(16, 16, W - 32, H - 32);
 
   ctx.fillStyle = "#5eead4";
-  ctx.font = "800 26px ui-monospace, Menlo, monospace";
-  ctx.fillText("CHAIN LOG", 26, 48);
+  ctx.font = "900 48px ui-monospace, Menlo, monospace";
+  ctx.fillText("CHAIN LOG", 46, 88);
 
   if (!c || !inspected) {
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "800 44px system-ui, sans-serif";
-    ctx.fillText("CHAIN LOG", 26, 152);
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "900 84px system-ui, sans-serif";
+    ctx.fillText("CHAIN LOG", 46, 268);
     ctx.fillStyle = "#94a3b8";
-    ctx.font = "700 28px system-ui, sans-serif";
-    ctx.fillText("Tap to check", 26, 204);
+    ctx.font = "800 50px system-ui, sans-serif";
+    ctx.fillText("Tap to check", 46, 376);
+    ctx.restore();
     return;
   }
 
   if (!c.monitorAvailable) {
     ctx.fillStyle = "#fbbf24";
-    ctx.font = "800 38px ui-monospace, Menlo, monospace";
-    ctx.fillText("OFFLINE", 26, 146);
+    ctx.font = "900 76px ui-monospace, Menlo, monospace";
+    ctx.fillText("OFFLINE", 46, 268);
     ctx.fillStyle = "#fde68a";
-    ctx.font = "700 24px system-ui, sans-serif";
-    ctx.fillText("Log missing", 26, 198);
+    ctx.font = "800 46px system-ui, sans-serif";
+    ctx.fillText("Log missing", 46, 376);
+    ctx.restore();
     return;
   }
 
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "800 24px ui-monospace, Menlo, monospace";
-  ctx.fillText(c.monitorTimeLabel || "", 26, 102);
+  ctx.font = "800 44px ui-monospace, Menlo, monospace";
+  ctx.fillText(c.monitorTimeLabel || "", 46, 198);
 
   ctx.fillStyle = "#fcd34d";
-  ctx.font = "800 24px ui-monospace, Menlo, monospace";
-  ctx.fillText(c.monitorPrevLabel || "", 26, 158);
+  ctx.font = "900 48px ui-monospace, Menlo, monospace";
+  ctx.fillText(c.monitorPrevLabel || "", 46, 304);
 
   ctx.fillStyle = "#cbd5e1";
-  ctx.font = "700 22px ui-monospace, Menlo, monospace";
-  ctx.fillText(c.monitorGapLabel || "", 26, 212);
+  ctx.font = "800 42px ui-monospace, Menlo, monospace";
+  ctx.fillText(c.monitorGapLabel || "", 46, 404);
+  ctx.restore();
 }
 
 export class VaultRoomStage {
@@ -394,6 +425,21 @@ export class VaultRoomStage {
           this.renderer.toneMappingExposure = 1.48;
           this.renderer.shadowMap.enabled = true;
           this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.qualityTier = "high";
+      this.frameTimes = [];
+      this.slowFrames = 0;
+      this.isOffscreen = false;
+      try {
+        const gl = this.renderer.getContext();
+        const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        this.rendererName = dbg
+          ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "")
+          : String(gl.getParameter(gl.RENDERER) || "WebGL");
+        this.isSoftwareRenderer = /swiftshader|llvmpipe|software|mesa|microsoft basic/i.test(this.rendererName);
+      } catch {
+        this.rendererName = "WebGL";
+        this.isSoftwareRenderer = false;
+      }
           this.rendererMode = "webgl";
 
           const dbg = gl.getExtension("WEBGL_debug_renderer_info");
@@ -725,8 +771,8 @@ export class VaultRoomStage {
     this.receiptGroup.add(clipMesh);
 
     this.receiptCanvas = document.createElement("canvas");
-    this.receiptCanvas.width = 384;
-    this.receiptCanvas.height = 480;
+    this.receiptCanvas.width = 768;
+    this.receiptCanvas.height = 960;
     this.receiptTex = new THREE.CanvasTexture(this.receiptCanvas);
     this.receiptTex.colorSpace = THREE.SRGBColorSpace;
     const paperMesh = new THREE.Mesh(
@@ -758,8 +804,8 @@ export class VaultRoomStage {
     this.badgeGroup.add(scannerBody);
 
     this.badgeCanvas = document.createElement("canvas");
-    this.badgeCanvas.width = 384;
-    this.badgeCanvas.height = 256;
+    this.badgeCanvas.width = 768;
+    this.badgeCanvas.height = 512;
     this.badgeTex = new THREE.CanvasTexture(this.badgeCanvas);
     this.badgeTex.colorSpace = THREE.SRGBColorSpace;
     const badgeCard = new THREE.Mesh(
@@ -833,8 +879,8 @@ export class VaultRoomStage {
     this.scaleGroup.add(panelBacking);
 
     this.scaleCanvas = document.createElement("canvas");
-    this.scaleCanvas.width = 384;
-    this.scaleCanvas.height = 256;
+    this.scaleCanvas.width = 768;
+    this.scaleCanvas.height = 512;
     this.scaleTex = new THREE.CanvasTexture(this.scaleCanvas);
     this.scaleTex.colorSpace = THREE.SRGBColorSpace;
     this.scaleScreenMat = new THREE.MeshBasicMaterial({ map: this.scaleTex, color: 0xffffff });
@@ -884,8 +930,8 @@ export class VaultRoomStage {
     this.monitorGroup.add(monCase);
 
     this.monitorCanvas = document.createElement("canvas");
-    this.monitorCanvas.width = 448;
-    this.monitorCanvas.height = 288;
+    this.monitorCanvas.width = 768;
+    this.monitorCanvas.height = 512;
     this.monitorTex = new THREE.CanvasTexture(this.monitorCanvas);
     this.monitorTex.colorSpace = THREE.SRGBColorSpace;
     this.monScreenMat = new THREE.MeshBasicMaterial({ map: this.monitorTex, color: 0xffffff });
@@ -907,6 +953,15 @@ export class VaultRoomStage {
     // === 6. GROUNDED ARCHITECTURAL PROPS & DESK DETAILS ===
     this.roomProps = createRoomProps(scene, deskGroup, { steelDark, steelBright, brassMat });
     this.roomEvents = createRoomEvents(scene, { steelDark, steelBright, brassMat, deskGroup });
+
+    const maxAniso = this.renderer ? Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) : 4;
+    for (const tex of [this.receiptTex, this.badgeTex, this.scaleTex, this.monitorTex]) {
+      if (tex) {
+        tex.anisotropy = maxAniso;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps = true;
+      }
+    }
 
     this._redrawAllTextures();
     this._updateCameraPreset();
@@ -983,10 +1038,10 @@ export class VaultRoomStage {
       this.camera.updateProjectionMatrix();
     }
 
-    // Compact portrait layout: pull desk & side stations in so vault + 4 stations fill the vertical phone frame cleanly
-    const deskZ = isPortrait ? 1.85 : 2.55;
+    // Portrait phone layout: keep desk flush near bottom edge so room, window, money & 4 stations fill frame
+    const deskZ = isPortrait ? 2.28 : 2.55;
     if (this.deskGroup) this.deskGroup.position.z = deskZ;
-    const sideX = isPortrait ? 1.56 : 2.55;
+    const sideX = isPortrait ? 1.46 : 2.55;
     if (this.monitorGroup && this.scaleGroup) {
       this.monitorGroup.position.x = -sideX;
       this.scaleGroup.position.x = sideX;
@@ -1011,9 +1066,9 @@ export class VaultRoomStage {
       this.camTargetLook.set(-sideX, 2.05, -1.15);
       this.flashTarget.set(-sideX, 2.05, -1.05);
     } else {
-      // Overview framing: fills portrait phone cleanly without dead ceiling or blank floor
-      this.camTargetPos.set(0, isPortrait ? 2.46 : 2.58, isPortrait ? 6.55 : 6.18);
-      this.camTargetLook.set(0, isPortrait ? 1.46 : 1.38, isPortrait ? -0.45 : -0.55);
+      // Overview framing: eliminates empty dark desk front on portrait phones while keeping window + vault + money visible
+      this.camTargetPos.set(0, isPortrait ? 2.84 : 2.62, isPortrait ? 5.72 : 6.08);
+      this.camTargetLook.set(0, isPortrait ? 1.62 : 1.48, isPortrait ? -0.95 : -0.55);
     }
   }
 
@@ -1140,6 +1195,23 @@ export class VaultRoomStage {
   setPaused(paused) {
     this.paused = Boolean(paused);
     this.wake();
+  }
+
+  getPerfStats() {
+    const arr = this.frameTimes || [];
+    const sorted = [...arr].sort((a, b) => a - b);
+    const avgMs = arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+    const p95Ms = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] : 0;
+    return {
+      rendererMode: this.rendererMode,
+      rendererName: this.rendererName || (this.rendererMode === "2d" ? "Canvas2D" : "WebGL"),
+      isSoftwareRenderer: Boolean(this.isSoftwareRenderer),
+      qualityTier: this.qualityTier || "high",
+      avgFrameMs: +avgMs.toFixed(2),
+      p95FrameMs: +p95Ms.toFixed(2),
+      samples: arr.length,
+      isOffscreen: Boolean(this.isOffscreen),
+    };
   }
 
   getTelemetry() {
@@ -1338,6 +1410,7 @@ export class VaultRoomStage {
   _frame(nowMs) {
     this.rafId = null;
     if (!this.running || !this.visible || document.hidden) return;
+    const frameStart = performance.now();
 
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
     const rawMs = nowMs - this.lastFrameMs;
@@ -1372,6 +1445,22 @@ export class VaultRoomStage {
       this.needsRender = false;
       if (!activeMotion) this.idleSeconds += dt;
       else this.idleSeconds = 0;
+      const frameDur = performance.now() - frameStart;
+      if (this.frameTimes) {
+        this.frameTimes.push(frameDur);
+        if (this.frameTimes.length > 60) this.frameTimes.shift();
+        if (frameDur > 28) {
+          this.slowFrames = (this.slowFrames || 0) + 1;
+          if (this.slowFrames >= 24 && this.qualityTier === "high" && this.renderer) {
+            this.qualityTier = "medium";
+            this.renderer.setPixelRatio(1);
+            this.renderer.shadowMap.autoUpdate = false;
+            this.renderer.shadowMap.needsUpdate = true;
+          }
+        } else {
+          this.slowFrames = Math.max(0, (this.slowFrames || 0) - 1);
+        }
+      }
       if (this.idleSeconds < 0.9) {
         this.rafId = requestAnimationFrame(this._frame);
       }
