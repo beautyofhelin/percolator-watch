@@ -431,7 +431,7 @@ function buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng) {
     changeSummary: null,
     clueShort: "Cleared a normal real movement",
     takeaway: `What confirmed it: Every number matched Solana, '${badgeObj.name}' is approved for this job, and the vault stayed open and sealed.`,
-    explanation: `Real, unchanged Solana movement. ${fmtEquation(beforeText, deltaUsd, precision, afterText)}, the tank scale matches, the vault is open with its code locked, '${badgeObj.name}' is on the guest list for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.`,
+    explanation: `Real, unchanged Solana movement. ${fmtEquation(beforeText, deltaUsd, precision, afterText)}, the tank scale matches, the vault is open with its code locked, '${badgeObj.name}' is on the guest list for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.${precision > 2 ? " Extra sub-cent digits are shown here so the exact cent math stays accurate." : ""}`,
     solanaFacts: [
       `Recorded delivery #${ev.index} of ${totalCount} on Solana`,
       `Time: ${shortTime(ev.utc)}`,
@@ -692,7 +692,7 @@ function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
     changeSummary,
     clueShort,
     takeaway,
-    explanation,
+    explanation: precision > 2 ? `${explanation} Extra sub-cent digits are shown here because the clue difference is smaller than one cent.` : explanation,
     solanaFacts: [],
     techDetail: "Training drill case — real Solana signatures and addresses are stripped.",
   };
@@ -752,11 +752,25 @@ function getHistoryPool(history) {
   }
   const roundEvents = allEvents.filter((e) => e.phase === "round");
   const pool = roundEvents.length >= 12 ? roundEvents : allEvents;
-  const highlights = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 50 || nearIds.has(e.index));
-  const isCleanCents = (e) => (Math.abs(Math.round(Number(e.deltaMicro) || 0)) % 10000 === 0) && (Math.abs(Math.round(Number(e.balanceAfterMicro) || 0)) % 10000 === 0);
-  const notableClean = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e) && isCleanCents(e));
-  const notable = notableClean.length >= 12 ? notableClean : pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e));
-  const medium = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 1 && Math.abs(Number(e.deltaUsd) || 0) < 5);
+  const isTwoDecClean = (e) => {
+    const prev = prevByIndex.get(e.index) || null;
+    const bMicro = Number(e.balanceBeforeMicro);
+    const dMicro = Number(e.deltaMicro);
+    const aMicro = Number(e.balanceAfterMicro);
+    const pMicro = prev ? Number(prev.balanceAfterMicro) : bMicro;
+    return pickDisplayPrecision({
+      beforeMicro: bMicro,
+      deltaMicro: dMicro,
+      afterMicro: aMicro,
+      scaleMicro: aMicro,
+      prevAfterMicro: pMicro,
+    }) === 2;
+  };
+  const cleanPool = pool.filter(isTwoDecClean);
+  const workPool = cleanPool.length >= 24 ? cleanPool : pool;
+  const highlights = workPool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 50 || nearIds.has(e.index));
+  const notable = workPool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e));
+  const medium = workPool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 1 && Math.abs(Number(e.deltaUsd) || 0) < 5);
   const cached = { totalCount: allEvents.length, prevByIndex, pool, highlights, notable, medium, nearIds };
   if (history && typeof history === "object") historyIndexCache.set(history, cached);
   return cached;

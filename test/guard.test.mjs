@@ -302,3 +302,20 @@ test("direct station hints appear only on Cases 1-2 and changed fault kinds neve
     }
   }
 });
+
+test("shift money values default to 2 decimals unless extra digits are needed and explained", () => {
+  let twoDecCases = 0;
+  let totalCases = 0;
+  for (let s = 1; s <= 60; s++) {
+    const sh = createShift(history, 8000 + s, { includeTutorial: false });
+    for (const c of sh.cases) {
+      totalCases++;
+      if (c.precision === 2) {
+        twoDecCases++;
+      } else {
+        assert.match(c.explanation, /sub-cent digits/i, `Case with precision ${c.precision} must explain why extra digits are shown`);
+      }
+    }
+  }
+  assert.ok(twoDecCases / totalCases >= 0.95, `Expected >=95% of cases to use 2 decimals, got ${twoDecCases}/${totalCases}`);
+});
