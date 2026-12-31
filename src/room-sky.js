@@ -131,7 +131,7 @@ export function drawSkyBackdrop(ctx, w, h, { hour = 1, sunriseMix = 0, blackoutM
 
   // Rising sun disc & blazing atmospheric horizon glow on win
   if (sunriseMix > 0.02) {
-    const sunX = w * 0.56;
+    const sunX = w * 0.72;
     const sunY = h * lerp(0.96, 0.34, sunriseMix);
     // Warm golden atmospheric glow around the rising sun
     const halo = ctx.createRadialGradient(sunX, sunY, 24, sunX, sunY, w * 0.36);
@@ -281,7 +281,7 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
 
   // Warm golden directional sunlight pouring from the clerestory window onto the floor and guard desk
   const sunSpot = new THREE.SpotLight(0xffb957, 0, 18, 0.72, 0.58, 1.1);
-  sunSpot.position.set(0.7, 4.1, -2.55);
+  sunSpot.position.set(1.6, 4.1, -2.55);
   sunSpot.target.position.set(0, 0.9, 1.45);
   scene.add(sunSpot);
   scene.add(sunSpot.target);

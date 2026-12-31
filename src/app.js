@@ -433,7 +433,7 @@ function renderStationReadout(station, blockedMsg = null) {
     const st = b.dataset.station;
     const isAct = st === station;
     const isChk = sh.inspected.has(st);
-    const isCue = (c.isTutorial || c.hour <= 1) && focusSet.has(st) && !isChk;
+    const isCue = (c.isTutorial || (!sh.overtime && c.caseNum <= 2)) && focusSet.has(st) && !isChk;
     b.classList.toggle("active", isAct);
     b.classList.toggle("checked", isChk);
     b.classList.toggle("cued", isCue);

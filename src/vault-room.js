@@ -1074,13 +1074,13 @@ export class VaultRoomStage {
       this.scaleGroup.position.x = isPortrait ? 1.32 : sideX;
     }
     if (this.badgeGroup && this.receiptGroup) {
-      this.badgeGroup.position.x = isPortrait ? -0.78 : -1.04;
-      this.receiptGroup.position.x = isPortrait ? 0.78 : 0.96;
+      this.badgeGroup.position.x = isPortrait ? -0.68 : -1.04;
+      this.receiptGroup.position.x = isPortrait ? 0.68 : 0.96;
     }
 
     const st = this.selectedStation;
-    const rx = isPortrait ? 0.78 : 0.96;
-    const bx = isPortrait ? -0.78 : -1.04;
+    const rx = isPortrait ? 0.68 : 0.96;
+    const bx = isPortrait ? -0.68 : -1.04;
     if (st === STATIONS.RECEIPT) {
       this.camTargetPos.set(rx + 0.02, 2.18, deskZ + (isPortrait ? 1.48 : 1.32));
       this.camTargetLook.set(rx, 1.24, deskZ - 0.02);
@@ -1092,9 +1092,9 @@ export class VaultRoomStage {
     } else if (st === STATIONS.SCALE) {
       // Positioned cleanly IN FRONT of the desk (z = 1.42) so the Receipt clipboard NEVER overlaps the Tank Scale screen!
       const sx = isPortrait ? 1.32 : sideX;
-      this.camTargetPos.set(sx - (isPortrait ? 0.34 : 0.68), isPortrait ? 1.54 : 1.52, isPortrait ? 1.42 : 1.65);
-      this.camTargetLook.set(sx - 0.04, 1.15, -0.68);
-      this.flashTarget.set(sx - 0.04, 1.15, -0.68);
+      this.camTargetPos.set(sx - (isPortrait ? 0.58 : 0.68), isPortrait ? 1.58 : 1.52, isPortrait ? 1.82 : 1.65);
+      this.camTargetLook.set(sx - (isPortrait ? 0.20 : 0.06), 1.12, -0.68);
+      this.flashTarget.set(sx - (isPortrait ? 0.20 : 0.06), 1.12, -0.68);
     } else if (st === STATIONS.MONITOR) {
       this.camTargetPos.set(-sideX + (isPortrait ? 0.42 : 0.85), 2.06, isPortrait ? 2.15 : 1.68);
       this.camTargetLook.set(-sideX, 2.05, -1.15);
@@ -1105,8 +1105,8 @@ export class VaultRoomStage {
       this.camTargetLook.set(0, isPortrait ? 2.38 : 2.50, -2.0);
     } else {
       // Overview framing: desk edge sits near bottom of frame (no empty black desk front on phone), all 4 stations + robot + clock + window clearly visible
-      this.camTargetPos.set(0, isPortrait ? 2.72 : 2.64, isPortrait ? 5.18 : 6.12);
-      this.camTargetLook.set(0, isPortrait ? 1.72 : 1.52, isPortrait ? -0.65 : -0.58);
+      this.camTargetPos.set(0, isPortrait ? 2.78 : 2.64, isPortrait ? 5.48 : 6.12);
+      this.camTargetLook.set(0, isPortrait ? 1.76 : 1.52, isPortrait ? -0.65 : -0.58);
     }
   }
 
