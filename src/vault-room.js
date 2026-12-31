@@ -2511,10 +2511,91 @@ export class VaultRoomStage {
     const w = this.width;
     const h = this.height;
     const c = this.caseObj;
-    const vx = w * 0.5;
-    const vy = h * 0.42;
+    const compact = h < 250;
+    const pad = w < 500 ? 8 : 14;
+    const gap = w < 500 ? 7 : 12;
+    const isRoom = this.canvas.id === "room-canvas";
 
-    const bg = ctx.createRadialGradient(vx, vy * 0.55, 20, vx, vy, Math.max(w, h) * 0.72);
+    if (isRoom && !this.overlayObserver2d && typeof MutationObserver !== "undefined") {
+      this.overlayObserver2d = new MutationObserver(() => this.wake());
+      for (const id of ["room-overview-btn", "blackout-banner", "tutorial-banner"]) {
+        const el = document.getElementById(id);
+        if (el) this.overlayObserver2d.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+      }
+    }
+
+    // Reserve the header for the view label and the HTML controls above the canvas.
+    let top = isRoom ? 48 : (compact ? 34 : 40);
+    let bottom = h - pad;
+    if (isRoom && typeof document !== "undefined") {
+      const cr = this.canvas.getBoundingClientRect();
+      const sx = cr.width ? w / cr.width : 1;
+      const sy = cr.height ? h / cr.height : 1;
+      for (const id of ["room-overview-btn", "blackout-banner", "tutorial-banner"]) {
+        const el = document.getElementById(id);
+        if (!el || el.hidden) continue;
+        const br = el.getBoundingClientRect();
+        if (!br.width || !br.height) continue;
+        if (id === "tutorial-banner") {
+          bottom = Math.min(bottom, (br.top - cr.top) * sy - gap);
+        } else {
+          top = Math.max(top, Math.ceil((br.bottom - cr.top) * sy + gap));
+        }
+      }
+    }
+
+    let boxes;
+    let vaultArea;
+    const wide = w >= 700 && w > h * 1.15 || (w >= 440 && h < 360 && w > h * 1.35);
+    if (wide) {
+      const cardW = Math.min(300, Math.floor((w - pad * 2 - gap * 2) * (w >= 700 ? 0.30 : 0.35)));
+      const availH = bottom - top;
+      const cardH = Math.min(150, Math.floor((availH - gap) / 2));
+      const pairH = cardH * 2 + gap;
+      const y1 = top + Math.max(0, Math.floor((availH - pairH) / 2));
+      const y2 = y1 + cardH + gap;
+      const right = w - pad - cardW;
+      boxes = {
+        [STATIONS.MONITOR]: { x: pad, y: y1, w: cardW, h: cardH },
+        [STATIONS.SCALE]:   { x: right, y: y1, w: cardW, h: cardH },
+        [STATIONS.BADGE]:   { x: pad, y: y2, w: cardW, h: cardH },
+        [STATIONS.RECEIPT]: { x: right, y: y2, w: cardW, h: cardH },
+      };
+      vaultArea = { x: pad + cardW + gap, y: top, w: right - gap - (pad + cardW + gap), h: availH };
+    } else {
+      const availH = bottom - top;
+      const cardW = Math.floor((w - pad * 2 - gap) / 2);
+      let cardH;
+      if (compact) {
+        // Very short preview canvases put the vault emblem in the header.
+        cardH = Math.max(1, Math.floor((availH - gap) / 2));
+      } else {
+        const minVault = Math.min(110, Math.max(64, availH * 0.28));
+        cardH = Math.max(1, Math.min(130, Math.floor((availH - gap * 2 - minVault) / 2)));
+      }
+      const y1 = bottom - (cardH * 2 + gap);
+      const y2 = y1 + cardH + gap;
+      boxes = {
+        [STATIONS.MONITOR]: { x: pad, y: y1, w: cardW, h: cardH },
+        [STATIONS.SCALE]:   { x: w - pad - cardW, y: y1, w: cardW, h: cardH },
+        [STATIONS.BADGE]:   { x: pad, y: y2, w: cardW, h: cardH },
+        [STATIONS.RECEIPT]: { x: w - pad - cardW, y: y2, w: cardW, h: cardH },
+      };
+      vaultArea = compact
+        ? { x: w - pad - 36, y: 2, w: 32, h: top - 4 }
+        : { x: pad, y: top, w: w - pad * 2, h: Math.max(1, y1 - gap - top) };
+    }
+    this.hitBoxes2d = boxes;
+
+    const showTray = vaultArea.h >= 100;
+    const traySpace = showTray ? 38 : 0;
+    const r = Math.max(8, Math.min(112, vaultArea.w / 2.7, (vaultArea.h - traySpace - 8) / 2.65));
+    const groupH = r * 2.4 + traySpace + (compact ? 0 : 10);
+    const vx = vaultArea.x + vaultArea.w / 2;
+    const vy = vaultArea.y + Math.max(0, (vaultArea.h - groupH) / 2) + r * 1.2 + (compact ? 0 : 10);
+    const floorY = vy + r * 1.18 + 17;
+
+    const bg = ctx.createRadialGradient(vx, vy, 10, w * 0.5, h * 0.4, Math.max(w, h) * 0.72);
     bg.addColorStop(0, "#152b34");
     bg.addColorStop(0.55, "#0d1a22");
     bg.addColorStop(1, "#060c10");
@@ -2522,25 +2603,18 @@ export class VaultRoomStage {
     ctx.fillRect(0, 0, w, h);
 
     ctx.fillStyle = "rgba(255,255,255,0.025)";
-    for (let x = 0; x < w; x += 22) ctx.fillRect(x, 0, 8, h * 0.66);
-
-    const floorY = h * 0.64;
-    const floorG = ctx.createLinearGradient(0, floorY, 0, h);
+    for (let x = 0; x < w; x += 22) ctx.fillRect(x, 0, 8, Math.min(h, floorY));
+    const floorG = ctx.createLinearGradient(0, vy + r * 1.18, 0, h);
     floorG.addColorStop(0, "#111b22");
     floorG.addColorStop(1, "#090f14");
     ctx.fillStyle = floorG;
-    ctx.fillRect(0, floorY, w, h - floorY);
+    const wallBottom = vy + r * 1.18 + 3;
+    if (wallBottom < h) ctx.fillRect(0, wallBottom, w, h - wallBottom);
 
-    ctx.strokeStyle = "rgba(94, 234, 212, 0.16)";
-    ctx.lineWidth = 2;
-    for (const rx of [-0.055, 0.055]) {
-      ctx.beginPath();
-      ctx.moveTo(vx + w * rx, floorY);
-      ctx.lineTo(vx + w * rx * 2.4, h * 0.85);
-      ctx.stroke();
-    }
-
-    const r = Math.min(w, h) * 0.19;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(vaultArea.x, vaultArea.y, vaultArea.w, vaultArea.h);
+    ctx.clip();
     ctx.save();
     ctx.translate(vx, vy);
     ctx.beginPath();
@@ -2580,73 +2654,80 @@ export class VaultRoomStage {
     ctx.fill();
     ctx.restore();
 
-    ctx.beginPath();
-    ctx.arc(vx, vy - r * 1.36, 10, Math.PI, 0);
-    ctx.fillStyle = this.alarmMode === "alarm" ? "#ef4444" : "#10b981";
-    ctx.fill();
 
-    const trayW = 86;
-    const trayH = 26;
-    ctx.fillStyle = "#1f2e38";
-    ctx.fillRect(vx - trayW / 2, floorY - 6, trayW, trayH);
-    const bundles = [1, 2, 3, 4][this.traySizeTier] || 2;
-    for (let i = 0; i < bundles; i++) {
-      ctx.fillStyle = "#16a34a";
-      ctx.fillRect(vx - trayW / 2 + 8 + i * 18, floorY - 14, 15, 11);
-      ctx.fillStyle = "#eab308";
-      ctx.fillRect(vx - trayW / 2 + 13 + i * 18, floorY - 14, 4, 11);
+    if (!compact) {
+      ctx.beginPath();
+      ctx.arc(vx, vy - r * 1.18 - 1, Math.min(10, r * 0.18), Math.PI, 0);
+      ctx.fillStyle = this.alarmMode === "alarm" ? "#ef4444" : "#10b981";
+      ctx.fill();
     }
-
-    ctx.fillStyle = "#16222b";
-    ctx.fillRect(w * 0.06, h * 0.7, w * 0.88, h * 0.28);
-    ctx.fillStyle = "#334e68";
-    ctx.fillRect(w * 0.06, h * 0.7, w * 0.88, 3);
-
-    const pad = Math.max(12, w * 0.03);
-    const cardW = Math.min(220, Math.max(132, w * 0.24));
-    const cardH = Math.min(138, Math.max(92, h * 0.3));
-
-    const boxes = {
-      [STATIONS.MONITOR]: { x: pad, y: h * 0.14, w: cardW, h: cardH },
-      [STATIONS.SCALE]:   { x: w - cardW - pad, y: h * 0.12, w: cardW, h: cardH + 22 },
-      [STATIONS.BADGE]:   { x: w * 0.12, y: h * 0.73, w: cardW, h: h * 0.22 },
-      [STATIONS.RECEIPT]: { x: w * 0.88 - cardW, y: h * 0.73, w: cardW, h: h * 0.22 },
-    };
-    this.hitBoxes2d = boxes;
+    if (showTray) {
+      const trayW = Math.min(86, vaultArea.w - 8);
+      ctx.fillStyle = "#1f2e38";
+      ctx.fillRect(vx - trayW / 2, floorY, trayW, 12);
+      const bundles = [1, 2, 3, 4][this.traySizeTier] || 2;
+      const step = Math.min(18, (trayW - 12) / 4);
+      for (let i = 0; i < bundles; i++) {
+        const x = vx - trayW / 2 + 7 + i * step;
+        ctx.fillStyle = "#16a34a";
+        ctx.fillRect(x, floorY - 11, Math.max(4, step - 3), 11);
+        ctx.fillStyle = "#eab308";
+        ctx.fillRect(x + 4, floorY - 11, 3, 11);
+      }
+    }
+    ctx.restore();
 
     const focus = new Set(c?.focusStations || []);
     const drawPanel = (st, b, title, line1, line2, isGlass = false, isPaper = false) => {
       const isInsp = this.inspected.has(st);
       const isSel = this.selectedStation === st;
       const isFoc = focus.has(st) && !isInsp;
-
       ctx.save();
-      ctx.fillStyle = isPaper ? "#ece9df" : isGlass ? "#0b2228" : "#0b161e";
       ctx.beginPath();
       ctx.roundRect(b.x, b.y, b.w, b.h, 10);
+      ctx.fillStyle = isPaper ? "#ece9df" : isGlass ? "#0b2228" : "#0b161e";
       ctx.fill();
-
+      ctx.save();
+      ctx.clip();
       if (isGlass) {
-        const fillH = Math.max(18, (b.h - 24) * 0.62);
-        ctx.fillStyle = c?.vaultFrozen && isInsp ? "rgba(239,68,68,0.4)" : "rgba(16,185,129,0.38)";
+        const fillH = (b.h - 24) * 0.62;
+        ctx.fillStyle = c?.vaultFrozen && isInsp ? "rgba(239,68,68,0.4)" : "rgba(16,185,129,0.28)";
         ctx.fillRect(b.x + 8, b.y + b.h - fillH - 8, b.w - 16, fillH);
       }
-
+      ctx.restore();
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, 10);
       ctx.strokeStyle = isSel ? "#2ef2a0" : isInsp ? "#10b981" : isFoc ? "#f59e0b" : "#335266";
       ctx.lineWidth = isSel ? 3 : 2;
       ctx.stroke();
 
-      ctx.fillStyle = isPaper ? "#162028" : "#6ee7b7";
-      ctx.font = "700 12px ui-monospace, Menlo, monospace";
-      ctx.fillText(title, b.x + 12, b.y + 22);
-
-      ctx.fillStyle = isPaper ? "#111827" : "#f1f5f9";
-      ctx.font = "700 13px system-ui, sans-serif";
-      ctx.fillText(line1, b.x + 12, b.y + 44);
-
-      ctx.fillStyle = isPaper ? "#475569" : "#94a3b8";
-      ctx.font = "600 12px system-ui, sans-serif";
-      ctx.fillText(line2, b.x + 12, b.y + 64);
+      const large = b.w >= 210 && b.h >= 100;
+      const inset = b.w < 150 ? 9 : 12;
+      const spacing = b.h < 78 ? Math.max(15, (b.h - 12) / 3) : (large ? 25 : 21);
+      const first = b.y + (b.h - spacing * 3) / 2 + spacing * 0.76;
+      const lines = [
+        { text: title, size: large ? 12 : 11, weight: 700, family: "ui-monospace, Menlo, monospace", color: isPaper ? "#162028" : "#6ee7b7" },
+        { text: line1, size: large ? 18 : 13, weight: 700, family: "system-ui, sans-serif", color: isPaper ? "#111827" : "#f1f5f9" },
+        { text: line2, size: large ? 14 : 12, weight: 600, family: "system-ui, sans-serif", color: isPaper ? "#475569" : "#b0bfd0" },
+      ];
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+      lines.forEach((line, i) => {
+        let text = String(line.text ?? "");
+        let size = line.size;
+        ctx.font = line.weight + " " + size + "px " + line.family;
+        const maxW = b.w - inset * 2;
+        while (size > 10 && ctx.measureText(text).width > maxW) {
+          size -= 0.5;
+          ctx.font = line.weight + " " + size + "px " + line.family;
+        }
+        if (ctx.measureText(text).width > maxW) {
+          while (text.length && ctx.measureText(text + "…").width > maxW) text = text.slice(0, -1);
+          text += "…";
+        }
+        ctx.fillStyle = line.color;
+        ctx.fillText(text, b.x + inset, first + spacing * i);
+      });
       ctx.restore();
     };
 
@@ -2697,15 +2778,23 @@ export class VaultRoomStage {
       ctx.fillRect(0, 0, w, h);
     }
 
+
+    const blackoutEl = isRoom ? document.getElementById("blackout-banner") : null;
+    const label = { x: pad, y: compact ? 5 : 12, w: 144, h: 24 };
+    this.labelBox2d = blackoutEl && !blackoutEl.hidden ? null : label;
+    if (this.labelBox2d) {
+    ctx.save();
     ctx.fillStyle = "rgba(8, 16, 22, 0.88)";
     ctx.beginPath();
-    ctx.roundRect(vx - 72, 8, 144, 24, 6);
+    ctx.roundRect(label.x, label.y, label.w, label.h, 6);
     ctx.fill();
     ctx.fillStyle = "#94a3b8";
     ctx.font = "600 12px ui-monospace, Menlo, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("2D VAULT VIEW", vx, 24);
-    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("2D VAULT VIEW", label.x + label.w / 2, label.y + 16);
+    ctx.restore();
+    }
   }
 }
 
