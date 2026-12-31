@@ -327,3 +327,31 @@ test("multi-instruction transaction with two logged amounts reconciles net delta
   assert.equal(res.caseData.invariants.logDeltaMatched, true);
   assert.equal(res.caseData.expectedVerdict, "normal");
 });
+
+test("published mainnet feed passes validation and malformed feeds are rejected", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { isUsableFeed } = await import("../src/live-feed.js");
+  const feed = JSON.parse(await readFile(new URL("../data/live-cases.json", import.meta.url), "utf8"));
+  assert.equal(isUsableFeed(feed, feed.vault), true);
+  assert.equal(isUsableFeed(null), false);
+  assert.equal(isUsableFeed({ ...feed, vault: "different" }, feed.vault), false);
+  const broken = structuredClone(feed);
+  broken.cases[0].deltaMicro = "not a number";
+  assert.equal(isUsableFeed(broken), false);
+  const duplicate = structuredClone(feed);
+  duplicate.cases.push(duplicate.cases[0]);
+  assert.equal(isUsableFeed(duplicate), false);
+});
+
+test("every published case continues the vault balance exactly", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const feed = JSON.parse(await readFile(new URL("../data/live-cases.json", import.meta.url), "utf8"));
+  for (let i = 0; i < feed.cases.length; i++) {
+    const c = feed.cases[i];
+    assert.equal(BigInt(c.beforeMicro) + BigInt(c.deltaMicro), BigInt(c.afterMicro));
+    if (i > 0) {
+      assert.equal(c.prevBalanceMicro, feed.cases[i - 1].afterMicro);
+      assert.ok(c.slot >= feed.cases[i - 1].slot);
+    }
+  }
+});
