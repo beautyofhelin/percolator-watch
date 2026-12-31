@@ -3,7 +3,7 @@
   "cluster": "mainnet-beta",
   "round": 17,
   "vault": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
-  "checkedAtUtc": "2026-12-31T15:10:48.637Z",
+  "checkedAtUtc": "2026-12-31T16:01:32.934Z",
   "rpcSource": "https://api.mainnet-beta.solana.com",
   "snapshotAnchor": {
     "capturedAtUtc": "2026-12-30T21:38:40Z",
@@ -14,7 +14,7 @@
     "balanceUsd": "8959.984309",
     "eventCount": 317
   },
-  "liveSlot": 488238774,
+  "liveSlot": 488252856,
   "liveBalanceMicro": "8960049912",
   "liveBalanceUsd": "8960.049912",
   "netDeltaSinceSnapshotMicro": "65603",
@@ -75,10 +75,24 @@
       "expectedVerdict": "normal",
       "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($0.937494).",
       "leanSpec": {
-        "title": "Exit & No-Stuck-Funds",
-        "summary": "Core proves traders can withdraw their free collateral (including closing a portfolio) whenever the vault is not frozen.",
-        "file": "Percolator/Core/Audit/Exit.lean",
-        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Exit.lean"
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
       },
       "explorerUrl": "https://explorer.solana.com/tx/5o9PWkVy2DNtJAQa4vztjMfxJTeoCEaGHvPdJsGC7r6wS5S6MhmGyvPcmdwDFVyMbTFs6LSKszctkWFK66MJtGtQ",
       "solscanUrl": "https://solscan.io/tx/5o9PWkVy2DNtJAQa4vztjMfxJTeoCEaGHvPdJsGC7r6wS5S6MhmGyvPcmdwDFVyMbTFs6LSKszctkWFK66MJtGtQ"
@@ -127,10 +141,18 @@
       "expectedVerdict": "normal",
       "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.550000).",
       "leanSpec": {
-        "title": "Core Headline & Conservation",
-        "summary": "Core proves collateral deposits credit the matching portfolio without draining other traders or shared pools.",
-        "file": "Percolator/Core/Audit/Headline.lean",
-        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Headline.lean"
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
       },
       "explorerUrl": "https://explorer.solana.com/tx/2PT69K3vWs3onMPDytikz9R8VTZcBnHHvc5nsF44UtMhki8z8kfMBZmJY3GNS91mggjdrfGNDvNnFUzW4Y2EZtmp",
       "solscanUrl": "https://solscan.io/tx/2PT69K3vWs3onMPDytikz9R8VTZcBnHHvc5nsF44UtMhki8z8kfMBZmJY3GNS91mggjdrfGNDvNnFUzW4Y2EZtmp"
@@ -179,10 +201,18 @@
       "expectedVerdict": "normal",
       "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.453097).",
       "leanSpec": {
-        "title": "Core Headline & Conservation",
-        "summary": "Core proves collateral deposits credit the matching portfolio without draining other traders or shared pools.",
-        "file": "Percolator/Core/Audit/Headline.lean",
-        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Headline.lean"
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
       },
       "explorerUrl": "https://explorer.solana.com/tx/5rwGdood5iCCsH58btbgNpugLmX5Mybg8qnWZQcgjmsqFydScvpcVxNhcUkBq95zDNafqMkR2YuuRvDojGz91rUZ",
       "solscanUrl": "https://solscan.io/tx/5rwGdood5iCCsH58btbgNpugLmX5Mybg8qnWZQcgjmsqFydScvpcVxNhcUkBq95zDNafqMkR2YuuRvDojGz91rUZ"
@@ -231,10 +261,24 @@
       "expectedVerdict": "normal",
       "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($0.100000).",
       "leanSpec": {
-        "title": "Exit & No-Stuck-Funds",
-        "summary": "Core proves traders can withdraw their free collateral (including closing a portfolio) whenever the vault is not frozen.",
-        "file": "Percolator/Core/Audit/Exit.lean",
-        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Exit.lean"
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
       },
       "explorerUrl": "https://explorer.solana.com/tx/5VCKYm2cwnc7RUkoKMnuwcCYQK2QNaB6N9HNe5MDeasm2VXYoPoxiguEetmcdeHtBApBgySth33VC71SKdBN3DRG",
       "solscanUrl": "https://solscan.io/tx/5VCKYm2cwnc7RUkoKMnuwcCYQK2QNaB6N9HNe5MDeasm2VXYoPoxiguEetmcdeHtBApBgySth33VC71SKdBN3DRG"
@@ -283,10 +327,18 @@
       "expectedVerdict": "normal",
       "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.100000).",
       "leanSpec": {
-        "title": "Core Headline & Conservation",
-        "summary": "Core proves collateral deposits credit the matching portfolio without draining other traders or shared pools.",
-        "file": "Percolator/Core/Audit/Headline.lean",
-        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Headline.lean"
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
       },
       "explorerUrl": "https://explorer.solana.com/tx/4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc",
       "solscanUrl": "https://solscan.io/tx/4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc"

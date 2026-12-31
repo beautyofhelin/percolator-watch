@@ -90,7 +90,10 @@ test("real mainnet withdraw-and-close fixture (5o9PWkVy2D...) classifies as norm
   assert.equal(res.caseData.expectedVerdict, "normal");
   assert.ok(res.caseData.explorerUrl.includes("explorer.solana.com/tx/5o9PWkVy2D"));
   assert.ok(res.caseData.solscanUrl.includes("solscan.io/tx/5o9PWkVy2D"));
-  assert.ok(res.caseData.leanSpec.url.includes("54c7ebe/Percolator/Core/Audit/Exit.lean"));
+  assert.ok(res.caseData.leanSpec.url.includes("54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"));
+  assert.equal(res.caseData.leanSpec.theorems.length, 2);
+  assert.equal(res.caseData.leanSpec.theorems[0].name, "WithdrawCollateral.LeavesTheInitialMargin");
+  assert.ok(res.caseData.leanSpec.theorems[1].url.includes("Never.lean#L94"));
 });
 
 test("real mainnet collateral deposit fixture (2PT69K3vWs...) classifies as normal deposit", () => {
@@ -250,11 +253,77 @@ test("trimLiveCases keeps feed bounded and shouldWriteFeed avoids unnecessary ch
   };
   assert.equal(shouldWriteFeed(base, { ...base, checkedAtUtc: "2026-12-31T16:00:00Z" }, now), false);
   assert.equal(shouldWriteFeed(base, { ...base, liveBalanceMicro: "200" }, now), true);
-  assert.equal(shouldWriteFeed({ ...base, checkedAtUtc: "2026-12-31T15:00:00Z" }, { ...base, checkedAtUtc: "2026-12-31T16:00:00Z" }, now), true);
+  // 1 hour later is still within 6-hour heartbeat window -> no commit churn
+  assert.equal(shouldWriteFeed({ ...base, checkedAtUtc: "2026-12-31T15:00:00Z" }, { ...base, checkedAtUtc: "2026-12-31T16:00:00Z" }, now), false);
+  // 7 hours later crosses 6-hour heartbeat window -> writes fresh heartbeat
+  assert.equal(shouldWriteFeed({ ...base, checkedAtUtc: "2026-12-31T09:00:00Z" }, { ...base, checkedAtUtc: "2026-12-31T16:00:00Z" }, now), true);
 });
 
 test("formatters preserve exact 6 decimal micro-USDC precision", () => {
   assert.equal(fmtMicroUsd("8960049912"), "8960.049912");
   assert.equal(fmtSignedUsd("65603"), "+0.065603");
   assert.equal(fmtSignedUsd("-937494"), "-0.937494");
+});
+
+test("Solana v0 transaction with vault in loadedAddresses (ALT) resolves balances accurately", () => {
+  const sig = "V0AltTx1111111111111111111111111111111111111";
+  const tx = {
+    slot: 488030000,
+    blockTime: 1798682000,
+    transaction: {
+      signatures: [sig],
+      message: {
+        accountKeys: [{ pubkey: "Signer1111111111111111111111111111111111111" }],
+        instructions: [{ programId: CORE_ADDR }],
+      },
+    },
+    meta: {
+      err: null,
+      loadedAddresses: { writable: [VAULT], readonly: [] },
+      preTokenBalances: [{ accountIndex: 1, uiTokenAmount: { amount: "8959596815" } }],
+      postTokenBalances: [{ accountIndex: 1, uiTokenAmount: { amount: "8959696815" } }],
+      innerInstructions: [],
+      logMessages: ["Program log: 0x6, 0x186a0, 0x0, 0x0, 0x0"],
+    },
+  };
+  const res = classifyLiveTransaction(tx, { signature: sig, slot: 488030000, blockTime: 1798682000 }, {
+    vault: VAULT,
+    progByAddr,
+    acctByAddr,
+    prevBalanceMicro: "8959596815",
+    prevBlockTime: 1798681000,
+    prevSlot: 488020000,
+    caseNumber: 4,
+  });
+  assert.equal(res.status, "ok");
+  assert.equal(res.caseData.deltaMicro, "100000");
+  assert.equal(res.caseData.expectedVerdict, "normal");
+  assert.ok(res.caseData.leanSpec.url.includes("PayIn.lean#L110"));
+});
+
+test("multi-instruction transaction with two logged amounts reconciles net delta", () => {
+  const { sigInfo, tx } = makeRealTxFixture({
+    sig: "MultiIx1111111111111111111111111111111111111",
+    slot: 488031000,
+    blockTime: 1798682500,
+    pre: "8959596815",
+    post: "8959846815", // +250,000 net (+300,000 deposit, -50,000 withdraw)
+    programAddr: CORE_ADDR,
+    logMessages: [
+      "Program log: 0x6, 0x493e0, 0x0, 0x0, 0x0",
+      "Program log: 0x7, 0xc350, 0x0, 0x0, 0x0",
+    ],
+  });
+  const res = classifyLiveTransaction(tx, sigInfo, {
+    vault: VAULT,
+    progByAddr,
+    acctByAddr,
+    prevBalanceMicro: "8959596815",
+    prevBlockTime: 1798682000,
+    prevSlot: 488030000,
+    caseNumber: 5,
+  });
+  assert.equal(res.status, "ok");
+  assert.equal(res.caseData.invariants.logDeltaMatched, true);
+  assert.equal(res.caseData.expectedVerdict, "normal");
 });

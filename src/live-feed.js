@@ -2,8 +2,8 @@
 // Works in both Node (scripts/live-cases.mjs, tests) and the browser (src/live-cases-ui.js).
 
 export const MAX_LIVE_CASES = 100;
-export const FEED_STALE_MS = 90 * 60 * 1000; // 90 min (6 missed 15-min runs)
-export const FEED_HEARTBEAT_MS = 30 * 60 * 1000; // refresh checkedAtUtc at most every 30 min when idle
+export const FEED_STALE_MS = 12 * 60 * 60 * 1000; // 12 hours (2 missed 6-hour heartbeats)
+export const FEED_HEARTBEAT_MS = 6 * 60 * 60 * 1000; // refresh checkedAtUtc at most every 6 hours when idle
 export const LEAN_COMMIT = "54c7ebe";
 export const LEAN_BASE = `https://github.com/aeyakovenko/percolator-lean/blob/${LEAN_COMMIT}`;
 
@@ -104,10 +104,14 @@ export function classifyPercolatorMove(percolatorIds, logTags, deltaMicro) {
  * "Program log: 0x6, 0x86470, 0x0, 0x0, 0x0"
  * Returns { logTags, parsedLogs, loggedAmountMicro, loggedAmountTag }
  */
+const INFLOW_LOG_TAGS = new Set(["0x6", "0x34"]);
+const OUTFLOW_LOG_TAGS = new Set(["0x7", "0x35", "0x29"]);
+
 export function parseProgramLogs(logMessages = []) {
   const programLogs = (logMessages || []).filter((l) => typeof l === "string" && l.startsWith("Program log:"));
   const logTags = [];
   const parsedLogs = [];
+  const amountLogs = [];
   let loggedAmountMicro = null;
   let loggedAmountTag = null;
 
@@ -120,10 +124,14 @@ export function parseProgramLogs(logMessages = []) {
       logTags.push(normTag);
       const hexArgs = parts.slice(1).filter((p) => /^0x[0-9a-f]+$/i.test(p));
       parsedLogs.push({ tag: normTag, raw: body, args: hexArgs });
-      if (AMOUNT_LOG_TAGS.has(normTag) && hexArgs.length >= 1 && loggedAmountMicro === null) {
+      if (AMOUNT_LOG_TAGS.has(normTag) && hexArgs.length >= 1) {
         try {
-          loggedAmountMicro = BigInt(hexArgs[0]).toString();
-          loggedAmountTag = normTag;
+          const amt = BigInt(hexArgs[0]).toString();
+          amountLogs.push({ tag: normTag, amountMicro: amt });
+          if (loggedAmountMicro === null) {
+            loggedAmountMicro = amt;
+            loggedAmountTag = normTag;
+          }
         } catch {
           // ignore unparseable hex
         }
@@ -131,48 +139,87 @@ export function parseProgramLogs(logMessages = []) {
     }
   }
 
-  return { logTags, parsedLogs, loggedAmountMicro, loggedAmountTag };
+  return { logTags, parsedLogs, amountLogs, loggedAmountMicro, loggedAmountTag };
+}
+
+function makeTheorem(name, file, line) {
+  return {
+    name,
+    file,
+    line,
+    url: `${LEAN_BASE}/${file}#L${line}`,
+  };
 }
 
 export function leanSpecForKind(kind) {
   switch (kind) {
-    case "deposit":
+    case "deposit": {
+      const theorems = [makeTheorem("PayIn.TokensArrive", "Percolator/Core/Audit/PayIn.lean", 110)];
       return {
-        title: "Core Headline & Conservation",
-        summary: "Core proves collateral deposits credit the matching portfolio without draining other traders or shared pools.",
-        file: "Percolator/Core/Audit/Headline.lean",
-        url: `${LEAN_BASE}/Percolator/Core/Audit/Headline.lean`,
+        title: "Deposit Arrival & Conservation",
+        summary: "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        file: `${theorems[0].file}#L${theorems[0].line}`,
+        url: theorems[0].url,
+        theorems,
       };
-    case "withdraw":
+    }
+    case "withdraw": {
+      const theorems = [
+        makeTheorem("WithdrawCollateral.LeavesTheInitialMargin", "Percolator/Core/Audit/WithdrawCollateral.lean", 123),
+        makeTheorem("Never.OnlyMeTakesOutAndNamesAMatcher", "Percolator/Core/Audit/Never.lean", 94),
+      ];
       return {
-        title: "Exit & No-Stuck-Funds",
-        summary: "Core proves traders can withdraw their free collateral (including closing a portfolio) whenever the vault is not frozen.",
-        file: "Percolator/Core/Audit/Exit.lean",
-        url: `${LEAN_BASE}/Percolator/Core/Audit/Exit.lean`,
+        title: "Signer-Only Withdrawal & Initial Margin",
+        summary: "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        file: `${theorems[0].file}#L${theorems[0].line}`,
+        url: theorems[0].url,
+        theorems,
       };
-    case "pool-deposit":
+    }
+    case "pool-deposit": {
+      const theorems = [makeTheorem("PayIn.TokensArrive", "Percolator/Core/Audit/PayIn.lean", 110)];
+      return {
+        title: "Pool Deposit Arrival",
+        summary: "Deposited insurance or buffer USDC arrives in the vault account under pool share accounting.",
+        file: `${theorems[0].file}#L${theorems[0].line}`,
+        url: theorems[0].url,
+        theorems,
+      };
+    }
     case "pool-withdraw":
-    case "pool-other":
+    case "pool-other": {
+      const theorems = [
+        makeTheorem("PotPayout.Promises", "Percolator/Core/Audit/PotPayout.lean", 116),
+        makeTheorem("Never.VaultFallsOnlyForSigners", "Percolator/Core/Audit/Never.lean", 37),
+      ];
       return {
-        title: "Insurance & Buffer Pool Rules",
-        summary: "The insurance program proves share accounting and pool boundaries for insurance and buffer USDC.",
-        file: "Percolator/Insurance/Audit/InsuranceAll.lean",
-        url: `${LEAN_BASE}/Percolator/Insurance/Audit/InsuranceAll.lean`,
+        title: "Signer-Only Pool Payouts",
+        summary: "Pool payouts leave the vault only for the pool key holder and reconcile to the market pot record.",
+        file: `${theorems[0].file}#L${theorems[0].line}`,
+        url: theorems[0].url,
+        theorems,
       };
-    case "reward-auction":
+    }
+    case "reward-auction": {
+      const theorems = [makeTheorem("EveryBidderPaid.EveryBidderIsPaid", "Percolator/Reward/Audit/EveryBidderPaid.lean", 145)];
       return {
         title: "Reward Auction Payouts",
-        summary: "The reward program proves every bidder is paid under the auction rules (assuming nobody holds the incinerator key).",
-        file: "Percolator/Reward/Audit/EveryBidderPaid.lean",
-        url: `${LEAN_BASE}/Percolator/Reward/Audit/EveryBidderPaid.lean`,
+        summary: "The reward program proves every reward auction bidder is paid under the auction rules.",
+        file: `${theorems[0].file}#L${theorems[0].line}`,
+        url: theorems[0].url,
+        theorems,
       };
-    default:
+    }
+    default: {
+      const theorems = [makeTheorem("Never.RecordsFollowTheVault", "Percolator/Core/Audit/Never.lean", 115)];
       return {
-        title: "Core Never-Happen List & Audit Scope",
+        title: "Records Follow the Vault",
         summary: "Public logs did not match a standard Percolator transfer tag; inspect the raw transaction on Solana Explorer.",
-        file: "Percolator/Core/Audit/Never.lean",
-        url: `${LEAN_BASE}/Percolator/Core/Audit/Never.lean`,
+        file: `${theorems[0].file}#L${theorems[0].line}`,
+        url: theorems[0].url,
+        theorems,
       };
+    }
   }
 }
 
@@ -197,7 +244,10 @@ export function classifyLiveTransaction(tx, sigInfo, ctx) {
     return { status: "failed", signature: sigInfo?.signature || null, slot: sigInfo?.slot ?? tx.slot ?? null };
   }
 
-  const keys = (tx.transaction.message.accountKeys || []).map((k) => (typeof k === "string" ? k : k.pubkey));
+  const staticKeys = (tx.transaction.message.accountKeys || []).map((k) => (typeof k === "string" ? k : k.pubkey));
+  const loadedWritable = (tx.meta.loadedAddresses?.writable || []).map((k) => (typeof k === "string" ? k : k.pubkey));
+  const loadedReadonly = (tx.meta.loadedAddresses?.readonly || []).map((k) => (typeof k === "string" ? k : k.pubkey));
+  const keys = [...staticKeys, ...loadedWritable, ...loadedReadonly];
   const vaultIdx = keys.indexOf(vault);
   const preObj = (tx.meta.preTokenBalances || []).find((b) => b.accountIndex === vaultIdx);
   const postObj = (tx.meta.postTokenBalances || []).find((b) => b.accountIndex === vaultIdx);
@@ -233,7 +283,7 @@ export function classifyLiveTransaction(tx, sigInfo, ctx) {
   const unknownPrograms = [...progIds].filter((id) => !progByAddr.has(id) && !KNOWN_SYSTEM_PROGRAMS.has(id));
   const knownAccounts = keys.filter((k) => acctByAddr.has(k)).map((k) => acctByAddr.get(k).id);
 
-  const { logTags, loggedAmountMicro, loggedAmountTag } = parseProgramLogs(tx.meta.logMessages || []);
+  const { logTags, amountLogs, loggedAmountMicro, loggedAmountTag } = parseProgramLogs(tx.meta.logMessages || []);
   const classified = classifyPercolatorMove(
     percolatorProgs.map((p) => p.id),
     logTags,
@@ -265,8 +315,30 @@ export function classifyLiveTransaction(tx, sigInfo, ctx) {
 
   const absDelta = delta < 0n ? -delta : delta;
   let logDeltaMatched = null; // null = not logged / cannot check
-  if (loggedAmountMicro !== null) {
-    logDeltaMatched = BigInt(loggedAmountMicro) === absDelta;
+  let effectiveLoggedMicro = loggedAmountMicro;
+  let effectiveLoggedTag = loggedAmountTag;
+  if (amountLogs.length === 1) {
+    logDeltaMatched = BigInt(amountLogs[0].amountMicro) === absDelta;
+  } else if (amountLogs.length > 1) {
+    let signedNet = 0n;
+    let unsignedSum = 0n;
+    for (const entry of amountLogs) {
+      const a = BigInt(entry.amountMicro);
+      unsignedSum += a;
+      if (INFLOW_LOG_TAGS.has(entry.tag)) signedNet += a;
+      else if (OUTFLOW_LOG_TAGS.has(entry.tag)) signedNet -= a;
+    }
+    if (signedNet === delta) {
+      logDeltaMatched = true;
+      effectiveLoggedMicro = absDelta.toString();
+      effectiveLoggedTag = amountLogs.map((e) => e.tag).join("+");
+    } else if (unsignedSum === absDelta) {
+      logDeltaMatched = true;
+      effectiveLoggedMicro = unsignedSum.toString();
+      effectiveLoggedTag = amountLogs.map((e) => e.tag).join("+");
+    } else {
+      logDeltaMatched = false;
+    }
   }
 
   let expectedVerdict = "normal";
@@ -327,8 +399,8 @@ export function classifyLiveTransaction(tx, sigInfo, ctx) {
       unknownPrograms,
       knownAccounts,
       logTags,
-      loggedAmountTag,
-      loggedAmountMicro,
+      loggedAmountTag: effectiveLoggedTag,
+      loggedAmountMicro: effectiveLoggedMicro,
       invariants: {
         chainContinuous,
         chainGapMicro,

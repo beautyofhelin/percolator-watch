@@ -216,14 +216,16 @@ export function initLiveCases({
     }
 
     const points = [
-      { label: "Snapshot", micro: Number(anchor.balanceMicro), sig: null, caseNumber: 0 },
+      { label: "Snapshot #317", micro: Number(anchor.balanceMicro), sig: null, caseNumber: 0, afterUsd: anchor.balanceUsd, deltaUsd: null, direction: null },
       ...chrono.map((c) => ({
         label: `Case #${c.caseNumber}`,
         micro: Number(c.afterMicro),
         sig: c.signature,
         caseNumber: c.caseNumber,
+        afterUsd: c.afterUsd,
         deltaUsd: c.deltaUsd,
         direction: c.direction,
+        type: c.type,
       })),
     ];
 
@@ -232,69 +234,94 @@ export function initLiveCases({
     const maxV = Math.max(...vals);
     const span = Math.max(1, maxV - minV);
 
-    const W = 560;
-    const H = 56;
-    const padX = 24;
-    const padY = 12;
+    const W = 1000;
+    const H = 100;
+    const padXPct = 4;
+    const padYPct = 18;
     const coords = points.map((p, i) => {
-      const x = points.length === 1 ? W / 2 : padX + (i / (points.length - 1)) * (W - padX * 2);
-      const y = padY + (1 - (p.micro - minV) / span) * (H - padY * 2);
-      return { ...p, x, y };
+      const xPct = points.length === 1 ? 50 : padXPct + (i / (points.length - 1)) * (100 - padXPct * 2);
+      const yPct = padYPct + (1 - (p.micro - minV) / span) * (100 - padYPct * 2);
+      return {
+        ...p,
+        xPct,
+        yPct,
+        x: (xPct / 100) * W,
+        y: (yPct / 100) * H,
+      };
     });
 
     const selected = getSelectedCase();
     const polyPts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
-    const areaPts = `${coords[0].x.toFixed(1)},${H - 2} ${polyPts} ${coords[coords.length - 1].x.toFixed(1)},${H - 2}`;
+    const areaPts = `${coords[0].x.toFixed(1)},${H} ${polyPts} ${coords[coords.length - 1].x.toFixed(1)},${H}`;
+
+    const formatReadout = (pt) => {
+      if (!pt) return "";
+      if (!pt.sig) return `Snapshot anchor · ${fmtUsdGrouped(pt.afterUsd)} USDC`;
+      return `${pt.label} · ${fmtUsdGrouped(pt.deltaUsd)} → ${fmtUsdGrouped(pt.afterUsd)}`;
+    };
+    const activePt = coords.find((pt) => selected && pt.sig === selected.signature) || coords[coords.length - 1];
 
     const ordered = getOrderedCases();
-    const nodesHtml = coords.map((pt) => {
+    const nodesHtml = coords.map((pt, idx) => {
+      const posStyle = `left:${pt.xPct.toFixed(2)}%;top:${pt.yPct.toFixed(2)}%`;
       if (!pt.sig) {
-        return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4" class="lc-sp-anchor"><title>Snapshot anchor: ${esc(fmtUsdGrouped(anchor.balanceUsd))}</title></circle>`;
+        return `<span class="lc-sp-anchor-dot" style="${posStyle}" title="Snapshot anchor: ${esc(fmtUsdGrouped(anchor.balanceUsd))}" aria-hidden="true"></span>`;
       }
-      const isSelected = selected && selected.signature === pt.sig;
+      const isSelected = Boolean(selected && selected.signature === pt.sig);
       const isJudged = Boolean(state.judgments[pt.sig]);
       const cls = [
-        "lc-sp-node",
-        isSelected ? "is-selected" : "",
+        "lc-sp-dot",
+        pt.direction === "out" ? "is-out" : "is-in",
         isJudged ? "is-judged" : "is-unjudged",
+        isSelected ? "is-selected" : "",
       ].filter(Boolean).join(" ");
-      const r = isSelected ? 6 : 4.5;
-      return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${r}" class="${cls}" data-sig="${esc(pt.sig)}" tabindex="0" role="button" aria-label="Select ${esc(pt.label)} (${esc(pt.deltaUsd)} USDC)"><title>${esc(pt.label)}: ${esc(fmtUsdGrouped(pt.deltaUsd))} USDC</title></circle>`;
+      return `<button type="button" class="${cls}" style="${posStyle}" data-sig="${esc(pt.sig)}" data-pt-idx="${idx}" aria-pressed="${isSelected ? "true" : "false"}" aria-label="Select ${esc(pt.label)} (${esc(fmtUsdGrouped(pt.deltaUsd))} USDC, balance ${esc(fmtUsdGrouped(pt.afterUsd))})" title="${esc(pt.label)}: ${esc(fmtUsdGrouped(pt.deltaUsd))} USDC → ${esc(fmtUsdGrouped(pt.afterUsd))}"></button>`;
     }).join("");
 
     wrap.hidden = false;
     wrap.innerHTML = `
       <div class="lc-sp-label">
-        <span class="mono lc-sp-title">Post-snapshot vault trajectory</span>
+        <div class="lc-sp-left">
+          <span class="mono lc-sp-title">Post-snapshot vault trajectory</span>
+          <span class="mono lc-sp-readout" id="lc-sp-readout">${esc(formatReadout(activePt))}</span>
+        </div>
         <span class="mono lc-sp-range">Min ${esc(fmtUsdGrouped(fmtMicroUsd(minV)))} · Max ${esc(fmtUsdGrouped(fmtMicroUsd(maxV)))}</span>
       </div>
-      <svg class="lc-sp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Interactive vault balance chart across post-snapshot mainnet cases">
-        <defs>
-          <linearGradient id="lcSpGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#2ef2a0" stop-opacity="0.28"/>
-            <stop offset="100%" stop-color="#2ef2a0" stop-opacity="0.0"/>
-          </linearGradient>
-        </defs>
-        <polygon points="${areaPts}" fill="url(#lcSpGrad)"></polygon>
-        <polyline points="${polyPts}" fill="none" stroke="#2ef2a0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
-        ${nodesHtml}
-      </svg>
+      <div class="lc-sp-stage" role="group" aria-label="Interactive vault balance chart across post-snapshot mainnet cases">
+        <svg class="lc-sp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="lcSpGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2ef2a0" stop-opacity="0.24"/>
+              <stop offset="100%" stop-color="#2ef2a0" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="${padYPct}" x2="${W}" y2="${padYPct}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 6" vector-effect="non-scaling-stroke" />
+          <line x1="0" y1="${100 - padYPct}" x2="${W}" y2="${100 - padYPct}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="4 6" vector-effect="non-scaling-stroke" />
+          <polygon points="${areaPts}" fill="url(#lcSpGrad)" />
+          <polyline points="${polyPts}" fill="none" stroke="#2ef2a0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        </svg>
+        <div class="lc-sp-nodes">${nodesHtml}</div>
+      </div>
     `;
 
-    wrap.querySelectorAll(".lc-sp-node").forEach((node) => {
-      const jump = () => {
-        const sig = node.getAttribute("data-sig");
-        const idx = ordered.findIndex((item) => item.signature === sig);
-        if (idx !== -1) {
+    const readoutEl = $("lc-sp-readout");
+    wrap.querySelectorAll(".lc-sp-dot").forEach((node) => {
+      const idx = Number(node.dataset.ptIdx);
+      const pt = coords[idx];
+      const preview = () => { if (readoutEl && pt) readoutEl.textContent = formatReadout(pt); };
+      const restore = () => { if (readoutEl) readoutEl.textContent = formatReadout(activePt); };
+      node.addEventListener("mouseenter", preview);
+      node.addEventListener("focus", preview);
+      node.addEventListener("mouseleave", restore);
+      node.addEventListener("blur", restore);
+      node.addEventListener("click", () => {
+        const targetIdx = ordered.findIndex((c) => c.signature === node.dataset.sig);
+        if (targetIdx !== -1) {
           if (sound) sound.playTick();
-          state.selectedIdx = idx;
+          state.selectedIdx = targetIdx;
           state.activeTab = "receipt";
           render();
         }
-      };
-      node.addEventListener("click", jump);
-      node.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jump(); }
       });
     });
   }
@@ -430,13 +457,21 @@ export function initLiveCases({
     }
 
     const spec = c.leanSpec || {};
+    const theorems = Array.isArray(spec.theorems) && spec.theorems.length
+      ? spec.theorems
+      : [{ name: spec.title || "Lean spec", file: spec.file || "AUDIT.md", line: null, url: spec.url || "#" }];
+    const theoremsHtml = theorems.map((th) => {
+      const shortFile = String(th.file || "").split("/").pop();
+      const loc = th.line ? `${shortFile}#L${th.line}` : shortFile;
+      return `<a class="lc-theorem-chip mono" href="${esc(th.url)}" target="_blank" rel="noopener"><strong>${esc(th.name)}</strong> <span class="lc-dim">${esc(loc)}</span> ↗</a>`;
+    }).join("");
     panel.innerHTML = `
       <div class="lc-ev-grid">
         <div class="lc-ev-kv lc-ev-wide">
-          <span class="lc-ev-k">Relevant Percolator Lean 4 spec (pinned commit 54c7ebe)</span>
+          <span class="lc-ev-k">Pinned Percolator Lean 4 theorem lines (commit 54c7ebe)</span>
           <strong class="lc-ev-v">${esc(spec.title || "Percolator Lean Spec")}</strong>
           <p class="lc-ev-body">${esc(spec.summary || "")}</p>
-          <a class="addr mono" href="${esc(spec.url || "#")}" target="_blank" rel="noopener">${esc(spec.file || "AUDIT.md")} ↗</a>
+          <div class="lc-theorem-list">${theoremsHtml}</div>
         </div>
         <div class="lc-ev-kv lc-ev-wide">
           <span class="lc-ev-k">What public on-chain data proves vs. does not prove</span>
@@ -497,7 +532,14 @@ export function initLiveCases({
       <div class="lc-proof-bar">
         <a class="btn btn-chip" href="${esc(c.explorerUrl)}" target="_blank" rel="noopener">Solana Explorer ↗</a>
         <a class="btn btn-chip" href="${esc(c.solscanUrl)}" target="_blank" rel="noopener">Solscan ↗</a>
-        <a class="btn btn-chip" href="${esc(c.leanSpec?.url || "#")}" target="_blank" rel="noopener">Lean spec (54c7ebe) ↗</a>
+        ${(Array.isArray(c.leanSpec?.theorems) && c.leanSpec.theorems.length
+          ? c.leanSpec.theorems
+          : [{ name: "Lean spec", file: c.leanSpec?.file || "", line: null, url: c.leanSpec?.url || "#" }]
+        ).map((th) => {
+          const shortFile = String(th.file || "").split("/").pop();
+          const label = th.line ? `${th.name} (${shortFile}#L${th.line})` : th.name;
+          return `<a class="btn btn-chip" href="${esc(th.url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
+        }).join("")}
         <button class="btn btn-chip" type="button" id="lc-copy-sig-btn">Copy signature</button>
         ${nextUnjudgedIdx !== -1
           ? `<button class="btn btn-primary btn-chip" type="button" id="lc-next-unjudged-btn">Next unjudged case → <kbd>Enter</kbd></button>`

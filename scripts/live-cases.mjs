@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import {
   MAX_LIVE_CASES,
   classifyLiveTransaction,
+  leanSpecForKind,
   fmtMicroUsd,
   fmtSignedUsd,
   trimLiveCases,
@@ -89,6 +90,7 @@ async function fetchSignaturesSince(vault, untilSig) {
 
 async function main() {
   const forceWrite = process.argv.includes("--force");
+  const rebuild = process.argv.includes("--rebuild");
   const round = JSON.parse(await readFile(new URL("round.json", DATA_DIR), "utf8"));
   const history = JSON.parse(await readFile(new URL("history.json", DATA_DIR), "utf8"));
   const vault = round.vault;
@@ -107,7 +109,7 @@ async function main() {
   ]);
 
   let existingFeed = null;
-  if (existsSync(FEED_URL)) {
+  if (!rebuild && existsSync(FEED_URL)) {
     try {
       const parsed = JSON.parse(await readFile(FEED_URL, "utf8"));
       if (parsed && parsed.snapshotAnchor?.signature === anchorSig && Array.isArray(parsed.cases)) {
@@ -119,7 +121,7 @@ async function main() {
   }
 
   // Determine incremental anchor
-  const existingCases = existingFeed ? existingFeed.cases.slice() : [];
+  const existingCases = existingFeed ? existingFeed.cases.map((c) => ({ ...c, leanSpec: leanSpecForKind(c.kind) })) : [];
   const lastKnownSig = existingFeed?.lastScannedSignature || (existingCases.length ? existingCases[existingCases.length - 1].signature : anchorSig);
   let prevBalanceMicro = existingCases.length ? existingCases[existingCases.length - 1].afterMicro : anchorBalMicro;
   let prevBlockTime = existingCases.length ? existingCases[existingCases.length - 1].blockTime : anchorBlockTime;

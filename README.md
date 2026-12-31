@@ -12,6 +12,16 @@ Read-only live tracker and interactive 3D **Night Guard** vault room for Percola
   - Changed training drills are clearly marked after each call and never attach real signatures, real addresses, or real company/protocol names.
   - Smart decimal precision ensures every one of the 308 Round 17 movements (and all 317 total movements) adds up visually without rounding confusion.
 
+## Live Vault Cases
+
+Every 15 minutes, a GitHub Action (`.github/workflows/live-cases.yml`) runs `scripts/live-cases.mjs` against public Solana mainnet RPCs (`api.mainnet-beta.solana.com`, falling back to `solana-rpc.publicnode.com`). It checks the Round 17 vault (`5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz`) for new balance-changing transactions since the reconciled snapshot, verifies vault continuity and BPF program logs, pins each move to its exact Lean 4 theorem line at commit `54c7ebe`, and updates `data/live-cases.json` (bounded to the latest 100 cases, committing only when the feed changes).
+
+To refresh the feed locally:
+
+```bash
+npm run live-cases
+```
+
 ## Third-Party Libraries
 
 - `vendor/three.module.min.js` — Three.js (MIT License, see `vendor/THREE-LICENSE.txt`), vendored locally with zero CDN requests.
