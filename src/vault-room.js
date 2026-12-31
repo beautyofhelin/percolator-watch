@@ -280,8 +280,8 @@ function drawPortraitReceipt(ctx, w, h, c, inspected, stampLabel, ratio, detail 
         ctx.fillRect(48, y - 2, W - 96, 4);
       }
       ctx.textAlign = "left";
-      ctx.fillStyle = "#334155";
-      ctx.font = "800 78px system-ui, sans-serif";
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "900 84px system-ui, sans-serif";
       ctx.fillText(label, 64, y + sectionH * 0.20);
       ctx.textAlign = "center";
       ctx.fillStyle = color;
@@ -1587,8 +1587,8 @@ export class VaultRoomStage {
       }
     } else if (this.lightingMode === "sunrise") {
       // Share-worthy sunrise payoff: blazing sun disc in Pane 4, golden shafts, sunlit floor/desk & unclipped stations
-      this.camTargetPos.set(isPortrait ? -0.04 : isLandscapePhone ? 0 : -0.14, isPortrait ? 4.55 : isLandscapePhone ? 2.85 : 2.74, isPortrait ? 6.35 : isLandscapePhone ? 6.45 : 5.82);
-      this.camTargetLook.set(isPortrait ? 0.04 : isLandscapePhone ? 0 : 0.22, isPortrait ? 1.48 : isLandscapePhone ? 1.70 : 2.18, isPortrait ? -0.3 : isLandscapePhone ? -0.58 : -1.75);
+      this.camTargetPos.set(isPortrait ? -0.04 : isLandscapePhone ? 0 : -0.06, isPortrait ? 4.55 : isLandscapePhone ? 2.85 : 2.86, isPortrait ? 6.35 : isLandscapePhone ? 6.45 : 6.46);
+      this.camTargetLook.set(isPortrait ? 0.04 : isLandscapePhone ? 0 : 0.08, isPortrait ? 1.48 : isLandscapePhone ? 1.70 : 1.82, isPortrait ? -0.3 : isLandscapePhone ? -0.58 : -0.95);
     } else if (isLandscapePhone) {
       this.camTargetPos.set(0, 2.85, 6.45);
       this.camTargetLook.set(0, 1.70, -0.58);

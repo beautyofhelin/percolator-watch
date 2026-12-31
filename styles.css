@@ -848,7 +848,7 @@ body.shift-locked { overflow: hidden; }
 }
 
 /* Portrait phone Hero (390x844 & 360x640): put 3D vault room HIGH on first screen, condensed stats below */
-@media (max-width: 720px) {
+@media (max-width: 720px) and (orientation: portrait) {
   .hero-grid { display: flex; flex-direction: column; gap: 8px; }
   .hero-copy { display: contents; }
   .eyebrow-row { order: 1; margin-bottom: 0; }
@@ -889,7 +889,7 @@ body.shift-locked { overflow: hidden; }
   color: var(--muted); font-size: 0.82rem; line-height: 1.4;
 }
 .prize-disclosure strong { color: var(--text); }
-@media (max-width: 720px) {
+@media (max-width: 720px) and (orientation: portrait) {
   .hero-note { display: block; order: 7; font-size: 0.78rem; margin: 2px 0 0; line-height: 1.35; }
 }
 
@@ -1600,4 +1600,88 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
   .guard-console.is-playing .case-feedback .feedback-primary-row > #feedback-explorer .fine {
     white-space: nowrap;
   }
+}
+
+/* Short landscape phones (667x375, 800x390, 844x390): keep full hero + disclaimer above the fold */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 960px) and (max-height: 440px) {
+  .topbar .topbar-inner {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 36px;
+    padding: 3px 12px;
+  }
+  .topbar .brand { flex: 0 0 auto; font-size: 0.85rem; gap: 6px; white-space: nowrap; }
+  .topbar .brand-mark { flex: 0 0 9px; width: 9px; height: 9px; }
+  .topbar .topbar-controls { flex: 0 0 auto; gap: 4px; }
+  .topbar #sound-toggle { padding: 3px 7px; font-size: 0.74rem; min-height: 26px; white-space: nowrap; }
+  .topbar .net { padding: 2px 6px; gap: 4px; font-size: 0.74rem; letter-spacing: 0; white-space: nowrap; }
+  .hero-stage { padding: 6px 0 8px; }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .hero-copy { min-width: 0; }
+  .hero-copy .eyebrow-row { margin-bottom: 3px; gap: 6px; }
+  .hero-copy .eyebrow { font-size: 0.72rem; }
+  .hero-copy .alarm-pill { padding: 1px 6px; font-size: 0.72rem; }
+  .hero-copy h1 { font-size: clamp(1.22rem, 2.3vw, 1.56rem); line-height: 1.08; margin: 0 0 4px; }
+  .hero-copy .lead { font-size: 0.76rem; line-height: 1.24; margin: 0 0 6px; }
+  .hero-copy .hero-balance-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 6px;
+    padding: 5px 8px;
+    margin: 0 0 6px;
+    align-items: center;
+  }
+  .hero-copy .hero-amount { font-size: clamp(1.15rem, 2.2vw, 1.48rem); }
+  .hero-copy .hero-sub { font-size: 0.72rem; line-height: 1.22; }
+  .hero-copy .hero-uptime { padding-left: 8px; gap: 1px; }
+  .hero-copy .elapsed { font-size: 0.74rem; white-space: nowrap; }
+  .hero-copy .status-pill { font-size: 0.7rem; padding: 1px 5px; white-space: nowrap; }
+  .hero-copy .hero-cta { gap: 6px; margin: 0 0 5px; }
+  .hero-copy .hero-cta .btn { padding: 5px 10px; font-size: 0.78rem; min-height: 32px; }
+  .hero-copy .hero-note { display: block; font-size: 0.7rem; line-height: 1.22; margin: 0; }
+  .hero-grid .vault-frame { margin: 0; }
+  .hero-grid .vault-canvas { height: 245px; min-height: 220px; max-height: calc(100dvh - 88px); }
+  .hero-grid .vault-caption { font-size: 0.7rem; padding: 4px 8px; flex-wrap: wrap; gap: 2px 6px; line-height: 1.2; }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 720px) and (max-height: 440px) {
+  .topbar .nav { display: none; }
+  .hero-grid { grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.92fr); gap: 10px; }
+  .hero-copy .eyebrow { font-size: 0.68rem; }
+  .hero-copy h1 { font-size: 1.15rem; margin-bottom: 3px; }
+  .hero-copy .lead { font-size: 0.72rem; line-height: 1.2; margin-bottom: 5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-copy .hero-balance-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding: 5px 8px;
+    margin-bottom: 5px;
+    align-items: center;
+  }
+  .hero-copy .hero-balance-main { min-width: 0; }
+  .hero-copy .metric-label { font-size: 0.62rem; white-space: nowrap; }
+  .hero-copy .hero-amount { font-size: 1.12rem; }
+  .hero-copy .hero-unit { font-size: 0.72rem; }
+  .hero-copy .hero-sub { font-size: 0.68rem; line-height: 1.18; }
+  .hero-copy .hero-uptime {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    padding: 0 0 0 8px;
+    margin: 0;
+  }
+  .hero-copy .elapsed { font-size: 0.72rem; white-space: nowrap; }
+  .hero-copy .status-pill { font-size: 0.64rem; padding: 1px 4px; white-space: nowrap; }
+  .hero-copy .hero-cta { flex-wrap: nowrap; gap: 5px; margin-bottom: 4px; }
+  .hero-copy .hero-cta .btn { padding: 4px 8px; font-size: 0.72rem; min-height: 30px; white-space: nowrap; }
+  .hero-copy .hero-note { font-size: 0.66rem; line-height: 1.18; }
+  .hero-grid .vault-canvas { height: 220px; min-height: 200px; }
 }

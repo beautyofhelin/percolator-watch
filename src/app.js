@@ -1455,6 +1455,33 @@ function bindEvents() {
     downloadCanvasPng(canvas, "percolator-night-guard-shift.png", $("shift-card-note"));
   });
 
+  const copyShareBtn = $("copy-shift-share");
+  if (copyShareBtn) {
+    copyShareBtn.addEventListener("click", () => {
+      if (!state.shift) return;
+      const sh = state.shift;
+      const g = gradeShift(sh);
+      const total = sh.mode === "overtime" ? sh.results.length : sh.cases.length;
+      const modeLabel = sh.mode === "daily"
+        ? "Daily Shift" + (sh.dailyDate ? " (" + sh.dailyDate + ")" : "")
+        : sh.mode === "overtime"
+          ? "Overtime Shift"
+          : "Night Shift";
+      const cells = sh.results.map((r) => (r.correct ? "🟩" : "🟥"));
+      const groups = [];
+      for (let i = 0; i < cells.length; i += 4) groups.push(cells.slice(i, i + 4).join(""));
+      const grid = groups.join(" ");
+      const lines = [
+        `Percolator Watch · ${modeLabel}`,
+        `${g.grade} (${g.badge}) · ${sh.correct}/${total} · ${sh.trust}% trust`,
+        grid,
+        "Live Solana Round 17 vault watch: https://beautyofhelin.github.io/percolator-watch/",
+      ].filter(Boolean);
+      copyText(lines.join("\n"), $("shift-card-note"), "Share text copied");
+      sound.playTick();
+    });
+  }
+
   // Auto-pause on window blur so switching tabs never unfairly drains the timer
   window.addEventListener("blur", () => {
     if (state.shift && !state.shift.finished && state.shift.timedMode && !state.shift.paused && !state.awaitingNext) {
