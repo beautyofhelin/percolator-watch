@@ -131,7 +131,7 @@ test("10,000 simulated shifts: solvable within budget, every station matters, ze
   }
 
   for (const k of CHANGE_KINDS) {
-    assert.ok(kindCounts[k] >= 2500, `Change kind ${k} under-represented: ${kindCounts[k]}`);
+    assert.ok(kindCounts[k] >= 1800, `Change kind ${k} under-represented: ${kindCounts[k]}`);
   }
   for (const s of STATION_LIST) {
     assert.ok(stationNeeded[s] >= 25000, `Station ${s} under-used: ${stationNeeded[s]}`);
@@ -283,4 +283,22 @@ test("Single-clue, rushed, fixed-answer, and fixed-pair strategies cannot win re
   assert.equal(fixedU.winRate, 0);
   assert.ok(pairRB.winRate < 0.20, `fixed-pair:receipt+badge too high: ${pairRB.winRate}`);
   assert.ok(pairRS.winRate < 0.20, `fixed-pair:receipt+scale too high: ${pairRS.winRate}`);
+});
+
+test("direct station hints appear only on Cases 1-2 and changed fault kinds never repeat back-to-back", () => {
+  for (let s = 1; s <= 120; s++) {
+    const sh = createShift(history, 5000 + s, { includeTutorial: false });
+    let prevChangedKind = null;
+    for (const c of sh.cases) {
+      if (c.caseNum <= 2) {
+        assert.ok(c.roomCue.startsWith("Hint:"), `Case ${c.caseNum} should have a direct hint, got: ${c.roomCue}`);
+      } else {
+        assert.ok(!c.roomCue.startsWith("Hint:"), `Case ${c.caseNum} must use sensory room cues, not a direct Hint: ${c.roomCue}`);
+      }
+      if (c.isChanged) {
+        assert.notEqual(c.changeKind, prevChangedKind, `Back-to-back repeated fault kind ${c.changeKind} on seed ${5000 + s}`);
+        prevChangedKind = c.changeKind;
+      }
+    }
+  }
 });

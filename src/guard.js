@@ -243,7 +243,7 @@ const FOCUS_PAIR_CUES = {
   },
   "badge+receipt": {
     hour1: "Hint: Check the Badge and the Receipt to see if this desk is allowed to do this job.",
-    late: "The courier tapped a card at the desk right as the paper slip printed.",
+    late: "The delivery unit tapped its card at the desk right as the paper slip printed.",
   },
   "monitor+receipt": {
     hour1: "Hint: Check the Receipt and the Chain Log to see if the starting total and time connect.",
@@ -251,7 +251,7 @@ const FOCUS_PAIR_CUES = {
   },
   "badge+scale": {
     hour1: "Hint: Check the Badge guest list and the Tank Scale lock.",
-    late: "The heavy vault latch rattled right after the courier tapped a card.",
+    late: "The heavy vault latch rattled right after the delivery unit tapped its card.",
   },
   "monitor+scale": {
     hour1: "Hint: Check the Chain Log and the Tank Scale lock.",
@@ -267,10 +267,10 @@ function pairKey(a, b) {
   return [a, b].sort().join("+");
 }
 
-function getCueText(focusStations, hour) {
+function getCueText(focusStations, caseNum, isOvertime = false) {
   const key = pairKey(focusStations[0], focusStations[1]);
   const entry = FOCUS_PAIR_CUES[key] || FOCUS_PAIR_CUES["receipt+scale"];
-  return hour <= 1 ? entry.hour1 : entry.late;
+  return !isOvertime && caseNum <= 2 ? entry.hour1 : entry.late;
 }
 
 /**
@@ -424,7 +424,7 @@ function buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng) {
     monitorGapLabel: gapSec === null ? "First recorded movement" : formatGapSec(gapSec),
     monitorNote: `Arrived cleanly after delivery #${prevEv ? prevEv.index : 0}.`,
     focusStations,
-    roomCue: getCueText(focusStations, cfg.hour),
+    roomCue: getCueText(focusStations, caseNum, Boolean(cfg.isOvertime)),
     roomTell: null,
     signature: ev.signature,
     explorerUrl: "https://explorer.solana.com/tx/" + ev.signature,
@@ -685,7 +685,7 @@ function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
       : "Gap unknown",
     monitorNote,
     focusStations,
-    roomCue: getCueText(focusStations, cfg.hour),
+    roomCue: getCueText(focusStations, caseNum, Boolean(cfg.isOvertime)),
     roomTell,
     signature: null,
     explorerUrl: null,
@@ -835,18 +835,29 @@ export function createShift(history, seed = Date.now(), options = {}) {
   ];
   const slotIsChanged = [...hourPatterns[0], ...hourPatterns[1], ...hourPatterns[2]];
 
-  // Escalating reasoning difficulty:
-  // Hour 1: 1 clear single-station fault + 1 two-station fault (3 checks available)
-  // Hour 2: 1 two-station combined fault + 1 missing-evidence Unknown (2 checks)
-  // Hour 3: 2 two-station combined faults (or 1 combined + 1 missing-evidence) under blackout (2 checks)
+  // Escalating reasoning difficulty (most faults require comparing 2 stations; no back-to-back repeats):
+  // Hour 1: 1 two-station comparison + 1 non-receipt/single-station check (3 checks; direct hints only on Cases 1-2)
+  // Hour 2: 1 two-station comparison + 1 missing-evidence Unknown (2 checks; sensory room cues only)
+  // Hour 3: 2 two-station comparisons under blackout (2 checks; sensory room cues only)
   const unknownKinds = shuffle(["log-gap", "badge-unreadable"], rng);
   const combinedKinds = shuffle(["scale-mismatch", "role-mismatch", "order-break"], rng);
-  const singleKinds = shuffle(["receipt-math", "unlisted-badge", "vault-frozen", "seal-broken"], rng);
+  const nonReceiptSingle = shuffle(["unlisted-badge", "vault-frozen", "seal-broken"], rng);
+  const h1Single = rng() < 0.28 ? "receipt-math" : nonReceiptSingle[0];
 
-  const hour1Kinds = shuffle([singleKinds[0], singleKinds[1]], rng);
-  const hour2Kinds = shuffle([combinedKinds[0], unknownKinds[0]], rng);
-  const hour3Kinds = shuffle([combinedKinds[1], combinedKinds[2]], rng);
+  const hour1Kinds = shuffle([combinedKinds[0], h1Single], rng);
+  const hour2Kinds = shuffle([combinedKinds[1], unknownKinds[0]], rng);
+  // Pick a second distinct combined/unknown kind for Hour 3 without repeating hour2's last kind
+  const h3Second = combinedKinds[0] !== hour2Kinds[1] ? combinedKinds[0] : unknownKinds[1];
+  const hour3Kinds = shuffle([combinedKinds[2], h3Second], rng);
   const orderedKinds = [...hour1Kinds, ...hour2Kinds, ...hour3Kinds];
+  // Guarantee no two consecutive changed cases share the same fault kind
+  for (let k = 1; k < orderedKinds.length; k++) {
+    if (orderedKinds[k] === orderedKinds[k - 1]) {
+      const alt = ["scale-mismatch", "role-mismatch", "order-break", "log-gap", "badge-unreadable", "unlisted-badge"]
+        .find((cand) => cand !== orderedKinds[k - 1] && cand !== orderedKinds[k + 1]);
+      if (alt) orderedKinds[k] = alt;
+    }
+  }
 
   let kindIdx = 0;
   const cases = [];
@@ -907,6 +918,7 @@ function overtimeConfig(caseNum) {
     inspectionBudget: 2,
     overlapping: true,
     blackout: true,
+    isOvertime: true,
   };
 }
 
@@ -936,7 +948,11 @@ function generateOvertimeCase(shift, history) {
       "receipt-math",
       "seal-broken",
     ];
-    const kind = pick(overtimeKinds, rng);
+    const prevChanged = [...shift.cases].reverse().find((c) => c.isChanged);
+    const filteredKinds = prevChanged
+      ? overtimeKinds.filter((k) => k !== prevChanged.changeKind)
+      : overtimeKinds;
+    const kind = pick(filteredKinds.length ? filteredKinds : overtimeKinds, rng);
     return buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng);
   }
   return buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng);
