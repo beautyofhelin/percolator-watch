@@ -29,7 +29,7 @@ export const TRAINING_NOTICE =
 
 export const APPROVED_BADGES = [
   { id: "core", name: "Main Vault Desk", techName: "Core", role: "Handles trader deposits and withdrawals", tag: "GUEST-01", allowedKinds: ["deposit", "withdraw"] },
-  { id: "insurance", name: "Safety Pool Desk", techName: "Insurance pools", role: "Handles safety-pool deposits and payouts", tag: "GUEST-02", allowedKinds: ["pool-deposit", "pool-withdraw"] },
+  { id: "insurance", name: "Backup Fund Desk", techName: "Insurance pools", role: "Handles backup fund deposits and payouts", tag: "GUEST-02", allowedKinds: ["pool-deposit", "pool-withdraw"] },
   { id: "reward", name: "Fee Auction Desk", techName: "Reward auctions", role: "Handles fee auction payouts", tag: "GUEST-03", allowedKinds: ["reward-auction"] },
   { id: "oracle", name: "Price Feed Desk", techName: "Oracle adapter", role: "Checks prices only — never moves vault money", tag: "GUEST-04", allowedKinds: [] },
   { id: "propamm", name: "Quote Desk", techName: "PropAMM", role: "Sets trade quotes only — never moves vault money", tag: "GUEST-05", allowedKinds: [] },
@@ -181,16 +181,16 @@ export function fmtEquation(beforeText, deltaUsd, precision, afterText) {
 
 function plainMovementTitle(ev) {
   const amt = Math.abs(Number(ev.deltaUsd));
-  if (ev.kind === "pool-deposit") return amt >= 500 ? "Big safety-pool deposit" : "Safety-pool deposit";
-  if (ev.kind === "pool-withdraw") return "Safety-pool payout";
+  if (ev.kind === "pool-deposit") return amt >= 500 ? "Big backup fund deposit" : "Backup fund deposit";
+  if (ev.kind === "pool-withdraw") return "Backup fund payout";
   if (ev.kind === "reward-auction") return "Fee auction payout";
   if (ev.direction === "in") return amt >= 50 ? "Large trader deposit" : "Trader deposit";
   return amt >= 50 ? "Large trader withdrawal" : "Trader withdrawal";
 }
 
 function plainKindRole(kind) {
-  if (kind === "pool-deposit") return "Safety-pool deposit";
-  if (kind === "pool-withdraw") return "Safety-pool payout";
+  if (kind === "pool-deposit") return "Backup fund deposit";
+  if (kind === "pool-withdraw") return "Backup fund payout";
   if (kind === "reward-auction") return "Fee auction payout";
   if (kind === "deposit") return "Trader deposit";
   return "Trader withdrawal";
@@ -225,12 +225,12 @@ function hourConfig(caseNum) {
   // Hour 2 (5-8): 2 checks, 32s, natural room cues (must choose your 2 checks wisely)
   // Hour 3 (9-12): 2 checks, 26s, combined clues + unusual real movements + judgment calls
   if (caseNum <= 4) {
-    return { hour: 1, hourLabel: "01:00 AM · Hour 1", timeLimitSec: 40, inspectionBudget: 3, overlapping: false, blackout: false };
+    return { hour: 1, hourLabel: "03:00 AM · Hour 1", timeLimitSec: 40, inspectionBudget: 3, overlapping: false, blackout: false };
   }
   if (caseNum <= 8) {
-    return { hour: 2, hourLabel: "02:00 AM · Hour 2", timeLimitSec: 32, inspectionBudget: 2, overlapping: caseNum >= 6, blackout: false };
+    return { hour: 2, hourLabel: "04:00 AM · Hour 2", timeLimitSec: 32, inspectionBudget: 2, overlapping: caseNum >= 6, blackout: false };
   }
-  return { hour: 3, hourLabel: "03:00 AM · Hour 3", timeLimitSec: 28, inspectionBudget: 2, overlapping: true, blackout: true };
+  return { hour: 3, hourLabel: "05:00 AM · Hour 3", timeLimitSec: 28, inspectionBudget: 2, overlapping: true, blackout: true };
 }
 
 // Natural room cues mapped to each 2-station focus pair.
@@ -753,7 +753,9 @@ function getHistoryPool(history) {
   const roundEvents = allEvents.filter((e) => e.phase === "round");
   const pool = roundEvents.length >= 12 ? roundEvents : allEvents;
   const highlights = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 50 || nearIds.has(e.index));
-  const notable = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e));
+  const isCleanCents = (e) => (Math.abs(Math.round(Number(e.deltaMicro) || 0)) % 10000 === 0) && (Math.abs(Math.round(Number(e.balanceAfterMicro) || 0)) % 10000 === 0);
+  const notableClean = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e) && isCleanCents(e));
+  const notable = notableClean.length >= 12 ? notableClean : pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e));
   const medium = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 1 && Math.abs(Number(e.deltaUsd) || 0) < 5);
   const cached = { totalCount: allEvents.length, prevByIndex, pool, highlights, notable, medium, nearIds };
   if (history && typeof history === "object") historyIndexCache.set(history, cached);

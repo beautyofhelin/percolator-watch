@@ -132,7 +132,7 @@ export function drawSkyBackdrop(ctx, w, h, { hour = 1, sunriseMix = 0, blackoutM
   // Rising sun disc & blazing atmospheric horizon glow on win
   if (sunriseMix > 0.02) {
     const sunX = w * 0.62;
-    const sunY = h * lerp(0.98, 0.58, sunriseMix);
+    const sunY = h * lerp(1.02, 0.44, sunriseMix);
     const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, w * 0.34);
     halo.addColorStop(0, `rgba(255, 248, 214, ${(0.95 * sunriseMix).toFixed(3)})`);
     halo.addColorStop(0.22, `rgba(255, 198, 108, ${(0.68 * sunriseMix).toFixed(3)})`);
@@ -192,11 +192,11 @@ export function drawSkyBackdrop(ctx, w, h, { hour = 1, sunriseMix = 0, blackoutM
 export function createRoomSkyWindow(scene, steelDark, steelBright) {
   const group = new THREE.Group();
   // High clerestory window mounted cleanly along the upper back wall above the vault arch
-  group.position.set(0, 4.02, -3.34);
+  group.position.set(0, 3.92, -3.34);
   scene.add(group);
 
   const winW = 8.4;
-  const winH = 1.16;
+  const winH = 1.54;
 
   // Dynamic sky canvas texture
   const skyCanvas = document.createElement("canvas");
@@ -243,9 +243,9 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
   const beamTex = makeSoftBeamTexture();
   const beamMats = [];
   const beamConfigs = [
-    { x: -1.8, rotZ: -0.26, w: 2.3, h: 5.4 },
-    { x: 0.45, rotZ: -0.22, w: 2.8, h: 5.8 },
-    { x: 2.35, rotZ: -0.18, w: 2.2, h: 5.2 },
+    { x: -1.9, rotZ: -0.24, w: 2.7, h: 6.4 },
+    { x: 0.35, rotZ: -0.18, w: 3.2, h: 6.8 },
+    { x: 2.35, rotZ: -0.14, w: 2.6, h: 6.2 },
   ];
   for (const bc of beamConfigs) {
     const bMat = new THREE.MeshBasicMaterial({
@@ -282,7 +282,7 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
     }
 
     // Sunrise light shafts fade in smoothly with sunriseMix
-    const shaftOpacity = Math.max(0, Math.min(0.46, sunriseMix * 0.44));
+    const shaftOpacity = Math.max(0, Math.min(0.62, sunriseMix * 0.58));
     for (let i = 0; i < beamMats.length; i++) {
       beamMats[i].opacity = shaftOpacity * (0.88 + 0.12 * Math.sin(t * 0.9 + i));
     }

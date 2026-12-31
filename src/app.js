@@ -352,9 +352,13 @@ function updatePlayHud() {
   const narrow = typeof window !== "undefined" && window.innerWidth <= 520;
   const isGuide = Boolean(c && c.isTutorial);
 
-  $("hud-hour").textContent = narrow
-    ? (isGuide ? "Guide" : (c ? "H" + c.hour : "Done"))
-    : (c ? c.hourLabel : "Shift over");
+  if (sh.finished && sh.won) {
+    $("hud-hour").textContent = narrow ? "06:00 Sunrise" : "06:00 AM · Sunrise — Shift Complete";
+  } else {
+    $("hud-hour").textContent = narrow
+      ? (isGuide ? "Guide" : (c ? "H" + c.hour : "Done"))
+      : (c ? c.hourLabel : "Shift over");
+  }
 
   $("hud-case").hidden = narrow && isGuide;
   const shownNum = showingReveal
@@ -635,11 +639,15 @@ function handleVerdict(verdict, timedOut = false) {
   if (state.room) {
     state.room.setInspected(new Set([STATIONS.RECEIPT, STATIONS.BADGE, STATIONS.SCALE, STATIONS.MONITOR]), null);
     if (sh.finished && sh.won) state.room.setLightingMode("sunrise");
+    const isSunriseWin = Boolean(sh.finished && sh.won);
     state.room.playConsequence({
       verdict: timedOut ? "suspicious" : verdict,
       correct: out.correct,
       direction: c.direction,
-      onDone: finishConsequenceReveal,
+      onDone: isSunriseWin && !reduced ? () => {
+        // Hold briefly so the sunrise camera rise + light shafts play out (~2.8s total, skippable via Enter/tap)
+        setTimeout(() => { if (state.consequenceActive) finishConsequenceReveal(); }, 1350);
+      } : finishConsequenceReveal,
     });
   } else {
     finishConsequenceReveal();
@@ -652,7 +660,7 @@ function handleVerdict(verdict, timedOut = false) {
       if (state.room) state.room.skipConsequence();
       finishConsequenceReveal();
     }
-  }, reduced ? 20 : 1650);
+  }, reduced ? 20 : (sh.finished && sh.won ? 2900 : 1650));
 
   if (out.timedOut) {
     $("feedback-verdict").textContent = `Time ran out — Expected ${out.expected.toUpperCase()} (-34% trust)`;
@@ -700,7 +708,7 @@ function handleVerdict(verdict, timedOut = false) {
     if (sh.won) {
       nextBtn.textContent = "View winning shift card →";
       const hourChip = $("hud-hour");
-      if (hourChip) hourChip.textContent = "04:00 AM · Sunrise — Shift Complete";
+      if (hourChip) hourChip.textContent = "06:00 AM · Sunrise — Shift Complete";
       const bBanner = $("blackout-banner");
       if (bBanner) bBanner.hidden = true;
       if (state.room) {

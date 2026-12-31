@@ -189,7 +189,7 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
 
   // === 3. WORKING ANALOG WALL CLOCK (Shows live shift hour 1 / 2 / 3 / 4) ===
   const clockGroup = new THREE.Group();
-  clockGroup.position.set(-3.12, 2.78, -3.32);
+  clockGroup.position.set(1.88, 3.04, -3.32);
   scene.add(clockGroup);
 
   const clockBack = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 28), steelDark);
@@ -231,8 +231,8 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
   const DESK_Y = 1.03;
 
   // Soft contact shadows under Badge & Receipt stations too
-  addShadow(deskGroup, 1.15, 0.95, -0.92, DESK_Y + 0.002, 0.02);
-  addShadow(deskGroup, 0.95, 1.12, 0.72, DESK_Y + 0.002, 0.05);
+  addShadow(deskGroup, 1.02, 0.86, -1.04, DESK_Y + 0.002, 0.02);
+  addShadow(deskGroup, 0.88, 0.98, 0.96, DESK_Y + 0.002, 0.05);
 
   // 4A. Articulated Brass & Enamel Guard Desk Lamp (Left corner of desk)
   const lampGroup = new THREE.Group();
@@ -273,9 +273,9 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
 
   // 4B. Guard's Ceramic Coffee Mug on Cork Coaster (Right side of desk)
   const mugGroup = new THREE.Group();
-  mugGroup.position.set(1.56, DESK_Y, 0.24);
+  mugGroup.position.set(1.78, DESK_Y, 0.28);
   deskGroup.add(mugGroup);
-  addShadow(deskGroup, 0.34, 0.34, 1.56, DESK_Y + 0.002, 0.24);
+  addShadow(deskGroup, 0.34, 0.34, 1.78, DESK_Y + 0.002, 0.28);
 
   const corkMat = new THREE.MeshStandardMaterial({ color: 0x8b623b, roughness: 0.92 });
   const mugMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ea, roughness: 0.36, metalness: 0.08 });
@@ -303,10 +303,10 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
 
   // 4C. Brass Vault Key Ring with 3 Keys resting flat on desk (Back-right of desk)
   const keysGroup = new THREE.Group();
-  keysGroup.position.set(1.52, DESK_Y + 0.008, -0.24);
+  keysGroup.position.set(1.72, DESK_Y + 0.008, -0.26);
   keysGroup.rotation.y = -0.35;
   deskGroup.add(keysGroup);
-  addShadow(deskGroup, 0.32, 0.24, 1.52, DESK_Y + 0.002, -0.24);
+  addShadow(deskGroup, 0.32, 0.24, 1.72, DESK_Y + 0.002, -0.26);
 
   const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.007, 8, 20), brassMat);
   keyRing.rotation.x = Math.PI / 2;
@@ -328,14 +328,14 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
   const inkPadMat = new THREE.MeshStandardMaterial({ color: 0x102820, roughness: 0.85 });
   disposables.push(inkPadMat);
   const inkPad = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.026, 0.14), steelDark);
-  inkPad.position.set(1.26, DESK_Y + 0.013, 0.04);
+  inkPad.position.set(1.48, DESK_Y + 0.013, 0.02);
   deskGroup.add(inkPad);
   const inkFoam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.008, 0.11), inkPadMat);
-  inkFoam.position.set(1.26, DESK_Y + 0.028, 0.04);
+  inkFoam.position.set(1.48, DESK_Y + 0.028, 0.02);
   deskGroup.add(inkFoam);
 
   const stampGroup = new THREE.Group();
-  const stampRestPos = new THREE.Vector3(1.26, DESK_Y + 0.032, 0.04);
+  const stampRestPos = new THREE.Vector3(1.48, DESK_Y + 0.032, 0.02);
   stampGroup.position.copy(stampRestPos);
   deskGroup.add(stampGroup);
 
@@ -353,7 +353,7 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
 
   function update({ hour = 1, sunriseMix = 0, blackoutMix = 0, caseProgress = 0 } = {}) {
     // Analog wall clock shows shift hour (1:00 -> 2:00 -> 3:00 -> 4:00 sunrise)
-    const displayHour = sunriseMix > 0.45 ? 4 : Math.max(1, Math.min(3, hour));
+    const displayHour = sunriseMix > 0.45 ? 6 : Math.max(3, Math.min(5, hour + 2));
     const minutes = sunriseMix > 0.45 ? 0 : Math.min(55, Math.floor(caseProgress * 60));
     const hAngle = -((displayHour + minutes / 60) / 12) * Math.PI * 2;
     const mAngle = -(minutes / 60) * Math.PI * 2;

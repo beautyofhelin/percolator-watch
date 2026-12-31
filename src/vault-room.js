@@ -152,31 +152,41 @@ function drawReceiptTexture(ctx, w, h, c, inspected, stampLabel = null) {
     ["CHANGE", c.deltaText, c.direction === "in" ? "#047857" : "#b45309"],
     ["AFTER", c.afterText, "#0f172a"],
   ];
-  let y = 326;
+  let y = 286;
   for (const [label, val, col] of rows) {
     ctx.fillStyle = "#475569";
-    ctx.font = "800 42px ui-monospace, Menlo, monospace";
+    ctx.font = "800 36px ui-monospace, Menlo, monospace";
     ctx.fillText(label, 54, y);
     ctx.fillStyle = col;
-    ctx.font = "900 76px ui-monospace, Menlo, monospace";
-    ctx.fillText(val || "", 54, y + 84);
-    y += 196;
+    ctx.font = "900 66px ui-monospace, Menlo, monospace";
+    ctx.fillText(val || "", 54, y + 68);
+    y += 156;
   }
 
+  // Dedicated bottom stamp box (never overlaps BEFORE/CHANGE/AFTER numbers!)
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 762, W - 96, 150);
   if (stampLabel) {
     ctx.save();
-    ctx.translate(W * 0.54, H * 0.72);
-    ctx.rotate(-0.2);
+    ctx.translate(W * 0.5, 838);
+    ctx.rotate(-0.05);
     const col = stampLabel === "CLEARED" ? "#047857" : stampLabel === "BLOCKED" ? "#b91c1c" : "#b45309";
     ctx.strokeStyle = col;
-    ctx.lineWidth = 14;
-    ctx.strokeRect(-220, -68, 440, 136);
+    ctx.lineWidth = 12;
+    ctx.strokeRect(-230, -52, 460, 104);
     ctx.fillStyle = col;
-    ctx.font = "900 84px ui-monospace, Menlo, monospace";
+    ctx.font = "900 72px ui-monospace, Menlo, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(stampLabel, 0, 4);
     ctx.restore();
+  } else {
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "700 30px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("GUARD STAMP AREA", W * 0.5, 846);
+    ctx.textAlign = "left";
   }
   ctx.restore();
 }
@@ -315,17 +325,29 @@ function drawMonitorTexture(ctx, w, h, c, inspected) {
     return;
   }
 
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "800 44px ui-monospace, Menlo, monospace";
-  ctx.fillText(c.monitorTimeLabel || "", 46, 198);
+  const drawFit = (text, x, y, maxW, basePx, color, weight = 800) => {
+    let px = basePx;
+    ctx.fillStyle = color;
+    while (px > 24) {
+      ctx.font = `${weight} ${px}px ui-monospace, Menlo, monospace`;
+      if (ctx.measureText(text).width <= maxW) break;
+      px -= 2;
+    }
+    ctx.fillText(text, x, y);
+  };
+  const maxW = W - 92;
+  drawFit(c.monitorTimeLabel || "", 46, 178, maxW, 40, "#f8fafc", 800);
 
-  ctx.fillStyle = "#fcd34d";
-  ctx.font = "900 48px ui-monospace, Menlo, monospace";
-  ctx.fillText(c.monitorPrevLabel || "", 46, 304);
-
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "800 42px ui-monospace, Menlo, monospace";
-  ctx.fillText(c.monitorGapLabel || "", 46, 404);
+  // Split "Prev #76 ended at $6,968.25" onto a crisp label + full unclipped dollar line
+  const prevRaw = String(c.monitorPrevLabel || "");
+  const splitM = prevRaw.match(/^(.*?ended at)\s+(\$.+)$/i);
+  if (splitM) {
+    drawFit(splitM[1], 46, 250, maxW, 34, "#94a3b8", 700);
+    drawFit(splitM[2], 46, 326, maxW, 62, "#fcd34d", 900);
+  } else {
+    drawFit(prevRaw, 46, 296, maxW, 44, "#fcd34d", 900);
+  }
+  drawFit(c.monitorGapLabel || "", 46, 418, maxW, 38, "#cbd5e1", 800);
   ctx.restore();
 }
 
@@ -481,11 +503,11 @@ export class VaultRoomStage {
     const { bumpTex, floorTex, wallTex } = createProceduralTextures();
 
     // Lighting — architectural vault ambiance
-    const hemi = new THREE.HemisphereLight(0xb5e2ee, 0x2a3d4a, 1.38);
+    const hemi = new THREE.HemisphereLight(0x8bb6d8, 0x1d2b38, 1.15);
     scene.add(hemi);
     this.hemiLight = hemi;
 
-    const frontFill = new THREE.DirectionalLight(0xcbe8f5, 0.95);
+    const frontFill = new THREE.DirectionalLight(0xa3c8e4, 0.78);
     frontFill.position.set(-3.2, 4.2, 5.8);
     scene.add(frontFill);
     this.frontFillLight = frontFill;
@@ -517,8 +539,8 @@ export class VaultRoomStage {
     this.overheadLight = overhead;
 
     // Warm desk lamp light
-    const deskLamp = new THREE.PointLight(0xffdca8, 12.5, 11, 1.4);
-    deskLamp.position.set(-0.3, 2.2, 3.1);
+    const deskLamp = new THREE.PointLight(0xffb454, 19.5, 7.2, 1.65);
+    deskLamp.position.set(-1.35, 1.78, 2.45);
     scene.add(deskLamp);
     this.deskLampLight = deskLamp;
 
@@ -693,13 +715,13 @@ export class VaultRoomStage {
     this.trayGroup.position.set(0, 1.065, 2.2);
     scene.add(this.trayGroup);
 
-    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.055, 0.72), steelDark);
+    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.055, 0.64), steelDark);
     cartDeck.position.y = 0.04;
     cartDeck.castShadow = true;
     cartDeck.receiveShadow = true;
     this.trayGroup.add(cartDeck);
 
-    const cartRim = new THREE.Mesh(new THREE.BoxGeometry(0.71, 0.025, 0.75), brassMat);
+    const cartRim = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.025, 0.67), brassMat);
     cartRim.position.y = 0.068;
     this.trayGroup.add(cartRim);
 
@@ -757,7 +779,8 @@ export class VaultRoomStage {
 
     // === STATION A: RECEIPT CLIPBOARD (Right-center of desk) ===
     this.receiptGroup = new THREE.Group();
-    this.receiptGroup.position.set(0.72, 1.04, 0.05);
+    this.receiptGroup.position.set(0.96, 1.18, 0.04);
+    this.receiptGroup.rotation.x = 0.56;
     this.receiptGroup.rotation.y = -0.14;
     deskGroup.add(this.receiptGroup);
 
@@ -790,11 +813,11 @@ export class VaultRoomStage {
     receiptHit.position.set(0, 0.16, 0);
     this.receiptGroup.add(receiptHit);
     registerPick(STATIONS.RECEIPT, receiptHit);
-    addHalo(STATIONS.RECEIPT, deskGroup, 0.58, 0.72, 1.036, 0.05);
+    addHalo(STATIONS.RECEIPT, deskGroup, 0.54, 0.96, 1.036, 0.05);
 
     // === STATION B: BADGE SCANNER (Left-center of desk) ===
     this.badgeGroup = new THREE.Group();
-    this.badgeGroup.position.set(-0.92, 1.04, 0.02);
+    this.badgeGroup.position.set(-1.04, 1.04, 0.04);
     this.badgeGroup.rotation.y = 0.22;
     deskGroup.add(this.badgeGroup);
 
@@ -812,8 +835,8 @@ export class VaultRoomStage {
       new THREE.PlaneGeometry(0.76, 0.5),
       new THREE.MeshBasicMaterial({ map: this.badgeTex })
     );
-    badgeCard.rotation.x = -Math.PI / 2 + 0.22;
-    badgeCard.position.set(0, 0.22, -0.02);
+    badgeCard.rotation.x = -Math.PI / 2 + 0.56;
+    badgeCard.position.set(0, 0.30, -0.04);
     this.badgeGroup.add(badgeCard);
 
     // Sweeping laser bar
@@ -973,15 +996,15 @@ export class VaultRoomStage {
       this.cashStacks.remove(this.cashStacks.children[0]);
     }
     const counts = [1, 4, 9, 16][Math.max(0, Math.min(3, tier))] || 4;
-    const geo = new THREE.BoxGeometry(0.26, 0.085, 0.15);
-    const bandGeo = new THREE.BoxGeometry(0.065, 0.09, 0.156);
+    const geo = new THREE.BoxGeometry(0.20, 0.08, 0.13);
+    const bandGeo = new THREE.BoxGeometry(0.052, 0.084, 0.136);
 
     for (let i = 0; i < counts; i++) {
       const col = counts === 1 ? 0 : (i % 2) - 0.5;
       const row = counts === 1 ? 0 : (Math.floor(i / 2) % 2) - 0.5;
       const layer = Math.floor(i / 4);
       const bundle = new THREE.Mesh(geo, this.cashBundleMat);
-      bundle.position.set(col * 0.29, 0.044 + layer * 0.092, row * 0.22);
+      bundle.position.set(col * 0.22, 0.042 + layer * 0.086, row * 0.18);
       bundle.castShadow = true;
       const band = new THREE.Mesh(bandGeo, this.cashBandMat);
       bundle.add(band);
@@ -1033,42 +1056,52 @@ export class VaultRoomStage {
     const isWide = aspect > 1.75;
 
     if (this.camera) {
-      this.camera.fov = isPortrait ? 52 : isWide ? 40 : 44;
+      this.camera.fov = isPortrait ? 58 : isWide ? 41 : 45;
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
 
-    // Portrait phone layout: keep desk flush near bottom edge so room, window, money & 4 stations fill frame
-    const deskZ = isPortrait ? 2.28 : 2.55;
+    // Portrait phone layout: all 4 stations, clock, ramp, vault & skylight fully inside frame with zero cropping
+    const deskZ = isPortrait ? 2.18 : 2.55;
     if (this.deskGroup) this.deskGroup.position.z = deskZ;
-    const sideX = isPortrait ? 1.46 : 2.55;
+    const sideX = isPortrait ? 1.38 : 2.55;
     if (this.monitorGroup && this.scaleGroup) {
       this.monitorGroup.position.x = -sideX;
-      this.scaleGroup.position.x = sideX;
+      this.scaleGroup.position.x = isPortrait ? 1.48 : sideX;
+    }
+    if (this.badgeGroup && this.receiptGroup) {
+      this.badgeGroup.position.x = isPortrait ? -0.82 : -1.04;
+      this.receiptGroup.position.x = isPortrait ? 0.82 : 0.96;
     }
 
     const st = this.selectedStation;
+    const rx = isPortrait ? 0.82 : 0.96;
+    const bx = isPortrait ? -0.82 : -1.04;
     if (st === STATIONS.RECEIPT) {
-      // Generous top margin so "RECEIPT" header is never cropped on any screen size
-      this.camTargetPos.set(0.74, 2.34, deskZ + (isPortrait ? 1.48 : 1.18));
-      this.camTargetLook.set(0.72, 1.24, deskZ - 0.04);
-      this.flashTarget.set(0.72, 1.22, deskZ);
+      this.camTargetPos.set(rx + 0.02, 2.22, deskZ + (isPortrait ? 1.65 : 1.34));
+      this.camTargetLook.set(rx, 1.24, deskZ - 0.02);
+      this.flashTarget.set(rx, 1.24, deskZ);
     } else if (st === STATIONS.BADGE) {
-      this.camTargetPos.set(-0.94, 2.18, deskZ + (isPortrait ? 1.45 : 1.12));
-      this.camTargetLook.set(-0.92, 1.22, deskZ - 0.02);
-      this.flashTarget.set(-0.92, 1.22, deskZ);
+      this.camTargetPos.set(bx - 0.02, 2.12, deskZ + (isPortrait ? 1.62 : 1.26));
+      this.camTargetLook.set(bx, 1.30, deskZ - 0.02);
+      this.flashTarget.set(bx, 1.30, deskZ);
     } else if (st === STATIONS.SCALE) {
-      this.camTargetPos.set(sideX - (isPortrait ? 0.65 : 0.85), 1.56, isPortrait ? 3.25 : 2.55);
-      this.camTargetLook.set(sideX - 0.1, 1.05, -0.68);
-      this.flashTarget.set(sideX - 0.1, 1.05, -0.68);
+      const sx = isPortrait ? 1.48 : sideX;
+      this.camTargetPos.set(sx - (isPortrait ? 0.55 : 0.85), 1.56, isPortrait ? 3.25 : 2.55);
+      this.camTargetLook.set(sx - 0.1, 1.05, -0.68);
+      this.flashTarget.set(sx - 0.1, 1.05, -0.68);
     } else if (st === STATIONS.MONITOR) {
-      this.camTargetPos.set(-sideX + (isPortrait ? 0.65 : 0.9), 2.08, isPortrait ? 2.65 : 1.72);
+      this.camTargetPos.set(-sideX + (isPortrait ? 0.55 : 0.9), 2.08, isPortrait ? 2.65 : 1.72);
       this.camTargetLook.set(-sideX, 2.05, -1.15);
       this.flashTarget.set(-sideX, 2.05, -1.05);
+    } else if (this.lightingMode === "sunrise") {
+      // Dramatic sunrise payoff: camera slowly rises & looks up toward the clerestory window & sun over the skyline!
+      this.camTargetPos.set(0, isPortrait ? 2.95 : 2.92, isPortrait ? 6.15 : 5.45);
+      this.camTargetLook.set(0, isPortrait ? 2.42 : 2.56, -2.2);
     } else {
-      // Overview framing: eliminates empty dark desk front on portrait phones while keeping window + vault + money visible
-      this.camTargetPos.set(0, isPortrait ? 2.84 : 2.62, isPortrait ? 5.72 : 6.08);
-      this.camTargetLook.set(0, isPortrait ? 1.62 : 1.48, isPortrait ? -0.95 : -0.55);
+      // Overview framing: all 4 stations, wall clock, elevated cash ramp, vault & window 100% visible!
+      this.camTargetPos.set(0, isPortrait ? 2.94 : 2.64, isPortrait ? 6.45 : 6.12);
+      this.camTargetLook.set(0, isPortrait ? 1.66 : 1.52, isPortrait ? -0.85 : -0.58);
     }
   }
 
@@ -1179,6 +1212,7 @@ export class VaultRoomStage {
 
   setLightingMode(mode) {
     this.lightingMode = mode || "normal";
+    this._updateCameraPreset();
     this.wake();
   }
 
@@ -1550,8 +1584,8 @@ export class VaultRoomStage {
     if (this.frontFillLight) this.frontFillLight.intensity = 0.95 * (1 - b) + s * 0.45;
     if (this.overheadLight) this.overheadLight.intensity = 44 * (1 - b) + s * 10;
     if (this.deskLampLight) {
-      this.deskLampLight.color.setHex(s > 0.2 ? 0xffc86b : 0xffdca8);
-      this.deskLampLight.intensity = 12.5 * (1 - b) + s * 8;
+      this.deskLampLight.color.setHex(s > 0.2 ? 0xffc462 : 0xffb454);
+      this.deskLampLight.intensity = 19.5 * (1 - b) + s * 6;
     }
     if (this.sunriseLight) {
       this.sunriseLight.color.setHex(0xffc966);

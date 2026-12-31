@@ -29,21 +29,21 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
   // Twin side guide rails spanning from z = -2.95 (vault mouth) to z = +2.85 (front of desk)
   const chuteLen = 5.8;
   const chuteCenterZ = -0.05;
-  for (const rx of [-0.39, 0.39]) {
+  for (const rx of [-0.28, 0.28]) {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, chuteLen), steelBright);
     rail.position.set(rx, TRACK_Y + 0.02, chuteCenterZ);
     rail.castShadow = true;
     rail.receiveShadow = true;
     chuteGroup.add(rail);
   }
-  const chuteBed = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, chuteLen), trackMat);
+  const chuteBed = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.04, chuteLen), trackMat);
   chuteBed.position.set(0, TRACK_Y - 0.015, chuteCenterZ);
   chuteBed.receiveShadow = true;
   chuteGroup.add(chuteBed);
 
   // Steel roller bars along the chute
   for (let rz = -2.75; rz <= 2.65; rz += 0.36) {
-    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 10), rollerMat);
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.50, 10), rollerMat);
     roller.rotation.z = Math.PI / 2;
     roller.position.set(0, TRACK_Y + 0.008, rz);
     chuteGroup.add(roller);
@@ -51,12 +51,12 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
 
   // Grounded steel support legs bolted to the floor between desk and vault
   for (const lz of [-2.2, -0.8, 0.65]) {
-    for (const lx of [-0.34, 0.34]) {
+    for (const lx of [-0.24, 0.24]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, TRACK_Y, 0.06), steelDark);
       leg.position.set(lx, TRACK_Y / 2, lz);
       chuteGroup.add(leg);
     }
-    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.05), steelDark);
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.05, 0.05), steelDark);
     cross.position.set(0, 0.38, lz);
     chuteGroup.add(cross);
   }
@@ -66,6 +66,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
   const GATE_OPEN_Y = 4.65;
   const GATE_CLOSED_Y = 1.06;
   securityGateGroup.position.set(0, GATE_OPEN_Y, 0.45);
+  securityGateGroup.visible = false;
   scene.add(securityGateGroup);
 
   const gateBarMat = new THREE.MeshStandardMaterial({ color: 0x3b4e5c, metalness: 0.85, roughness: 0.28 });
@@ -118,7 +119,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
   });
   disposables.push(holdGlassMat, holdFrameMat);
 
-  const hoodW = 0.86, hoodH = 0.56, hoodD = 0.84;
+  const hoodW = 0.68, hoodH = 0.52, hoodD = 0.72;
   const hoodBox = new THREE.Mesh(new THREE.BoxGeometry(hoodW, hoodH, hoodD), holdGlassMat);
   hoodBox.position.y = hoodH / 2;
   evidenceHoldGroup.add(hoodBox);
@@ -152,6 +153,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     active = null;
     gateY = GATE_OPEN_Y;
     securityGateGroup.position.y = GATE_OPEN_Y;
+    securityGateGroup.visible = false;
     gateStripeMat.emissiveIntensity = 0.2;
     holdY = HOLD_OPEN_Y;
     evidenceHoldGroup.position.set(0, HOLD_OPEN_Y, deskZ - 0.1);
@@ -191,6 +193,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     active.elapsed = active.duration;
     // Snap immediately to final visual pose
     if (active.verdict === "suspicious") {
+      securityGateGroup.visible = true;
       gateY = GATE_CLOSED_Y;
       securityGateGroup.position.y = gateY;
       gateStripeMat.emissiveIntensity = 2.0;
@@ -236,7 +239,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       // 0..0.45: Stamp arcs from ink pad onto Receipt Clipboard (x=0.72, z=0.05) and returns
       if (roomProps?.stampGroup && roomProps?.stampRestPos) {
         const rest = roomProps.stampRestPos;
-        const target = new THREE.Vector3(0.72, rest.y + 0.01, 0.05);
+        const target = new THREE.Vector3(0.96, rest.y + 0.02, 0.14);
         if (p < 0.22) {
           const k = easeInOutCubic(p / 0.22);
           roomProps.stampGroup.position.lerpVectors(rest, target, k);
@@ -274,6 +277,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       }
     } else if (active.verdict === "suspicious") {
       // Heavy iron security drop gate slams down cleanly across the track!
+      securityGateGroup.visible = true;
       const dropK = easeOutCubic(Math.min(1, p / 0.38));
       gateY = GATE_OPEN_Y + (GATE_CLOSED_Y - GATE_OPEN_Y) * dropK;
       // Subtle bounce at bottom
