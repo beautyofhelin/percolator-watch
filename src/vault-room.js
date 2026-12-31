@@ -1105,21 +1105,19 @@ export class VaultRoomStage {
     const sideX = isPortrait ? 1.12 : 2.55;
     // Portrait: the vault sits higher on the back wall, with all four stations below it.
     if (this.archGroup) {
-      this.archGroup.scale.setScalar(isPortrait ? 0.80 : isLandscapePhone ? 0.90 : 1);
-      this.archGroup.position.y = isPortrait ? 2.48 : isLandscapePhone ? 2.12 : 1.85;
+      this.archGroup.scale.setScalar(isPortrait ? 0.80 : 1);
+      this.archGroup.position.y = isPortrait ? 2.48 : 1.85;
     }
-    if (this.trayGroup) this.trayGroup.scale.setScalar(isLandscapePhone ? 0.84 : 1);
     if (this.alarmGroup) {
-      this.alarmGroup.position.set(isPortrait ? -1.95 : 0, isPortrait ? 3.15 : isLandscapePhone ? 3.48 : 3.36, isPortrait ? -3.30 : -2.86);
+      this.alarmGroup.position.set(isPortrait ? -1.95 : 0, isPortrait ? 3.15 : 3.36, isPortrait ? -3.30 : -2.86);
       this.alarmGroup.scale.setScalar(isPortrait ? 0.72 : 1);
     }
     if (this.vaultPlinth) {
-      this.vaultPlinth.visible = isPortrait || isLandscapePhone;
-      this.vaultPlinth.scale.y = isPortrait ? 1.25 : 0.8;
-      this.vaultPlinth.position.y = this.vaultPlinth.scale.y / 2;
-      this.vaultPlinth.scale.x = isPortrait ? 1 : 1.3;
+      this.vaultPlinth.visible = isPortrait;
+      this.vaultPlinth.scale.y = 1.25;
+      this.vaultPlinth.position.y = 0.625;
     }
-    if (this.roomSky?.group) this.roomSky.group.position.y = isPortrait ? 4.80 : isLandscapePhone ? 4.15 : 3.92;
+    if (this.roomSky?.group) this.roomSky.group.position.y = isPortrait ? 4.80 : 3.92;
     if (this.roomProps) {
       const props = this.roomProps;
       const place = (o, x, z) => { if (o) { o.position.x = x; o.position.z = z; } };
@@ -1134,7 +1132,7 @@ export class VaultRoomStage {
       if (props.stampRestPos) props.stampRestPos.set(isPortrait ? 1.43 : 1.48, props.stampRestPos.y, isPortrait ? 0.38 : 0.02);
     }
     if (this.roomProps?.clockGroup) {
-      this.roomProps.clockGroup.position.set(isPortrait ? 2.05 : isLandscapePhone ? 2.10 : 1.88, isPortrait ? 3.15 : 3.04, -3.32);
+      this.roomProps.clockGroup.position.set(isPortrait ? 2.05 : 1.88, isPortrait ? 3.15 : 3.04, -3.32);
       this.roomProps.clockGroup.scale.setScalar(isPortrait ? 0.8 : 1);
     }
     if (this.roomEvents?.securityGateGroup) {
@@ -1236,8 +1234,8 @@ export class VaultRoomStage {
       this.camTargetLook.set(isPortrait ? 0.04 : isLandscapePhone ? 0 : 0.22, isPortrait ? 1.48 : isLandscapePhone ? 1.72 : 2.18, isPortrait ? -0.3 : isLandscapePhone ? -0.58 : -1.75);
     } else {
       // Overview framing: vault & window above, robot centered on chute, all 4 stations unclipped & separate below
-      this.camTargetPos.set(0, isPortrait ? 4.4 : isLandscapePhone ? 3.05 : 2.64, isPortrait ? 6.4 : isLandscapePhone ? 6.30 : 6.12);
-      this.camTargetLook.set(0, isPortrait ? 1.52 : isLandscapePhone ? 1.66 : 1.52, isPortrait ? -0.3 : -0.58);
+      this.camTargetPos.set(0, isPortrait ? 4.4 : 2.64, isPortrait ? 6.4 : 6.12);
+      this.camTargetLook.set(0, isPortrait ? 1.52 : 1.52, isPortrait ? -0.3 : -0.58);
     }
   }
 
