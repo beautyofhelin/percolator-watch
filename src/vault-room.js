@@ -9,6 +9,7 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { STATIONS } from "./guard.js";
 import { createRoomSkyWindow, drawSkyBackdrop } from "./room-sky.js";
+import { createRoomProps } from "./room-props.js";
 
 function reducedMotionPreferred() {
   return typeof window !== "undefined" &&
@@ -892,6 +893,9 @@ export class VaultRoomStage {
     registerPick(STATIONS.MONITOR, monHit);
     addHalo(STATIONS.MONITOR, this.monitorGroup, 0.92, 0, -2.01, -0.15);
 
+    // === 6. GROUNDED ARCHITECTURAL PROPS & DESK DETAILS ===
+    this.roomProps = createRoomProps(scene, deskGroup, { steelDark, steelBright, brassMat });
+
     this._redrawAllTextures();
     this._updateCameraPreset();
   }
@@ -1418,6 +1422,11 @@ export class VaultRoomStage {
         blackoutMix: b,
         t,
       });
+    }
+    if (this.roomProps) {
+      const hour = this.caseObj?.hour || 1;
+      const caseInHour = this.caseObj ? ((this.caseObj.caseNum - 1) % 4) / 4 : 0;
+      this.roomProps.update({ hour, sunriseMix: s, blackoutMix: b, caseProgress: caseInHour });
     }
     if (this.vaultRimLight) {
       if (b > 0.35) {
