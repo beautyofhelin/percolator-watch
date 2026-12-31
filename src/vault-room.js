@@ -1519,8 +1519,9 @@ export class VaultRoomStage {
     const bz = deskZ + (isPortrait ? -0.38 : 0.0);
     if (st === STATIONS.RECEIPT) {
       if (isPortrait) {
-        let distance = Math.max(3.35, 0.76 / Math.max(0.4, aspect) * 3.35);
-        if (aspect >= 0.85) distance = Math.max(distance, 4.65);
+        // Keep the full unfolded receipt and its right-aligned dollar figures inside narrow 360-390px screens.
+        let distance = Math.max(4.05, (0.94 / Math.max(0.4, aspect)) * 3.45);
+        if (aspect >= 0.85) distance = Math.max(distance, 4.85);
         const tilt = 0.65;
         this.camTargetPos.set(0, 1.98 + distance * Math.cos(tilt), rz + distance * Math.sin(tilt));
         this.camTargetLook.set(0, 1.98, rz);

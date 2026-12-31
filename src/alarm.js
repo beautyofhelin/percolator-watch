@@ -4,11 +4,20 @@
 
 export const ALARM_STATES = {
   CLEAR: "clear",
+  NEEDS_REVIEW: "needs-review",
   UNEXPLAINED_OUTFLOW: "unexplained-outflow",
   FROZEN: "frozen",
   PROGRAM_CHANGED: "program-changed",
   NETWORK_UNREACHABLE: "network-unreachable",
 };
+
+function fmtMicroUsd(micro) {
+  const neg = micro < 0n;
+  const v = neg ? -micro : micro;
+  const whole = (v / 1000000n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const frac = (v % 1000000n).toString().padStart(6, "0").slice(0, 2);
+  return (neg ? "-$" : "$") + whole + "." + frac;
+}
 
 /**
  * Evaluate live vault, program, history reconciliation, and network state.
@@ -77,7 +86,7 @@ export function evaluateAlarm({ mode, data, history }) {
       isAlarm: true,
       title: "Unexplained outflow or balance gap",
       shortLabel: "ALERT: UNEXPLAINED OUTFLOW",
-      summary: "Percolator is permissionless, so any user or wrapper program can call it. This outflow involved a program outside the five tracked Round 17 programs or had a balance gap. It is not proof of theft — inspect the transaction signature and logs before drawing conclusions.",
+      summary: "Percolator is permissionless, so any user or wrapper program can call it. This alert was triggered by an outflow involving a program outside the five tracked Round 17 programs or by a balance gap. It is not proof of theft — inspect the transaction signature and logs before drawing conclusions.",
       details: [
         ...(gaps.length > 0 ? [`Reconciliation gaps detected: ${gaps.length}`] : []),
         ...(unknownProgOutflows.length > 0 ? [`Outflows involving unrecognized programs: ${unknownProgOutflows.length}`] : []),
@@ -86,7 +95,48 @@ export function evaluateAlarm({ mode, data, history }) {
     };
   }
 
-  // 5. All checks pass: explained movements only.
+  // 4b. Live vault balance must match the last reconciled history balance before showing ALL CLEAR.
+  const reconciledMicroRaw = (history && history.summary && history.summary.finalBalanceMicro != null)
+    ? history.summary.finalBalanceMicro
+    : (history && history.liveBalanceMicro != null ? history.liveBalanceMicro : null);
+  const liveMicroRaw = data && data.vault && data.vault.amount != null ? data.vault.amount : null;
+
+  if (reconciledMicroRaw != null && liveMicroRaw != null) {
+    let liveMicro = null;
+    let reconciledMicro = null;
+    try {
+      liveMicro = BigInt(liveMicroRaw);
+      reconciledMicro = BigInt(reconciledMicroRaw);
+    } catch {
+      liveMicro = null;
+      reconciledMicro = null;
+    }
+    if (liveMicro !== null && reconciledMicro !== null && liveMicro !== reconciledMicro) {
+      const diff = liveMicro - reconciledMicro;
+      const isOutflow = diff < 0n;
+      const signedDiff = (diff > 0n ? "+" : "") + fmtMicroUsd(diff);
+      return {
+        state: ALARM_STATES.NEEDS_REVIEW,
+        severity: "warn",
+        isAlarm: isOutflow,
+        title: isOutflow
+          ? "Live balance fell below reconciled snapshot"
+          : "New movements since last reconciled snapshot",
+        shortLabel: isOutflow ? "NEEDS REVIEW: OUTFLOW" : "NEW MOVES SINCE SNAPSHOT",
+        summary: isOutflow
+          ? `Live vault balance (${fmtMicroUsd(liveMicro)}) is ${signedDiff} below the last reconciled snapshot (${fmtMicroUsd(reconciledMicro)}). Post-snapshot transactions have not been classified yet — inspect recent vault signatures on Solana Explorer before assuming normal activity. This is not proof of theft.`
+          : `All 5 program locks remain sealed and the vault is unfrozen, but live vault balance (${fmtMicroUsd(liveMicro)}) is ${signedDiff} above the last reconciled snapshot (${fmtMicroUsd(reconciledMicro)}). Post-snapshot movements have not been classified in the static replay yet.`,
+        details: [
+          `Live vault balance: ${fmtMicroUsd(liveMicro)} vs reconciled snapshot: ${fmtMicroUsd(reconciledMicro)} (${signedDiff}).`,
+          "5/5 certified programs: upgrade keys burned and SHA-256 hashes match.",
+          "Vault SPL token account: active and unfrozen.",
+          "ALL CLEAR is shown only when the live balance matches the reconciled history.",
+        ],
+      };
+    }
+  }
+
+  // 5. All checks pass: explained movements only and live balance matches reconciled history.
   const count = history && history.summary ? history.summary.balanceChangingCount : 0;
   return {
     state: ALARM_STATES.CLEAR,

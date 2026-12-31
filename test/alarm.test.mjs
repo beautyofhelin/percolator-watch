@@ -64,3 +64,44 @@ test("all labelled alarm fixtures evaluate to their expected states", () => {
     assert.equal(res.state, fx.id);
   }
 });
+
+test("forced $0 live balance never shows ALL CLEAR and triggers NEEDS_REVIEW outflow alarm", () => {
+  const histWithFinal = {
+    summary: { balanceChangingCount: 317, finalBalanceMicro: "8959984309", gaps: [] },
+    events: [],
+  };
+  const zeroVault = {
+    ...cleanData,
+    vault: { frozen: false, amount: "0" },
+  };
+  const res = evaluateAlarm({ mode: "live", data: zeroVault, history: histWithFinal });
+  assert.notEqual(res.state, ALARM_STATES.CLEAR);
+  assert.equal(res.state, ALARM_STATES.NEEDS_REVIEW);
+  assert.equal(res.isAlarm, true);
+  assert.match(res.shortLabel, /NEEDS REVIEW/i);
+});
+
+test("live balance above reconciled snapshot shows NEEDS_REVIEW instead of ALL CLEAR", () => {
+  const histWithFinal = {
+    summary: { balanceChangingCount: 317, finalBalanceMicro: "8959984309", gaps: [] },
+    events: [],
+  };
+  const higherVault = {
+    ...cleanData,
+    vault: { frozen: false, amount: "8960050000" },
+  };
+  const res = evaluateAlarm({ mode: "live", data: higherVault, history: histWithFinal });
+  assert.equal(res.state, ALARM_STATES.NEEDS_REVIEW);
+  assert.equal(res.isAlarm, false);
+  assert.match(res.shortLabel, /NEW MOVES/i);
+});
+
+test("live balance matching reconciled snapshot evaluates to ALL CLEAR", () => {
+  const histWithFinal = {
+    summary: { balanceChangingCount: 317, finalBalanceMicro: "8959984309", gaps: [] },
+    events: [],
+  };
+  const res = evaluateAlarm({ mode: "live", data: cleanData, history: histWithFinal });
+  assert.equal(res.state, ALARM_STATES.CLEAR);
+  assert.equal(res.isAlarm, false);
+});

@@ -855,7 +855,7 @@ export function drawShiftCard({ shift, gradeInfo, vaultText }) {
 
   g.fillStyle = "#8aa39d";
   g.font = "600 14px " + mono;
-  g.fillText("LIVE PUBLIC VAULT BALANCE", 62, 474);
+  g.fillText("PUBLIC VAULT BALANCE", 62, 474);
   g.fillStyle = "#2ef2a0";
   g.font = "800 38px " + mono;
   g.fillText("$" + balClean + " USDC", 62, 520);

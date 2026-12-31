@@ -21,7 +21,7 @@
       "id": "exit",
       "file": "Exit.lean",
       "title": "Nobody's money gets stuck",
-      "text": "Everybody can take their money out at the same time, also out of a dead market and out of a DEX whose markets are all over.",
+      "text": "Everyone can take their money out at the same time, even from an inactive market or a DEX whose markets have all ended, assuming the vault is not frozen.",
       "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Exit.lean",
       "group": "Core"
     },

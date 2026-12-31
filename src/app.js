@@ -13,6 +13,7 @@ import {
   submitDecision,
   gradeShift,
   getPercolatorProofNote,
+  buildShiftGrid,
   buildShiftShareText,
   fmtMoney,
   fmtSignedMoney,
@@ -286,8 +287,11 @@ function renderStatus() {
 
   const cap = $("vault-scene-caption");
   if (cap) {
+    const allSealed = d.programs.length > 0 && d.programs.every((p) => p.burned && p.hashMatches);
     cap.textContent = state.mode === "live"
-      ? `Live 3D vault · All ${d.programs.length} vault locks sealed & verified`
+      ? (allSealed
+        ? `Live 3D vault · All ${d.programs.length} vault locks sealed & verified`
+        : "Live 3D vault · Program check needs attention")
       : "Saved snapshot · live check paused";
   }
 
@@ -338,7 +342,7 @@ function renderAccounts() {
     const roleText = keeper ? entry.role + " (not a prize)" : entry.role;
     return '<tr' + (keeper ? ' class="keeper"' : "") + ">"
       + '<td data-label="Role"><div class="role-name">' + esc(roleText) + '</div><div class="role-detail">' + esc(entry.detail || "") + "</div></td>"
-      + '<td data-label="Start" class="num">$' + esc(entry.startUsd) + "</td>"
+      + '<td data-label="Start" class="num">' + (entry.startUsd ? "$" + esc(entry.startUsd) : "—") + "</td>"
       + '<td data-label="Live on chain">' + liveCell(entry, row) + "</td>"
       + '<td data-label="Account" class="addr">' + addrLink(entry.address, short(entry.address, 6, 6)) + "</td>"
       + "</tr>";
@@ -844,7 +848,10 @@ function handleVerdict(verdict, timedOut = false) {
       const linksHtml = note.links
         .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`)
         .join(" · ");
-      proofEl.innerHTML = esc(note.text) + " " + linksHtml;
+      const displayText = c.isChanged
+        ? "General protocol rule: " + note.text.replace(/^Real Percolator (guarantee|promise|note):\s*/i, "")
+        : note.text;
+      proofEl.innerHTML = esc(displayText) + " " + linksHtml;
     } else {
       proofEl.hidden = true;
       proofEl.innerHTML = "";
@@ -887,9 +894,9 @@ function handleVerdict(verdict, timedOut = false) {
       nextBtn.textContent = "View shift report (Trust 0%) →";
     }
   } else if (out.isTutorial) {
-    nextBtn.textContent = "Start Hour 1 (12 movements) →";
+    nextBtn.textContent = "Start Hour 1 (12 deliveries) →";
   } else {
-    nextBtn.textContent = "Next movement →";
+    nextBtn.textContent = "Next delivery →";
   }
 
   updatePlayHud();
@@ -937,6 +944,12 @@ function renderShiftSummary() {
   $("summary-streak").textContent = String(sh.bestStreak);
   $("summary-trust").textContent = sh.trust + "%";
   $("summary-missed").textContent = sh.missedClues.length > 0 ? sh.missedClues[0] : "None — spotless watch";
+  const gridEl = $("summary-grid");
+  if (gridEl) gridEl.textContent = buildShiftGrid(sh);
+  const shareXBtn = $("share-x-btn");
+  if (shareXBtn) {
+    shareXBtn.href = "https://x.com/intent/post?text=" + encodeURIComponent(buildShiftShareText(sh, info));
+  }
 
   // Render inline preview of the Shareable Result Card PNG
   if (state.room && sh.won) state.room.setLightingMode("sunrise");
@@ -1037,7 +1050,7 @@ function syncDeviceRecordsUI() {
     otBtn.disabled = !rec.overtimeUnlocked;
     otBtn.textContent = rec.overtimeUnlocked
       ? `Overtime (Best: ${rec.overtimeBest})`
-      : "Overtime (Win to unlock)";
+      : "Overtime (win to unlock)";
   }
   const sumOtBtn = $("summary-overtime-btn");
   if (sumOtBtn) {
@@ -1074,9 +1087,15 @@ function requestShift(options = {}) {
   }
   howtoPending = options;
   howtoOpenedAt = performance.now();
+  const goalEl = $("howto-goal");
+  if (goalEl) {
+    goalEl.innerHTML = options.mode === "overtime"
+      ? "Goal: handle as many deliveries as you can before Trust hits 0%.<br>Each wrong call or timeout costs 34% Trust."
+      : "Goal: finish 12 deliveries to reach sunrise.<br>Each wrong call or timeout costs 34% Trust (up to 2 mistakes allowed; the third ends the shift).";
+  }
   dialog.querySelector(".howto-note").textContent = options.includeTutorial === false
-    ? "You can take your time in Untimed mode."
-    : "We'll guide you through a practice round first.";
+    ? "Timed mode gives a short countdown per delivery — toggle Untimed anytime."
+    : "We'll guide you through an untimed practice round first.";
   if (!dialog.open) dialog.showModal();
   $("howto-start").focus({ preventScroll: true });
 }
@@ -1144,7 +1163,7 @@ function renderReplayAt(idx, animateVault = true) {
   if (pos) pos.textContent = `${safe + 1} / ${events.length}`;
 
   $("rp-utc").textContent = ev.utc.replace("T", " ").replace(".000Z", " UTC");
-  $("rp-phase").textContent = ev.phase === "setup" ? "Pre-round setup deposit" : "Round 17 live movement";
+  $("rp-phase").textContent = ev.phase === "setup" ? "Pre-round setup deposit" : "Round 17 movement";
 
   const deltaEl = $("rp-delta");
   deltaEl.textContent = fmtSignedMoney(ev.deltaUsd);
@@ -1223,7 +1242,7 @@ function initReplay() {
   const sub = $("replay-subtitle");
   if (sub) {
     const capDate = state.history.capturedAtUtc ? state.history.capturedAtUtc.replace("T", " ").replace(":00Z", " UTC").replace("Z", " UTC") : "captured snapshot";
-    sub.textContent = `${events.length} verified balance-changing mainnet transactions (${state.history.summary.setupCount} setup + ${state.history.summary.roundCount} Round 17), reconciled from $0.00 to the ${grouped(state.history.liveBalanceUsd)} snapshot (${capDate}) with ${state.history.summary.gaps.length} gaps.`;
+    sub.textContent = `${events.length} verified balance-changing mainnet transactions (${state.history.summary.setupCount} setup + ${state.history.summary.roundCount} Round 17), reconciled from $0.00 to the $${grouped(state.history.liveBalanceUsd)} snapshot (${capDate}) with ${state.history.summary.gaps.length} gaps.`;
   }
   const heroRec = $("hero-reconciled");
   if (heroRec) heroRec.textContent = `${events.length} real moves tracked`;
@@ -1473,6 +1492,8 @@ function bindEvents() {
     $("howto-dialog").close();
   });
 
+  const heroDailyBtn = $("hero-daily-btn");
+  if (heroDailyBtn) heroDailyBtn.addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: false, mode: "daily" }); });
   $("start-shift-btn").addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: true }); });
   function openFoldForTarget(targetEl) {
     if (!targetEl) return;
@@ -1769,6 +1790,14 @@ async function boot() {
   renderAudit();
   renderAll();
   initReplay();
+
+  // Support direct Daily Shift deep-link (?daily=1)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("daily") === "1" && state.history) {
+      requestShift({ includeTutorial: false, mode: "daily" });
+    }
+  } catch {}
 
   scanLive();
 }

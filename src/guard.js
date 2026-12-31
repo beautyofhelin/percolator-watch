@@ -238,7 +238,7 @@ function hourConfig(caseNum) {
 // so the cue tells you WHICH instruments are relevant to check, NEVER the verdict.
 const FOCUS_PAIR_CUES = {
   "receipt+scale": {
-    hour1: "Hint: Check the Receipt and the Tank Scale to see if their totals match.",
+    hour1: "Hint: Check the Receipt and Scale & Lock to see if their totals match.",
     late: "The glass tank sloshed hard as the paper slip landed on the clipboard.",
   },
   "badge+receipt": {
@@ -250,11 +250,11 @@ const FOCUS_PAIR_CUES = {
     late: "The wall screen chimed out of step right as the paper slip printed.",
   },
   "badge+scale": {
-    hour1: "Hint: Check the Badge program and the Tank Scale lock.",
+    hour1: "Hint: Check the Badge program and Scale & Lock.",
     late: "The heavy vault latch rattled right after the delivery unit tapped its card.",
   },
   "monitor+scale": {
-    hour1: "Hint: Check the Chain Log and the Tank Scale lock.",
+    hour1: "Hint: Check the Chain Log and Scale & Lock.",
     late: "The wall screen flickered while the glass tank level settled.",
   },
   "badge+monitor": {
@@ -431,7 +431,7 @@ function buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng) {
     changeSummary: null,
     clueShort: "Cleared a normal real movement",
     takeaway: `What confirmed it: Every number matched Solana, '${badgeObj.name}' is approved for this job, and the vault stayed open and sealed.`,
-    explanation: `Real, pre-verified Round 17 Solana movement. ${fmtEquation(beforeText, deltaUsd, precision, afterText)}, the recorded post-balance on the tank scale matches, the vault is open with its program code locked, '${badgeObj.name}' (${badgeObj.techName}) is one of the 5 verified Percolator programs for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.${precision > 2 ? " Extra sub-cent digits are shown here so the exact cent math stays accurate." : ""}`,
+    explanation: `Real, pre-verified Round 17 Solana movement. ${fmtEquation(beforeText, deltaUsd, precision, afterText)}, and the recorded post-balance on Scale & Lock matches. The vault is open with its program code locked, '${badgeObj.name}' (${badgeObj.techName}) is one of the 5 verified Percolator programs approved for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.${precision > 2 ? " Extra digits are shown here to keep the amounts exact." : ""}`,
     solanaFacts: [
       `Recorded delivery #${ev.index} of ${totalCount} on Solana`,
       `Time: ${shortTime(ev.utc)}`,
@@ -590,25 +590,25 @@ function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
     clueShort = "Receipt math did not add up";
     explanation = `Changed for training. The numbers on the receipt do not add up to the printed final balance.`;
   } else if (kind === "scale-mismatch") {
-    takeaway = `What gave it away: The tank scale weighed ${scaleText}, while the receipt said ${afterText}.`;
-    changeSummary = `Tank scale was offset to ${scaleText}, disagreeing with the receipt's ${afterText}.`;
+    takeaway = `What gave it away: Scale & Lock showed ${scaleText}, while the receipt said ${afterText}.`;
+    changeSummary = `Scale & Lock was set to ${scaleText}, disagreeing with the receipt's ${afterText}.`;
     clueShort = "Scale disagreed with receipt";
     explanation = `Changed for training. The paper receipt adds up on its own, but the real tank balance does not match it.`;
   } else if (kind === "unlisted-badge") {
     takeaway = `What gave it away: '${badgeName}' is not one of the 5 verified Percolator programs.`;
     changeSummary = `Program badge was swapped to an invented training name ('${badgeName}') outside the 5 verified Percolator programs.`;
     clueShort = `Unverified program (${badgeName})`;
-    explanation = `Changed for training. Percolator is permissionless (anyone can trade), but this badge shows which program ran first — '${badgeName}' is not one of the 5 verified Round 17 programs.`;
+    explanation = `Changed for training. Percolator is permissionless (anyone can trade), and an unlisted wrapper is not necessarily an attack; this drill only treats unlisted programs as a reason to investigate because '${badgeName}' is not one of the 5 verified Round 17 programs.`;
   } else if (kind === "role-mismatch") {
-    takeaway = `What gave it away: '${badgeName}' is a verified Percolator program, but its job (${badgeRole.toLowerCase()}) does not cover a ${plainKindRole(ev.kind).toLowerCase()}.`;
+    takeaway = `What gave it away: '${badgeName}' is a verified Percolator program, but this delivery is outside its role. Role: ${badgeRole}.`;
     changeSummary = `'${badgeName}' was shown on a ${plainKindRole(ev.kind).toLowerCase()}, which is outside its program role.`;
     clueShort = `Wrong program role (${badgeName})`;
-    explanation = `Changed for training. Even one of the 5 Percolator programs is suspicious if it claims a delivery outside its role.`;
+    explanation = `Changed for training. Even a badge for one of the 5 Percolator programs is suspicious if that program is handling a delivery outside its role.`;
   } else if (kind === "vault-frozen") {
     takeaway = "What gave it away: The USDC vault account showed FROZEN instead of Open.";
     changeSummary = "Vault freeze state was switched to FROZEN for training.";
     clueShort = "USDC vault showed FROZEN";
-    explanation = "Changed for training. A frozen USDC account means Circle (the USDC issuer) froze it — not protocol fraud, and not a bounty win — but normal transfers cannot move while frozen.";
+    explanation = "Changed for training. Circle (the USDC issuer) can freeze a USDC account. A freeze is not protocol fraud or a bounty win, but it blocks normal transfers.";
   } else if (kind === "seal-broken") {
     takeaway = "What gave it away: The program code lock showed UNLOCKED instead of Sealed.";
     changeSummary = "Program upgrade lock was switched to UNLOCKED for training.";
@@ -616,10 +616,10 @@ function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
     explanation = "Changed for training. This checks program-level immutability (separate from an individual transfer's math): all 5 Round 17 programs have burned upgrade authorities, so an unlocked seal is suspicious.";
   } else if (kind === "order-break") {
     if (monitorGapOverride) {
-      takeaway = "What gave it away: The Chain Log timestamp arrived BEFORE the previous delivery.";
+      takeaway = "What gave it away: The Chain Log timestamp is BEFORE the previous delivery's timestamp.";
       changeSummary = "Chain Log time was set earlier than the previous delivery for training.";
       clueShort = "Chain Log time went backwards";
-      explanation = "Changed for training. Real deliveries always move forward in time.";
+      explanation = "Changed for training. A real delivery never has an earlier timestamp than the previous one.";
     } else {
       takeaway = `What gave it away: The previous delivery ended at ${prevAfterText}, but this receipt started at ${beforeText}.`;
       changeSummary = `Chain Log previous total (${prevAfterText}) disagreed with the receipt's starting total (${beforeText}).`;
@@ -635,7 +635,7 @@ function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
     takeaway = "Why it was Unknown: The badge reader could not read which program handled this delivery.";
     changeSummary = "Badge scanner read was blanked out for training so the program could not be checked.";
     clueShort = "Badge unreadable (Unknown)";
-    explanation = "Changed for training. Without knowing which program handled the delivery, you cannot call it Normal or Suspicious — call Unknown.";
+    explanation = "Changed for training. The badge does not show which program handled the delivery, and no other clue shows a mismatch, so Unknown is the right call.";
   }
 
   return {
@@ -1153,13 +1153,13 @@ export function gradeShift(shift) {
     return {
       rank: "Senior Watch Officer",
       badge: "A",
-      note: "Sharp eyes across all three hours. You made it to sunrise with trust intact.",
+      note: "Sharp eyes across all three hours. You made it to sunrise with one mistake.",
     };
   }
   return {
     rank: "Night Watch Guard",
     badge: "B",
-    note: "Made it to sunrise with trust left. One cleaner check for Chief rank.",
+    note: "Made it to sunrise with trust left. Get all 12 right to earn the Chief rank.",
   };
 }
 
@@ -1281,7 +1281,7 @@ export function getPercolatorProofNote(caseObj) {
       text: "Real Percolator guarantee: deployed programs cannot be upgraded (burned authority) and a market's rules never change.",
       links: [
         { label: "AUDIT.md (No program upgrades)", url: `${LEAN_PIN}/AUDIT.md#4-what-is-assumed-about-solana` },
-        { label: "Never.RulesNeverChange", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` },
+        { label: "Never.RulesNeverChange", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean#L56` },
       ],
     };
   }
@@ -1295,8 +1295,8 @@ export function getPercolatorProofNote(caseObj) {
     return {
       text: "Real Percolator guarantee: program records follow the vault (rising by at most what arrived, falling by at least what left) and the vault stays backed.",
       links: [
-        { label: "Never.RecordsFollowTheVault", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` },
-        { label: "Headline.StaysSane", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean` },
+        { label: "Never.RecordsFollowTheVault", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean#L115` },
+        { label: "Headline.StaysSane", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean#L132` },
       ],
     };
   }
@@ -1304,7 +1304,7 @@ export function getPercolatorProofNote(caseObj) {
     return {
       text: "Real Percolator guarantee: tokens leave the vault only for signers whose Core records give them up, via the deployed programs.",
       links: [
-        { label: "Never.VaultFallsOnlyForSigners", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` },
+        { label: "Never.VaultFallsOnlyForSigners", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean#L37` },
         { label: "AUDIT.md (The programs)", url: `${LEAN_PIN}/AUDIT.md#1-the-programs` },
       ],
     };
@@ -1312,64 +1312,69 @@ export function getPercolatorProofNote(caseObj) {
   if (ck === "log-gap" || ck === "badge-unreadable") {
     return {
       text: "Real Percolator note: on-chain records follow the vault on every step, so when a local log or scanner read is missing, call Unknown instead of guessing.",
-      links: [{ label: "Never.RecordsFollowTheVault", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` }],
+      links: [{ label: "Never.RecordsFollowTheVault", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean#L115` }],
     };
   }
 
-  // Real (Normal) Solana movements: point to the specific operation proof.
+  // Real (Normal) Solana movements: point to the exact theorem line at commit 54c7ebe.
   const kind = caseObj.movementKind || (caseObj.direction === "in" ? "deposit" : "withdraw");
   if (kind === "deposit" || kind === "pool-deposit") {
     return {
       text: "Real Percolator promise: deposited USDC arrives in the vault account.",
-      links: [{ label: "PayIn.TokensArrive", url: `${LEAN_PIN}/Percolator/Core/Audit/PayIn.lean` }],
+      links: [{ label: "PayIn.TokensArrive", url: `${LEAN_PIN}/Percolator/Core/Audit/PayIn.lean#L110` }],
     };
   }
   if (kind === "pool-withdraw") {
     return {
       text: "Real Percolator promise: pool payouts leave the vault only for the pool's key holder and match the market pot record.",
-      links: [{ label: "PotPayout.lean", url: `${LEAN_PIN}/Percolator/Core/Audit/PotPayout.lean` }],
+      links: [
+        { label: "Never.VaultFallsOnlyForSigners", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean#L37` },
+        { label: "PotPayout.Promises", url: `${LEAN_PIN}/Percolator/Core/Audit/PotPayout.lean#L116` },
+      ],
     };
   }
   if (kind === "withdraw") {
     return {
       text: "Real Percolator promise: only the owner can withdraw, and enough initial margin stays behind.",
       links: [
-        { label: "Never.OnlyMeTakesOutAndNamesAMatcher", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean` },
-        { label: "WithdrawCollateral.LeavesTheInitialMargin", url: `${LEAN_PIN}/Percolator/Core/Audit/WithdrawCollateral.lean` },
+        { label: "Never.OnlyMeTakesOutAndNamesAMatcher", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean#L94` },
+        { label: "WithdrawCollateral.LeavesTheInitialMargin", url: `${LEAN_PIN}/Percolator/Core/Audit/WithdrawCollateral.lean#L123` },
       ],
     };
   }
   if (kind === "reward-auction") {
     return {
       text: "Real Percolator promise: every reward auction bidder is paid.",
-      links: [{ label: "EveryBidderPaid.lean", url: `${LEAN_PIN}/Percolator/Reward/Audit/EveryBidderPaid.lean` }],
+      links: [{ label: "EveryBidderPaid.EveryBidderIsPaid", url: `${LEAN_PIN}/Percolator/Reward/Audit/EveryBidderPaid.lean#L145` }],
     };
   }
   return {
     text: "Real Percolator promise: Core keeps vault capital, isolation, and pools accounted for.",
-    links: [{ label: "Headline.StaysSane", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean` }],
+    links: [{ label: "Headline.StaysSane", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean#L132` }],
   };
+}
+
+export function buildShiftGrid(sh) {
+  if (!sh || !Array.isArray(sh.results)) return "";
+  const cells = sh.results.map((r) => (r.correct ? "🟩" : "🟥"));
+  const groups = [];
+  for (let i = 0; i < cells.length; i += 4) groups.push(cells.slice(i, i + 4).join(""));
+  return groups.join(" ");
 }
 
 export function buildShiftShareText(sh, g) {
   if (!sh || !g) return "";
   const total = sh.mode === "overtime" ? sh.results.length : sh.cases.length;
-  const modeLabel = sh.mode === "daily"
-    ? "Daily Shift" + (sh.dailyDate ? ` (${sh.dailyDate} UTC)` : "")
+  const grid = buildShiftGrid(sh);
+  const dailyUrl = "https://beautyofhelin.github.io/percolator-watch/?daily=1";
+  const headline = sh.mode === "daily"
+    ? `I caught ${sh.score}/${total} vault deliveries on Percolator Watch (Daily Shift · ${sh.dailyDate || "UTC"} UTC)`
     : sh.mode === "overtime"
-      ? "Overtime Shift"
-      : "Night Shift";
-  const cells = sh.results.map((r) => (r.correct ? "🟩" : "🟥"));
-  const groups = [];
-  for (let i = 0; i < cells.length; i += 4) groups.push(cells.slice(i, i + 4).join(""));
-  const grid = groups.join(" ");
-  const lines = [
-    `Percolator Watch · ${modeLabel}`,
-    sh.mode === "overtime"
-      ? `${g.rank} (${g.badge}) · ${sh.score} cleared · ${sh.trust}% trust`
-      : `${g.rank} (${g.badge}) · ${sh.score}/${total} right · ${sh.trust}% trust`,
+      ? `I cleared ${sh.score} vault deliveries in Overtime on Percolator Watch (${g.rank})`
+      : `I caught ${sh.score}/${total} vault deliveries on Percolator Watch (${g.rank})`;
+  return [
+    headline,
     grid,
-    "Live Solana Round 17 vault watch: https://beautyofhelin.github.io/percolator-watch/",
-  ].filter(Boolean);
-  return lines.join("\n");
+    `Can you beat me? No wallet needed → ${dailyUrl}`,
+  ].filter(Boolean).join("\n");
 }

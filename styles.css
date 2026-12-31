@@ -1805,3 +1805,50 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
   background: rgba(12, 40, 36, 0.9);
   color: #c8f7e5;
 }
+
+/* Round 4: 44px touch targets on primary CTAs, clean mobile controls hint, summary grid & Share to X */
+.hero-cta .btn-lg,
+.shift-launch-controls .btn-lg,
+.summary-share-row .btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (hover: none), (pointer: coarse) {
+  .desktop-only-hint { display: none !important; }
+}
+.summary-grid {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(10, 22, 27, 0.85);
+  border: 1px solid rgba(126, 232, 198, 0.16);
+  text-align: center;
+  font-size: 1.08rem;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+}
+.summary-share-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.summary-share-row .btn {
+  width: 100%;
+  text-decoration: none;
+}
+details.prize-disclosure summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.prize-disclosure summary::-webkit-details-marker { display: none; }
+details.prize-disclosure p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.prize-disclosure-short {
+  margin: 0 0 14px;
+  font-size: 0.84rem;
+}

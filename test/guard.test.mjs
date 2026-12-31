@@ -326,10 +326,10 @@ test("shift money values default to 2 decimals unless extra digits are needed an
 
 test("percolator proof notes link to pinned commit 54c7ebe for deposits, withdrawals, and frozen accounts", () => {
   const dep = getPercolatorProofNote({ movementKind: "deposit", direction: "in" });
-  assert.match(dep.links[0].url, /54c7ebe\/Percolator\/Core\/Audit\/PayIn\.lean$/);
+  assert.match(dep.links[0].url, /54c7ebe\/Percolator\/Core\/Audit\/PayIn\.lean#L110$/);
   const wd = getPercolatorProofNote({ movementKind: "withdraw", direction: "out" });
-  assert.match(wd.links[0].url, /54c7ebe\/Percolator\/Core\/Audit\/Never\.lean$/);
-  assert.match(wd.links[1].url, /54c7ebe\/Percolator\/Core\/Audit\/WithdrawCollateral\.lean$/);
+  assert.match(wd.links[0].url, /54c7ebe\/Percolator\/Core\/Audit\/Never\.lean#L94$/);
+  assert.match(wd.links[1].url, /54c7ebe\/Percolator\/Core\/Audit\/WithdrawCollateral\.lean#L123$/);
   const frz = getPercolatorProofNote({ changeKind: "vault-frozen", movementKind: "deposit" });
   assert.match(frz.links[0].url, /54c7ebe\/AUDIT\.md#5-what-is-not-covered$/);
 });
@@ -354,7 +354,8 @@ test("getPercolatorProofNote matches the decisive clue for every anomaly and rea
   }
 
   const poolOut = getPercolatorProofNote({ changeKind: null, movementKind: "pool-withdraw" });
-  assert.ok(poolOut.links.some((l) => l.url.includes("54c7ebe/Percolator/Core/Audit/PotPayout.lean")));
+  assert.ok(poolOut.links.some((l) => l.url.includes("54c7ebe/Percolator/Core/Audit/Never.lean#L37")));
+  assert.ok(poolOut.links.some((l) => l.url.includes("54c7ebe/Percolator/Core/Audit/PotPayout.lean#L116")));
 
   const traderOut = getPercolatorProofNote({ changeKind: null, movementKind: "withdraw" });
   assert.ok(traderOut.links.some((l) => l.label === "WithdrawCollateral.LeavesTheInitialMargin"));
@@ -383,8 +384,9 @@ test("buildShiftShareText formats Daily Shift with date, standard Night Shift, a
   daily.finished = true;
   daily.won = true;
   const dailyText = buildShiftShareText(daily, gradeShift(daily));
-  assert.ok(dailyText.includes("Daily Shift (2026-12-31 UTC)"));
-  assert.ok(dailyText.includes("12/12 right"));
+  assert.ok(dailyText.includes("I caught 12/12 vault deliveries"));
+  assert.ok(dailyText.includes("Daily Shift · 2026-12-31 UTC"));
+  assert.ok(dailyText.includes("Can you beat me? No wallet needed → https://beautyofhelin.github.io/percolator-watch/?daily=1"));
   assert.ok(!dailyText.includes("undefined"));
 
   const std = createShift(history, 42, { includeTutorial: false });
@@ -394,8 +396,8 @@ test("buildShiftShareText formats Daily Shift with date, standard Night Shift, a
   std.finished = true;
   std.won = true;
   const stdText = buildShiftShareText(std, gradeShift(std));
-  assert.ok(stdText.includes("Percolator Watch · Night Shift"));
-  assert.ok(stdText.includes("10/12 right"));
+  assert.ok(stdText.includes("I caught 10/12 vault deliveries"));
+  assert.ok(stdText.includes("?daily=1"));
   assert.ok(!stdText.includes("Daily Shift"));
   assert.ok(!stdText.includes("undefined"));
 });
