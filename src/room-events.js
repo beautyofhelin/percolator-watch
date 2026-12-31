@@ -163,11 +163,48 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     lastStampLabel = null;
   }
 
-  function startConsequence({ verdict, correct, direction, deskZ, reducedMotion = false, onDone = null }) {
+  function applyFinalTruthState(finalVerdict, direction, deskZ, stage) {
+    lastStampLabel = finalVerdict === "normal" ? "CLEARED" : finalVerdict === "suspicious" ? "BLOCKED" : "HOLD";
+    if (finalVerdict === "suspicious") {
+      securityGateGroup.visible = true;
+      gateY = GATE_CLOSED_Y;
+      securityGateGroup.position.y = gateY;
+      gateStripeMat.emissiveIntensity = 1.9;
+      evidenceHoldGroup.visible = false;
+      holdY = HOLD_OPEN_Y;
+      if (stage) {
+        stage.trayTargetZ = Math.max(0.88, deskZ - 0.1);
+        stage.alarmMode = "bad";
+      }
+    } else if (finalVerdict === "unknown") {
+      securityGateGroup.visible = false;
+      gateY = GATE_OPEN_Y;
+      evidenceHoldGroup.visible = true;
+      holdY = HOLD_CLOSED_Y;
+      evidenceHoldGroup.position.set(0, holdY, deskZ - 0.1);
+      if (stage) {
+        stage.trayTargetZ = deskZ - 0.1;
+        stage.alarmMode = "hold";
+      }
+    } else {
+      securityGateGroup.visible = false;
+      gateY = GATE_OPEN_Y;
+      evidenceHoldGroup.visible = false;
+      holdY = HOLD_OPEN_Y;
+      if (stage) {
+        stage.trayTargetZ = direction === "in" ? -2.75 : deskZ + 1.45;
+        stage.doorTargetAngle = 0;
+        stage.alarmMode = "good";
+      }
+    }
+  }
+
+  function startConsequence({ verdict, expectedVerdict = null, correct, direction, deskZ, reducedMotion = false, onDone = null }) {
     const duration = reducedMotion ? 0.01 : 1.35;
     lastStampLabel = verdict === "normal" ? "CLEARED" : verdict === "suspicious" ? "BLOCKED" : "HOLD";
     active = {
       verdict,
+      expectedVerdict: expectedVerdict || verdict,
       correct: Boolean(correct),
       direction: direction || "in",
       deskZ,
@@ -175,6 +212,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       duration,
       onDone,
       doneFired: false,
+      truthApplied: false,
     };
     if (!correct && !reducedMotion) {
       wrongJolt = 1.0;
@@ -203,6 +241,10 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       evidenceHoldGroup.position.set(0, holdY, active.deskZ - 0.1);
     }
     wrongJolt = 0;
+    if (!active.correct && active.expectedVerdict && !active.truthApplied) {
+      active.truthApplied = true;
+      applyFinalTruthState(active.expectedVerdict, active.direction, active.deskZ, null);
+    }
     if (!active.doneFired) {
       active.doneFired = true;
       const cb = active.onDone;
@@ -286,6 +328,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       }
       securityGateGroup.position.y = gateY;
       gateStripeMat.emissiveIntensity = 1.4 + 0.9 * Math.sin(active.elapsed * 16);
+      stage.trayTargetZ = Math.max(0.95, active.deskZ - 0.1);
       stage.alarmMode = "bad";
     } else if (active.verdict === "unknown") {
       // Translucent amber sealed evidence hood lowers smoothly over the cash bundle
@@ -297,6 +340,11 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     }
 
     if (p >= 1 && !active.doneFired) {
+      if (!active.correct && active.expectedVerdict && !active.truthApplied) {
+        active.truthApplied = true;
+        applyFinalTruthState(active.expectedVerdict, active.direction, active.deskZ, stage);
+        if (stage && typeof stage._redrawAllTextures === "function") stage._redrawAllTextures();
+      }
       active.doneFired = true;
       const cb = active.onDone;
       if (typeof cb === "function") cb();
@@ -310,7 +358,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       gateClosed: gateY < 1.8,
       holdClosed: evidenceHoldGroup.visible && holdY < 1.8,
       stampLabel: lastStampLabel,
-      verdict: active?.verdict || null,
+      verdict: active ? (active.truthApplied ? active.expectedVerdict : active.verdict) : null,
       correct: active ? active.correct : null,
     };
   }

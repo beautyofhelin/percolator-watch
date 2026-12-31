@@ -11,6 +11,7 @@ import { STATIONS } from "./guard.js";
 import { createRoomSkyWindow, drawSkyBackdrop } from "./room-sky.js";
 import { createRoomProps } from "./room-props.js";
 import { createRoomEvents } from "./room-events.js";
+import { createDeliveryRobot } from "./room-robot.js";
 
 function reducedMotionPreferred() {
   return typeof window !== "undefined" &&
@@ -725,9 +726,12 @@ export class VaultRoomStage {
     cartRim.position.y = 0.068;
     this.trayGroup.add(cartRim);
 
-    // Cash bundle stack container (rebuilt by size tier, clearly visible on desktop & phone)
+    // Grounded industrial delivery robot carrying the cash tray & displaying its visible chest ID badge
+    this.deliveryRobot = createDeliveryRobot(this.trayGroup, { steelDark, steelBright, brassMat });
+
+    // Cash bundle stack container (sits atop the delivery robot's armored flatbed deck)
     this.cashStacks = new THREE.Group();
-    this.cashStacks.position.y = 0.08;
+    this.cashStacks.position.set(0, 0.115, 0.04);
     this.trayGroup.add(this.cashStacks);
     this.cashBundleMat = new THREE.MeshStandardMaterial({
       color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.35, roughness: 0.55,
@@ -1175,18 +1179,29 @@ export class VaultRoomStage {
     this.wake();
   }
 
-  playConsequence({ verdict, correct, direction, onDone } = {}) {
+  playConsequence({ verdict, expectedVerdict, correct, direction, onDone } = {}) {
     const deskZNow = this.deskGroup ? this.deskGroup.position.z : 2.55;
     this.selectedStation = null;
     this._updateCameraPreset();
+    if (this.deliveryRobot) {
+      this.deliveryRobot.setMode(verdict || "idle");
+    }
     if (this.roomEvents) {
       this.roomEvents.startConsequence({
         verdict,
+        expectedVerdict: expectedVerdict || this.caseObj?.expected || verdict,
         correct: Boolean(correct),
         direction: direction || this.caseObj?.direction || "in",
         deskZ: deskZNow,
         reducedMotion: reducedMotionPreferred(),
-        onDone,
+        onDone: () => {
+          if (this.deliveryRobot) {
+            const st = this.roomEvents.getState();
+            this.deliveryRobot.setMode(st.verdict || "idle");
+          }
+          this._redrawAllTextures();
+          if (typeof onDone === "function") onDone();
+        },
       });
     } else if (typeof onDone === "function") {
       onDone();
@@ -1614,6 +1629,11 @@ export class VaultRoomStage {
     }
     if (this.roomEvents) {
       const evState = this.roomEvents.update(dt, { stage: this, roomProps: this.roomProps });
+      if (this.deliveryRobot) {
+        const st = this.roomEvents.getState();
+        this.deliveryRobot.setMode(st.verdict || "idle");
+        this.deliveryRobot.update(dt, { blackoutMix: b });
+      }
       if (this.roomEvents.isAnimating()) moving = true;
       if (evState.wheelSpinBoost > 0 && this.doorWheel) {
         this.doorWheel.rotation.z += dt * 7.5 * evState.wheelSpinBoost;
@@ -2005,3 +2025,101 @@ export class VaultRoomStage {
     ctx.beginPath();
     ctx.roundRect(vx - 72, 8, 144, 24, 6);
     ctx.fill();
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 12px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("2D VAULT VIEW", vx, 24);
+    ctx.textAlign = "start";
+  }
+}
+
+
+// ==================== REAL 3D HERO VAULT CHAMBER (USES FULL ARCHITECTURAL VAULT ROOM) ====================
+export class HeroVault3D {
+  constructor(canvas) {
+    this.canvas = canvas;
+    if (canvas) canvas.__heroVault3D = this;
+    this.balanceUsd = 8959.98;
+    this.startPrizeUsd = 6504;
+    this.alarmSeverity = "ok";
+    this.stage = new VaultRoomStage(canvas, {});
+    this.rendererMode = this.stage.rendererMode;
+    this.rendererInfo = this.stage.rendererInfo;
+    this._driftRaf = null;
+    this._syncShowcaseCase();
+  }
+
+  _syncShowcaseCase() {
+    const balStr = "$" + Number(this.balanceUsd || 0).toLocaleString("en-US", {
+      minimumFractionDigits: 2, maximumFractionDigits: 2,
+    });
+    const showcaseCase = {
+      id: "hero-live",
+      direction: "in",
+      deltaUsd: 120,
+      beforeText: "$8,954.98",
+      deltaText: "+$5.00",
+      afterText: balStr,
+      scaleUsd: Number(this.balanceUsd || 8959.98),
+      scaleText: balStr,
+      scaleMatches: true,
+      vaultFrozen: this.alarmSeverity === "alarm",
+      sealIntact: this.alarmSeverity !== "alarm",
+      badgeName: "Main Vault Desk",
+      badgeApproved: true,
+      badgeRoleMatches: true,
+      badgeReadable: true,
+      badgeCode: "LIVE WATCH",
+      monitorAvailable: true,
+      monitorOrderOk: true,
+      monitorTimeLabel: "Solana Mainnet",
+      monitorPrevLabel: "317 real moves tracked",
+      monitorGapLabel: "Start prize $6,504.00",
+      focusStations: [],
+    };
+    this.stage.setCase(showcaseCase, new Set(["scale", "monitor", "badge"]));
+    this.stage.alarmMode = this.alarmSeverity === "alarm" ? "alarm" : "clear";
+    this.stage.doorTargetAngle = this.alarmSeverity === "alarm" ? 0 : -0.78;
+    this.rendererMode = this.stage.rendererMode;
+    this.rendererInfo = this.stage.rendererInfo;
+  }
+
+  setBalance(balanceUsd, startPrizeUsd = 6504) {
+    this.balanceUsd = Number(balanceUsd) || 8959.98;
+    this.startPrizeUsd = Number(startPrizeUsd) || 6504;
+    this._syncShowcaseCase();
+  }
+
+  setAlarmState(severity = "ok") {
+    this.alarmSeverity = severity;
+    this._syncShowcaseCase();
+  }
+
+  start() {
+    this.stage.start();
+    const reduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || this._driftRaf) return;
+    const t0 = performance.now();
+    const tick = (now) => {
+      this._driftRaf = requestAnimationFrame(tick);
+      if (document.hidden || !this.stage.visible) return;
+      const elapsed = (now - t0) / 1000;
+      this.stage.dragYaw = Math.sin(elapsed * 0.28) * 0.085;
+      this.stage.dragPitch = Math.sin(elapsed * 0.19) * 0.025;
+      this.stage.wake();
+    };
+    this._driftRaf = requestAnimationFrame(tick);
+  }
+
+  render() {
+    if (this.stage) this.stage.render();
+  }
+
+  stop() {
+    if (this._driftRaf) {
+      cancelAnimationFrame(this._driftRaf);
+      this._driftRaf = null;
+    }
+    this.stage.stop();
+  }
+}
