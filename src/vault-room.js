@@ -118,7 +118,7 @@ function drawReceiptTexture(ctx, w, h, c, inspected, stampLabel = null) {
   const W = 768, H = Math.round(h / s);
 
   // Warm matte ledger paper (no blown-out pure white glare)
-  ctx.fillStyle = "#f0ece0";
+  ctx.fillStyle = "#ded6c3";
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = "#475569";
   ctx.lineWidth = 10;
@@ -149,18 +149,21 @@ function drawReceiptTexture(ctx, w, h, c, inspected, stampLabel = null) {
   ctx.fillText((c.movementRole || c.headline || "").slice(0, 26), 54, 224);
 
   const rows = [
-    ["BEFORE", c.beforeText, "#05080f"],
-    ["CHANGE", c.deltaText, c.direction === "in" ? "#044e37" : "#8b1111"],
-    ["AFTER", c.afterText, "#05080f"],
+    ["BEFORE", c.beforeText, "#000000"],
+    ["CHANGE", c.deltaText, c.direction === "in" ? "#023828" : "#7f1d1d"],
+    ["AFTER", c.afterText, "#000000"],
   ];
   let y = 286;
   for (const [label, val, col] of rows) {
-    ctx.fillStyle = "#111827";
-    ctx.font = "900 38px ui-monospace, Menlo, monospace";
+    ctx.fillStyle = "#090d14";
+    ctx.font = "900 40px ui-monospace, Menlo, monospace";
     ctx.fillText(label, 54, y);
     ctx.fillStyle = col;
-    ctx.font = "900 70px ui-monospace, Menlo, monospace";
-    ctx.fillText(val || "", 54, y + 70);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.6;
+    ctx.font = "900 74px ui-monospace, Menlo, monospace";
+    ctx.strokeText(val || "", 54, y + 72);
+    ctx.fillText(val || "", 54, y + 72);
     y += 156;
   }
 
@@ -731,7 +734,7 @@ export class VaultRoomStage {
 
     // Cash bundle stack container (sits atop the delivery robot's armored flatbed deck)
     this.cashStacks = new THREE.Group();
-    this.cashStacks.position.set(0, 0.115, 0.04);
+    this.cashStacks.position.set(0, 0.125, 0.18);
     this.trayGroup.add(this.cashStacks);
     this.cashBundleMat = new THREE.MeshStandardMaterial({
       color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.35, roughness: 0.55,

@@ -119,7 +119,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
   });
   disposables.push(holdGlassMat, holdFrameMat);
 
-  const hoodW = 0.68, hoodH = 0.52, hoodD = 0.72;
+  const hoodW = 0.76, hoodH = 0.92, hoodD = 0.82;
   const hoodBox = new THREE.Mesh(new THREE.BoxGeometry(hoodW, hoodH, hoodD), holdGlassMat);
   hoodBox.position.y = hoodH / 2;
   evidenceHoldGroup.add(hoodBox);
