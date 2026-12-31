@@ -196,7 +196,7 @@ function drawReceiptTexture(ctx, w, h, c, inspected, stampLabel = null) {
 }
 
 
-function drawPortraitReceipt(ctx, w, h, c, inspected, stampLabel, ratio) {
+function drawPortraitReceipt(ctx, w, h, c, inspected, stampLabel, ratio, detail = false) {
   // Draw in the wide clipboard's physical proportions, then map onto the existing texture.
   const W = 1536, H = Math.round(W / ratio);
   ctx.save();
@@ -207,7 +207,7 @@ function drawPortraitReceipt(ctx, w, h, c, inspected, stampLabel, ratio) {
   ctx.lineWidth = 10;
   ctx.strokeRect(10, 10, W - 20, H - 20);
 
-  const headerH = Math.round(H * 0.23);
+  const headerH = detail ? 150 : Math.round(H * 0.23);
   ctx.fillStyle = "#0b1520";
   ctx.fillRect(20, 20, W - 40, headerH - 12);
   ctx.textBaseline = "middle";
@@ -259,6 +259,33 @@ function drawPortraitReceipt(ctx, w, h, c, inspected, stampLabel, ratio) {
     const role = c.movementRole || "";
     fit(role, 68, W - 540, 700);
     ctx.fillText(role, W - 48, 20 + (headerH - 12) / 2);
+  }
+
+  if (detail) {
+    const detailRows = [
+      ["BEFORE", c.beforeText || "", "#05080f"],
+      ["CHANGE", c.deltaText || "", c.direction === "in" ? "#025c3c" : "#9f1720"],
+      ["AFTER", c.afterText || "", "#05080f"],
+    ];
+    const top = 20 + headerH;
+    const sectionH = (H - top - 24) / 3;
+    detailRows.forEach(([label, value, color], i) => {
+      const y = top + sectionH * i;
+      if (i > 0) {
+        ctx.fillStyle = "#b8ae98";
+        ctx.fillRect(48, y - 2, W - 96, 4);
+      }
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#334155";
+      ctx.font = "800 78px system-ui, sans-serif";
+      ctx.fillText(label, 64, y + sectionH * 0.20);
+      ctx.textAlign = "center";
+      ctx.fillStyle = color;
+      fit(value, Math.min(290, Math.floor(sectionH * 0.60)), W - 140);
+      ctx.fillText(value, W / 2, y + sectionH * 0.61);
+    });
+    ctx.restore();
+    return;
   }
 
   const rows = [
@@ -1129,13 +1156,34 @@ export class VaultRoomStage {
     }
   }
 
+  _redrawReceiptTexture() {
+    const c = this.caseObj;
+    const rCtx = this.receiptCanvas.getContext("2d");
+    const portrait = (this.width / Math.max(1, this.height)) < 0.85;
+    if (rCtx) {
+      const stamp = this.roomEvents?.getState().stampLabel || null;
+      const inspected = this.inspected.has(STATIONS.RECEIPT);
+      if (portrait) {
+        const detail = this.selectedStation === STATIONS.RECEIPT;
+        // Match the texture to the paper while the receipt unfolds for reading.
+        const depth = this.receiptGroup ? Math.max(1, this.receiptGroup.scale.z) : 1;
+        const paper = this.receiptPaper;
+        const paperX = paper ? paper.scale.x : 1;
+        const paperY = paper ? paper.scale.y : 1;
+        drawPortraitReceipt(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, inspected, stamp, (0.68 * 3.30 * paperX) / (0.84 * depth * paperY), detail);
+        this._receiptDrawnDepth = depth;
+      } else {
+        drawReceiptTexture(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, inspected, stamp);
+      }
+    }
+    this.receiptTex.needsUpdate = true;
+  }
+
   _redrawAllTextures() {
     if (this.rendererMode !== "webgl") return;
     const c = this.caseObj;
 
-    const rCtx = this.receiptCanvas.getContext("2d");
-    if (rCtx) ((this.width / Math.max(1, this.height)) < 0.85 ? drawPortraitReceipt : drawReceiptTexture)(rCtx, this.receiptCanvas.width, this.receiptCanvas.height, c, this.inspected.has(STATIONS.RECEIPT), this.roomEvents?.getState().stampLabel || null, (0.68 * 3.30) / (0.84 * 1.12));
-    this.receiptTex.needsUpdate = true;
+    this._redrawReceiptTexture();
 
     const bCtx = this.badgeCanvas.getContext("2d");
     if (bCtx) drawBadgeTexture(bCtx, this.badgeCanvas.width, this.badgeCanvas.height, c, this.inspected.has(STATIONS.BADGE));
@@ -1218,7 +1266,7 @@ export class VaultRoomStage {
       place(props.mugShadow, isPortrait ? 0.72 : 1.78, isPortrait ? -0.4 : 0.28);
       place(props.keysGroup, isPortrait ? 1.48 : 1.72, isPortrait ? -0.43 : -0.26);
       place(props.keysShadow, isPortrait ? 1.48 : 1.72, isPortrait ? -0.43 : -0.26);
-      place(props.badgeShadow, isPortrait ? -0.94 : isLandscapePhone ? -1.20 : -1.04, isPortrait ? -0.12 : 0.02);
+      place(props.badgeShadow, isPortrait ? -0.94 : isLandscapePhone ? -1.20 : -1.04, isPortrait ? -0.36 : 0.02);
       place(props.receiptShadow, isPortrait ? 0 : 0.96, isPortrait ? 0.72 : 0.05);
       place(props.inkPad, isPortrait ? 1.1 : 1.48, isPortrait ? -0.39 : 0.02);
       place(props.inkFoam, isPortrait ? 1.1 : 1.48, isPortrait ? -0.39 : 0.02);
@@ -1256,7 +1304,7 @@ export class VaultRoomStage {
     }
 
     if (this.monitorGroup && this.scaleGroup) {
-      this.monitorGroup.position.set(isPortrait ? -1.16 : isLandscapePhone ? -2.82 : -sideX, isPortrait ? 1.72 : 2.05, isPortrait ? -0.05 : -1.15);
+      this.monitorGroup.position.set(isPortrait ? -1.16 : isLandscapePhone ? -2.82 : -sideX, isPortrait ? 1.80 : 2.05, isPortrait ? -0.30 : -1.15);
       this.monitorGroup.rotation.y = isPortrait ? 0.20 : 0.42;
       this.monitorGroup.scale.setScalar(isPortrait ? 0.77 : 1.0);
       this.scaleGroup.position.set(isPortrait ? 1.15 : isLandscapePhone ? 2.82 : sideX, 0, isPortrait ? 0.05 : -1.05);
@@ -1280,13 +1328,14 @@ export class VaultRoomStage {
     }
     if (this.badgeGroup && this.receiptGroup) {
       this.badgeGroup.position.x = isPortrait ? -0.94 : isLandscapePhone ? -1.20 : -1.04;
-      this.badgeGroup.position.z = isPortrait ? -0.14 : 0.0;
+      this.badgeGroup.position.z = isPortrait ? -0.38 : 0.0;
       this.badgeGroup.rotation.y = isPortrait ? 0.08 : 0.22;
       this.badgeGroup.scale.setScalar(isPortrait ? 1.06 : isLandscapePhone ? 0.94 : 1);
       this.receiptGroup.position.x = isPortrait ? 0 : 0.96;
       this.receiptGroup.position.z = isPortrait ? 0.70 : 0.0;
       this.receiptGroup.rotation.y = isPortrait ? 0 : -0.14;
-      this.receiptGroup.scale.set(isPortrait ? 3.30 : 1, 1, isPortrait ? 1.12 : 1);
+      const readingDepth = isPortrait && this.receiptUnfold ? 1 + this.receiptUnfold * 1.90 : 1;
+      this.receiptGroup.scale.set(isPortrait ? 3.30 : 1, 1, readingDepth);
       this.receiptClip.visible = !isPortrait;
       if (this._receiptPortrait !== isPortrait) {
         this._receiptPortrait = isPortrait;
@@ -1298,13 +1347,14 @@ export class VaultRoomStage {
     const rx = isPortrait ? 0 : 0.96;
     const bx = isPortrait ? -0.94 : -1.04;
     const rz = deskZ + (isPortrait ? 0.70 : 0.0);
-    const bz = deskZ + (isPortrait ? -0.14 : 0.0);
+    const bz = deskZ + (isPortrait ? -0.38 : 0.0);
     if (st === STATIONS.RECEIPT) {
       if (isPortrait) {
         const distance = Math.max(3.35, 0.76 / Math.max(0.4, aspect) * 3.35);
-        this.camTargetPos.set(0, 1.28 + distance * 0.72, rz + distance * 0.70);
-        this.camTargetLook.set(0, 1.28, rz);
-        this.flashTarget.set(0, 1.28, rz);
+        const tilt = 0.65;
+        this.camTargetPos.set(0, 1.98 + distance * Math.cos(tilt), rz + distance * Math.sin(tilt));
+        this.camTargetLook.set(0, 1.98, rz);
+        this.flashTarget.set(0, 2.0, rz);
       } else {
         this.camTargetPos.set(rx + 0.02, 2.18, rz + 1.32);
         this.camTargetLook.set(rx, 1.24, rz - 0.02);
@@ -1333,9 +1383,9 @@ export class VaultRoomStage {
     } else if (st === STATIONS.MONITOR) {
       const mx = isPortrait ? -1.10 : -sideX;
       if (isPortrait) {
-        this.camTargetPos.set(mx + 0.20, 2.25, 2.25);
-        this.camTargetLook.set(mx, 1.40, -0.05);
-        this.flashTarget.set(mx, 1.72, -0.05);
+        this.camTargetPos.set(mx + 0.20, 2.30, 2.00);
+        this.camTargetLook.set(mx, 1.48, -0.30);
+        this.flashTarget.set(mx, 1.80, -0.30);
       } else if (isLandscapePhone) {
         this.camTargetPos.set(mx + 0.48, 2.05, 1.45);
         this.camTargetLook.set(mx, 1.98, -1.15);
@@ -1411,7 +1461,9 @@ export class VaultRoomStage {
   }
 
   focusOverview() {
+    const wasReceipt = this.selectedStation === STATIONS.RECEIPT;
     this.selectedStation = null;
+    if (wasReceipt && (this.width / Math.max(1, this.height)) < 0.85) this._redrawReceiptTexture();
     this.dragYaw = 0;
     this.dragPitch = 0;
     this._updateCameraPreset();
@@ -1435,6 +1487,16 @@ export class VaultRoomStage {
     const deskZNow = this.deskGroup ? this.deskGroup.position.z : 2.55;
     this.selectedStation = null;
     this._fastCamTimer = 0;
+    if (this.receiptUnfold) {
+      this.receiptUnfold = 0;
+      if (this.receiptGroup && (this.width / Math.max(1, this.height)) < 0.85) {
+        this.receiptGroup.scale.set(3.30, 1, 1);
+        this.receiptGroup.position.y = 1.31;
+        this.receiptPaper.scale.set(1, 1, 1);
+        this.receiptPaper.position.z = 0.02;
+        this.receiptGroup.rotation.x = 0.55;
+      }
+    }
     this._updateCameraPreset();
     // Snap to the overview so the mid-verdict frame never stays in a close-up that clips a station.
     if (this.camera) {
@@ -1836,8 +1898,29 @@ export class VaultRoomStage {
     if (this.receiptGroup) {
       const upright = (this.width / Math.max(1, this.height)) < 0.85;
       const restTilt = upright ? 0.55 : 0;
-      this.receiptGroup.position.y = 1.04 + (upright ? 0.30 : 0) + this.receiptLift * (upright ? 0.03 : 0.22);
-      this.receiptGroup.rotation.x = restTilt + this.receiptLift * (upright ? 0.05 : 0.44);
+      const unfoldTarget = upright && this.selectedStation === STATIONS.RECEIPT ? 1 : 0;
+      const unfoldNow = this.receiptUnfold || 0;
+      let unfoldNext = instant || !upright ? unfoldTarget : unfoldNow + (unfoldTarget - unfoldNow) * k;
+      if (Math.abs(unfoldTarget - unfoldNext) < 0.005) unfoldNext = unfoldTarget;
+      else moving = true;
+      this.receiptUnfold = unfoldNext;
+      this.receiptGroup.scale.set(upright ? 3.30 : 1, 1, upright ? 1 + unfoldNext * 1.90 : 1);
+      // Keep the clipboard border thin while the portrait receipt unfolds.
+      const paperDepth = 1 + unfoldNext * 1.90;
+      this.receiptPaper.scale.set(
+        upright ? 1 + unfoldNext * (0.725 / 0.68 - 1) : 1,
+        upright ? 1 + unfoldNext * (((0.94 - 0.12 / paperDepth) / 0.84) - 1) : 1,
+        1
+      );
+      this.receiptPaper.position.z = upright ? 0.02 * (1 - unfoldNext) : 0.02;
+      this.receiptGroup.position.y = 1.04 + (upright ? 0.27 : 0) + (upright ? unfoldNext * 0.67 : this.receiptLift * 0.22);
+      this.receiptGroup.rotation.x = restTilt + (upright ? unfoldNext * 0.10 : this.receiptLift * 0.44);
+      if (upright && this.rendererMode === "webgl") {
+        const depth = this.receiptGroup.scale.z;
+        if (this._receiptDrawnDepth !== undefined && Math.abs(depth - this._receiptDrawnDepth) > 0.0001 && (unfoldNext === unfoldTarget || Math.abs(depth - this._receiptDrawnDepth) > 0.12)) {
+          this._redrawReceiptTexture();
+        }
+      }
 
       // Move the wide foreground receipt out of the way while another portrait station is inspected.
       const clearForeground = upright && this.selectedStation && this.selectedStation !== STATIONS.RECEIPT;
@@ -1851,8 +1934,8 @@ export class VaultRoomStage {
         this.receiptGroup.position.z = 0.70 + clearNext * 2.7;
         this.receiptGroup.position.y -= clearNext * 0.25;
         this.receiptGroup.visible = clearNext < 0.99;
-        this.receiptHalo.visible = clearNext < 0.01;
-        this.roomProps.receiptShadow.visible = clearNext < 0.01;
+        this.receiptHalo.visible = clearNext < 0.01 && unfoldNext < 0.05;
+        this.roomProps.receiptShadow.visible = clearNext < 0.01 && unfoldNext < 0.05;
       } else {
         this.receiptGroup.position.z = 0;
         this.receiptGroup.visible = true;
