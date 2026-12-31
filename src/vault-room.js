@@ -1120,9 +1120,9 @@ export class VaultRoomStage {
       this.camTargetLook.set(mx, 2.00, -1.15);
       this.flashTarget.set(mx, 2.00, -1.05);
     } else if (this.lightingMode === "sunrise") {
-      // Share-worthy sunrise payoff: rising sun disc over skyline, golden shafts & sunlit floor/desk in one frame
-      this.camTargetPos.set(isPortrait ? -0.18 : -0.25, isPortrait ? 2.75 : 2.76, isPortrait ? 5.85 : 5.60);
-      this.camTargetLook.set(isPortrait ? 0.30 : 0.35, isPortrait ? 2.18 : 2.28, -1.85);
+      // Share-worthy sunrise payoff: blazing sun disc in Pane 4, golden shafts, sunlit floor/desk & unclipped stations
+      this.camTargetPos.set(isPortrait ? -0.04 : -0.14, isPortrait ? 2.88 : 2.74, isPortrait ? 6.08 : 5.82);
+      this.camTargetLook.set(isPortrait ? 0.08 : 0.22, isPortrait ? 2.02 : 2.18, isPortrait ? -1.25 : -1.75);
     } else {
       // Overview framing: vault & window above, robot centered on chute, all 4 stations unclipped & separate below
       this.camTargetPos.set(0, isPortrait ? 2.95 : 2.64, isPortrait ? 5.75 : 6.12);
@@ -1637,28 +1637,33 @@ export class VaultRoomStage {
       this.scene.background.setRGB(rBg, gBg, bBg);
     }
     if (this.hemiLight) {
-      this.hemiLight.intensity = 1.38 * (1 - b * 0.96) + s * 1.45;
+      this.hemiLight.intensity = 1.38 * (1 - b * 0.96) + s * 2.15;
       const coolSky = new THREE.Color(0x9ed0e6);
-      const goldSky = new THREE.Color(0xffd07a);
+      const goldSky = new THREE.Color(0xffc857);
       const coolGnd = new THREE.Color(0x162430);
-      const goldGnd = new THREE.Color(0x7c481c);
+      const goldGnd = new THREE.Color(0xa65a18);
       this.hemiLight.color.copy(coolSky).lerp(goldSky, s);
       this.hemiLight.groundColor.copy(coolGnd).lerp(goldGnd, s);
     }
     if (this.frontFillLight) {
-      this.frontFillLight.intensity = 0.95 * (1 - b) + s * 0.85;
+      this.frontFillLight.intensity = 0.95 * (1 - b) + s * 1.45;
       const coolFill = new THREE.Color(0xb8dcf0);
-      const goldFill = new THREE.Color(0xffc970);
+      const goldFill = new THREE.Color(0xffb84d);
       this.frontFillLight.color.copy(coolFill).lerp(goldFill, s);
     }
-    if (this.overheadLight) this.overheadLight.intensity = 44 * (1 - b) + s * 10;
+    if (this.overheadLight) {
+      this.overheadLight.intensity = 44 * (1 - b) + s * 14;
+      const coolOver = new THREE.Color(0xdaf0ff);
+      const goldOver = new THREE.Color(0xffb84d);
+      this.overheadLight.color.copy(coolOver).lerp(goldOver, s);
+    }
     if (this.deskLampLight) {
-      this.deskLampLight.color.setHex(s > 0.2 ? 0xffc462 : 0xffb454);
-      this.deskLampLight.intensity = 19.5 * (1 - b) + s * 6;
+      this.deskLampLight.color.setHex(s > 0.2 ? 0xffb84d : 0xffb454);
+      this.deskLampLight.intensity = 19.5 * (1 - b) + s * 9;
     }
     if (this.sunriseLight) {
-      this.sunriseLight.color.setHex(0xffc966);
-      this.sunriseLight.intensity = s * 4.5;
+      this.sunriseLight.color.setHex(0xffb338);
+      this.sunriseLight.intensity = s * 8.5;
     }
     if (this.roomSky) {
       const hour = this.caseObj?.hour || 1;

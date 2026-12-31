@@ -11,8 +11,8 @@ const BUILDINGS = [
   { x: 0.355, w: 0.072, h: 0.39, lit: [2, 6] },
   { x: 0.435, w: 0.052, h: 0.72, lit: [1, 4, 8, 11] },
   { x: 0.495, w: 0.06, h: 0.45, lit: [0, 5] },
-  { x: 0.56, w: 0.045, h: 0.62, lit: [2, 6, 9] },
-  { x: 0.612, w: 0.065, h: 0.41, lit: [1, 3] },
+  { x: 0.56, w: 0.045, h: 0.34, lit: [2, 6] },
+  { x: 0.612, w: 0.065, h: 0.36, lit: [1, 3] },
   { x: 0.685, w: 0.054, h: 0.68, lit: [0, 4, 8, 10] },
   { x: 0.745, w: 0.046, h: 0.52, lit: [2, 5] },
   { x: 0.798, w: 0.066, h: 0.44, lit: [1, 6] },
@@ -80,10 +80,10 @@ export function drawSkyBackdrop(ctx, w, h, { hour = 1, sunriseMix = 0, blackoutM
   const baseMid = nightMid.map((v) => v * (1 - darkK));
   const baseBot = nightBot.map((v) => v * (1 - darkK));
 
-  // Sunrise palette (violet zenith -> coral/rose mid -> warm golden amber horizon)
-  const dawnTop = [44, 52, 108];
-  const dawnMid = [224, 114, 92];
-  const dawnBot = [255, 206, 118];
+  // Sunrise palette (deep indigo-violet zenith -> rich coral-amber mid -> glowing gold horizon)
+  const dawnTop = [58, 48, 104];
+  const dawnMid = [238, 116, 62];
+  const dawnBot = [255, 214, 112];
 
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, mixRgb(baseTop, dawnTop, sunriseMix));
@@ -129,36 +129,36 @@ export function drawSkyBackdrop(ctx, w, h, { hour = 1, sunriseMix = 0, blackoutM
     ctx.restore();
   }
 
-  // Rising sun disc & blazing atmospheric horizon glow on win (positioned cleanly in open right window pane x=0.75)
+  // Rising sun disc & blazing golden glow dead-center in open Pane 4 (u=0.587, world x=+0.72 — visible on BOTH desktop & phone!)
   if (sunriseMix > 0.02) {
-    const sunX = w * 0.75;
-    const sunY = h * lerp(0.94, 0.34, sunriseMix);
-    // Warm golden atmospheric glow around the rising sun
-    const halo = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, w * 0.42);
-    halo.addColorStop(0, `rgba(255, 240, 175, ${(0.95 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(0.20, `rgba(255, 176, 68, ${(0.78 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(0.50, `rgba(244, 108, 48, ${(0.36 * sunriseMix).toFixed(3)})`);
-    halo.addColorStop(1, "rgba(244, 108, 48, 0)");
+    const sunX = w * 0.587;
+    const sunY = h * lerp(0.88, 0.44, sunriseMix);
+    // Wide dramatic golden-amber atmospheric bloom
+    const halo = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, w * 0.46);
+    halo.addColorStop(0, `rgba(255, 248, 200, ${(0.98 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(0.16, `rgba(255, 190, 66, ${(0.88 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(0.42, `rgba(244, 104, 34, ${(0.46 * sunriseMix).toFixed(3)})`);
+    halo.addColorStop(1, "rgba(244, 104, 34, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, w, h);
 
-    // Clear, crisp, aspect-corrected rising solar disc (round in 3D!) with blazing golden-orange rim
-    const rx = 28 + sunriseMix * 12;
+    // Unmistakable, crisp, aspect-corrected rising solar disc partly above the dark skyline
+    const rx = 34 + sunriseMix * 18;
     const ry = rx * 1.32;
     ctx.save();
     ctx.translate(sunX, sunY);
     ctx.scale(1, ry / rx);
-    const discGrad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
-    discGrad.addColorStop(0, "#fffef5");
-    discGrad.addColorStop(0.62, "#ffe17d");
-    discGrad.addColorStop(0.90, "#ff9d2e");
-    discGrad.addColorStop(1, "#ff6b1a");
+    const discGrad = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+    discGrad.addColorStop(0, "#ffffff");
+    discGrad.addColorStop(0.50, "#fff29e");
+    discGrad.addColorStop(0.82, "#ffaa22");
+    discGrad.addColorStop(1, "#ff6a00");
     ctx.fillStyle = discGrad;
     ctx.beginPath();
     ctx.arc(0, 0, rx, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = `rgba(255, 210, 100, ${Math.min(1, sunriseMix * 1.15).toFixed(3)})`;
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = `rgba(255, 232, 148, ${Math.min(1, sunriseMix * 1.2).toFixed(3)})`;
+    ctx.lineWidth = 4.5;
     ctx.stroke();
     ctx.restore();
   }
@@ -251,8 +251,8 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
     group.add(mullion);
   }
   // Horizontal transom bar
-  const transom = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.055, 0.1), steelDark);
-  transom.position.set(0, 0.06, 0.04);
+  const transom = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.05, 0.1), steelDark);
+  transom.position.set(0, 0.36, 0.04);
   group.add(transom);
 
   // Soft-feathered volumetric sunrise shafts streaming from the window into the room
@@ -285,22 +285,23 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
   windowSpill.position.set(0.8, -0.3, 0.9);
   group.add(windowSpill);
 
-  // Warm golden directional sunlight pouring from the clerestory window onto the floor and guard desk
-  const sunSpot = new THREE.SpotLight(0xffb957, 0, 18, 0.72, 0.58, 1.1);
-  sunSpot.position.set(1.6, 4.1, -2.55);
-  sunSpot.target.position.set(0, 0.9, 1.45);
+  // Warm golden directional sunlight pouring from Pane 4 onto the floor, walls, and guard desk
+  const sunSpot = new THREE.SpotLight(0xffb84d, 0, 20, 0.85, 0.55, 1.0);
+  sunSpot.position.set(0.75, 4.05, -2.55);
+  sunSpot.target.position.set(-0.1, 0.85, 1.65);
   scene.add(sunSpot);
   scene.add(sunSpot.target);
 
-  // Visible warm golden sunlight patch landing across the floor & desk top during sunrise
+  // Crisp, unmistakable golden window-light pools landing across the floor & desk top during sunrise
   const patchCanvas = document.createElement("canvas");
   patchCanvas.width = 256;
   patchCanvas.height = 256;
   const pctx = patchCanvas.getContext("2d");
-  const pg = pctx.createRadialGradient(128, 128, 10, 128, 128, 124);
-  pg.addColorStop(0, "rgba(255, 214, 120, 0.65)");
-  pg.addColorStop(0.55, "rgba(255, 178, 76, 0.28)");
-  pg.addColorStop(1, "rgba(255, 160, 60, 0)");
+  const pg = pctx.createRadialGradient(128, 128, 14, 128, 128, 124);
+  pg.addColorStop(0, "rgba(255, 232, 148, 0.92)");
+  pg.addColorStop(0.45, "rgba(255, 184, 72, 0.58)");
+  pg.addColorStop(0.78, "rgba(245, 142, 42, 0.22)");
+  pg.addColorStop(1, "rgba(245, 142, 42, 0)");
   pctx.fillStyle = pg;
   pctx.fillRect(0, 0, 256, 256);
   const patchTex = new THREE.CanvasTexture(patchCanvas);
@@ -311,14 +312,14 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  const floorSunPatch = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.8), patchMat);
+  const floorSunPatch = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.2), patchMat);
   floorSunPatch.rotation.x = -Math.PI / 2;
-  floorSunPatch.position.set(0.15, 0.025, 0.65);
+  floorSunPatch.position.set(0.15, 0.03, 0.65);
   scene.add(floorSunPatch);
 
-  const deskSunPatch = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.25), patchMat);
+  const deskSunPatch = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.38), patchMat);
   deskSunPatch.rotation.x = -Math.PI / 2;
-  deskSunPatch.position.set(0.1, 1.072, 2.35);
+  deskSunPatch.position.set(0.05, 1.076, 2.40);
   scene.add(deskSunPatch);
 
   let lastDrawKey = "";
@@ -340,14 +341,14 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
       beamMats[i].opacity = shaftOpacity * (0.90 + 0.10 * Math.sin(t * 0.9 + i));
     }
 
-    sunSpot.intensity = sunMix * 12.5;
-    patchMat.opacity = sunMix * 0.82;
+    sunSpot.intensity = sunMix * 18.0;
+    patchMat.opacity = sunMix * 0.94;
     floorSunPatch.visible = sunMix > 0.02;
     deskSunPatch.visible = sunMix > 0.02;
 
     if (sunMix > 0.04) {
-      windowSpill.color.setHex(0xffbe5c);
-      windowSpill.intensity = 2.6 + sunMix * 20.0;
+      windowSpill.color.setHex(0xffb84d);
+      windowSpill.intensity = 2.6 + sunMix * 28.0;
     } else {
       windowSpill.color.setHex(blackoutMix > 0.5 ? 0x26354d : 0x7aa8d8);
       windowSpill.intensity = Math.max(0.25, 2.4 * (1 - blackoutMix * 0.85));
