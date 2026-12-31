@@ -495,7 +495,8 @@ function updatePlayHud() {
     // Stop and hide timer during reveal so it never sits frozen on a red countdown
     timerEl.hidden = true;
   } else if (!sh.timedMode || !c || c.isTutorial) {
-    timerEl.hidden = false;
+    // On narrow phones the topbar already shows the active Untimed toggle; hide duplicate chip so Clues never clips.
+    timerEl.hidden = narrow;
     timerEl.textContent = "Untimed";
     timerEl.className = "hud-chip mono";
   } else {

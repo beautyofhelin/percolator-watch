@@ -1717,7 +1717,7 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
   .guard-console.is-playing .play-hud .trust-wrap { padding-left: 5px; padding-right: 5px; font-size: 0.7rem; }
   .guard-console.is-playing .play-hud .trust-track { width: 28px; }
 }
-@media (max-width: 340px) and (orientation: portrait) {
+@media (max-width: 410px) and (orientation: portrait) {
   .guard-console.is-playing .play-hud .trust-track { display: none; }
 }
 
