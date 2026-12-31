@@ -1,5 +1,5 @@
 import { scanMainnet, validSnapshot } from "./chain.js";
-import { formatElapsed, vaultStatus, countdownLabel, computeVaultBacking } from "./status.js";
+import { formatElapsed, vaultStatus, countdownLabel, computeVaultBacking, activeDailyStreak } from "./status.js";
 import { evaluateAlarm, ALARM_FIXTURES } from "./alarm.js";
 import {
   createShift,
@@ -28,6 +28,41 @@ import { createRevealGuard } from "./reveal-guard.js";
 
 const $ = (id) => document.getElementById(id);
 const revealGuard = createRevealGuard();
+
+// Verdict input guard: after a transition (Next, Start Hour 1, new shift) the second click/tap of a
+// double-click can land on a verdict button that appears in the same spot. Ignore verdict input for
+// 400 ms after the new case renders, and require a pointer press that started after it rendered.
+const VERDICT_GUARD_MS = 400;
+let caseRenderedAt = -Infinity;
+let verdictPressStartedAt = -Infinity;
+let verdictPressFromPointer = false;
+let lastPointerDownAt = -Infinity;
+
+// Event time stamps share the performance.now() clock, so they record when the input happened
+// even if a busy main thread delivers the event later.
+function pointerEventTime(e) {
+  return e && Number.isFinite(e.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
+}
+
+function markCaseRendered() {
+  caseRenderedAt = performance.now();
+  verdictPressFromPointer = false;
+}
+
+function verdictInputAllowed(repeat = false) {
+  if (repeat) return false;
+  // Judge a pointer verdict by when the press started, not when the click arrives.
+  // Touch clicks can be delivered hundreds of ms after pointerdown, so a second tap
+  // that began inside the guard window must still be ignored.
+  if (verdictPressFromPointer) {
+    if (verdictPressStartedAt < caseRenderedAt) return false;
+    if (verdictPressStartedAt - caseRenderedAt < VERDICT_GUARD_MS) return false;
+    return true;
+  }
+  if (performance.now() - caseRenderedAt < VERDICT_GUARD_MS) return false;
+  return true;
+}
+
 
 
 // Practice round only: make the next thing to tap glow, so a first-time player sees where to go.
@@ -62,6 +97,15 @@ function setTutorialVisible(visible) {
   $("tutorial-banner").hidden = !visible;
   const landscapeSkip = $("skip-tutorial-landscape");
   if (landscapeSkip) landscapeSkip.hidden = !visible;
+}
+
+/** If the result panel is too short to show Next, scroll just enough to bring Next into view. */
+function keepNextInView(panel, btn) {
+  if (!panel || !btn || panel.hidden || typeof panel.getBoundingClientRect !== "function") return;
+  const pr = panel.getBoundingClientRect();
+  const br = btn.getBoundingClientRect();
+  if (br.bottom > pr.bottom - 2) panel.scrollTop += br.bottom - pr.bottom + 6;
+  else if (br.top < pr.top + 2) panel.scrollTop -= pr.top - br.top + 6;
 }
 
 function advanceAfterReveal(repeat = false) {
@@ -678,6 +722,7 @@ function startCaseClock() {
 function renderActiveCase() {
   const sh = state.shift;
   if (!sh) return;
+  markCaseRendered();
   $("guard-idle").hidden = true;
 
   if (sh.finished) {
@@ -734,10 +779,12 @@ function renderActiveCase() {
   else stopCaseTimer();
 }
 
-function handleVerdict(verdict, timedOut = false) {
+function handleVerdict(verdict, timedOut = false, repeat = false) {
   const sh = state.shift;
   if (!sh || sh.finished || state.awaitingNext) return;
   if (sh.paused && !timedOut) return;
+  if (!timedOut && !verdictInputAllowed(repeat)) { verdictPressFromPointer = false; return; }
+  verdictPressFromPointer = false;
   stopCaseTimer();
 
   if (state.awaitingNext || state.consequenceActive) return;
@@ -786,8 +833,12 @@ function handleVerdict(verdict, timedOut = false) {
     if (hintEl) hintEl.hidden = true;
     if (state.awaitingNext) {
       fb.hidden = false;
+      fb.scrollTop = 0;
+      const fbScroll = fb.querySelector(".feedback-scroll");
+      if (fbScroll) fbScroll.scrollTop = 0;
       const nb = $("next-case-btn");
-      if (nb) nb.focus();
+      if (nb) nb.focus({ preventScroll: true });
+      keepNextInView(fb, nb);
     }
   };
 
@@ -900,7 +951,12 @@ function handleVerdict(verdict, timedOut = false) {
   }
 
   updatePlayHud();
-  nextBtn.focus();
+  const fbPanel = $("case-feedback");
+  if (fbPanel) fbPanel.scrollTop = 0;
+  const fbScroll = fbPanel && fbPanel.querySelector(".feedback-scroll");
+  if (fbScroll) fbScroll.scrollTop = 0;
+  nextBtn.focus({ preventScroll: true });
+  if (fbPanel) keepNextInView(fbPanel, nextBtn);
 
   if (!out.correct) {
     sound.playWrongConsequence();
@@ -987,8 +1043,23 @@ function setPaused(paused) {
 
 
 const STORAGE_KEY = "percolator_watch_guard_v1";
+let memoryRecords = null;
+let storageBroken = false;
+
+function storageAvailable() {
+  try {
+    const probe = STORAGE_KEY + "_probe";
+    window.localStorage.setItem(probe, "1");
+    window.localStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function loadDeviceRecords() {
+  if (memoryRecords) return { ...memoryRecords };
+  if (!storageAvailable()) storageBroken = true;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { overtimeUnlocked: false, overtimeBest: 0, dailyStreak: 0, lastDailyWinDate: null, bestRight: 0 };
@@ -1006,9 +1077,13 @@ function loadDeviceRecords() {
 }
 
 function saveDeviceRecords(rec) {
+  memoryRecords = { ...rec };
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(rec));
-  } catch {}
+    storageBroken = false;
+  } catch {
+    storageBroken = true;
+  }
 }
 
 function recordShiftOutcome(sh) {
@@ -1038,10 +1113,15 @@ function recordShiftOutcome(sh) {
 function syncDeviceRecordsUI() {
   const rec = loadDeviceRecords();
   const todayUtc = getUtcDateKey();
+  const streak = activeDailyStreak(rec.dailyStreak, rec.lastDailyWinDate, todayUtc);
   const dateEl = $("daily-date-label");
   if (dateEl) dateEl.textContent = todayUtc;
+  const noteEl = document.querySelector(".record-note");
+  if (noteEl) noteEl.textContent = storageBroken ? "Not saved in this browser" : "Saved on this device only";
+  const recBar = $("device-records");
+  if (recBar) recBar.setAttribute("aria-label", storageBroken ? "Records not saved in this browser" : "Records saved on this device");
   const streakEl = $("rec-daily-streak");
-  if (streakEl) streakEl.textContent = String(rec.dailyStreak);
+  if (streakEl) streakEl.textContent = String(streak);
   const otEl = $("rec-overtime-best");
   if (otEl) otEl.textContent = rec.overtimeBest > 0 ? `${rec.overtimeBest} cases` : "—";
 
@@ -1060,12 +1140,12 @@ function syncDeviceRecordsUI() {
   if (heroRec) {
     const bits = [];
     if (rec.bestRight > 0) bits.push("Your best: " + rec.bestRight + "/12 right.");
-    if (rec.dailyStreak > 0) bits.push("Daily streak: " + rec.dailyStreak + (rec.dailyStreak === 1 ? " day." : " days."));
+    if (streak > 0) bits.push("Daily streak: " + streak + (streak === 1 ? " day." : " days."));
     heroRec.textContent = bits.join(" ");
   }
   const sumRec = $("summary-device-records");
   if (sumRec) {
-    sumRec.textContent = `Saved on this device · Best: ${rec.bestRight || 0}/12 right · Daily streak: ${rec.dailyStreak} · Overtime best: ${rec.overtimeBest > 0 ? rec.overtimeBest + " cases" : "—"}`;
+    sumRec.textContent = `${storageBroken ? "Records can't be saved in this browser (kept for this visit only)" : "Saved on this device"} · Best: ${rec.bestRight || 0}/12 right · Daily streak: ${streak} · Overtime best: ${rec.overtimeBest > 0 ? rec.overtimeBest + " cases" : "—"}`;
   }
 }
 
@@ -1135,6 +1215,22 @@ function startNewShift({ includeTutorial = true, mode = "standard" } = {}) {
   }
   setFocusMode(true);
   renderActiveCase();
+  armBackGuard();
+}
+
+function shiftInProgress() {
+  return Boolean(state.shift && !state.shift.finished);
+}
+
+let backGuardArmed = false;
+function armBackGuard() {
+  if (backGuardArmed || !shiftInProgress()) return;
+  try {
+    history.pushState({ pwShiftGuard: true }, "", location.href);
+    backGuardArmed = true;
+  } catch {
+    backGuardArmed = false;
+  }
 }
 
 function exitShift() {
@@ -1144,7 +1240,23 @@ function exitShift() {
   $("guard-summary").hidden = true;
   $("guard-idle").hidden = false;
   state.shift = null;
+  backGuardArmed = false;
 }
+
+window.addEventListener("popstate", () => {
+  if (!backGuardArmed) return;
+  backGuardArmed = false;
+  if (!shiftInProgress()) return;
+  const leave = window.confirm("Leave this shift? Your progress in this shift will be lost.");
+  if (leave) exitShift();
+  else armBackGuard();
+});
+
+window.addEventListener("beforeunload", (e) => {
+  if (!shiftInProgress()) return;
+  e.preventDefault();
+  e.returnValue = "";
+});
 
 /* ==================== TIME REPLAY ==================== */
 function renderReplayAt(idx, animateVault = true) {
@@ -1466,6 +1578,7 @@ function toggleAuto() {
 
 /* ==================== GLOBAL KEYBOARD & BOOTSTRAP ==================== */
 function bindEvents() {
+  document.addEventListener("pointerdown", (e) => { lastPointerDownAt = pointerEventTime(e); }, true);
   const soundBtn = $("sound-toggle");
   const toggleSound = () => {
     sound.setEnabled(!sound.enabled);
@@ -1523,6 +1636,58 @@ function bindEvents() {
         void el.offsetWidth;
         el.classList.add("flash");
       }
+    });
+  }
+
+  // Short landscape: details scroll in their own area, and Next stays below that area.
+  const feedbackPanel = $("case-feedback");
+  const nextCaseBtn = $("next-case-btn");
+  if (feedbackPanel && nextCaseBtn && !feedbackPanel.querySelector(".feedback-scroll")) {
+    const scroll = document.createElement("div");
+    scroll.className = "feedback-scroll";
+    const moving = [...feedbackPanel.children].filter((el) => !el.classList.contains("feedback-head") && el !== nextCaseBtn);
+    feedbackPanel.insertBefore(scroll, moving[0] || nextCaseBtn);
+    for (const el of moving) scroll.appendChild(el);
+    const primaryRow = feedbackPanel.querySelector(".feedback-primary-row");
+    const shortLandscape = window.matchMedia && window.matchMedia("(max-height: 440px) and (min-width: 560px), (min-width: 560px) and (max-width: 1200px) and (max-height: 600px) and (orientation: landscape)");
+    const placeNext = () => {
+      const focused = document.activeElement === nextCaseBtn;
+      if (shortLandscape && shortLandscape.matches || !primaryRow) feedbackPanel.appendChild(nextCaseBtn);
+      else primaryRow.appendChild(nextCaseBtn);
+      if (focused) nextCaseBtn.focus({ preventScroll: true });
+    };
+    placeNext();
+    if (shortLandscape) {
+      const onLayoutChange = () => {
+        placeNext();
+        if (!feedbackPanel.hidden) {
+          feedbackPanel.scrollTop = 0;
+          scroll.scrollTop = 0;
+          keepNextInView(feedbackPanel, nextCaseBtn);
+        }
+      };
+      if (shortLandscape.addEventListener) shortLandscape.addEventListener("change", onLayoutChange);
+      else if (shortLandscape.addListener) shortLandscape.addListener(onLayoutChange);
+    }
+  }
+
+  function resetFeedbackScroll() {
+    const panel = $("case-feedback");
+    if (!panel) return;
+    panel.scrollTop = 0;
+    const scroll = panel.querySelector(".feedback-scroll");
+    if (scroll) scroll.scrollTop = 0;
+  }
+
+  const factsFold = $("facts-fold");
+  if (factsFold) {
+    factsFold.addEventListener("toggle", () => {
+      const panel = $("case-feedback");
+      if (!panel || panel.hidden) return;
+      const landscapeShort = window.matchMedia && window.matchMedia("(orientation: landscape) and (max-height: 600px) and (min-width: 560px)").matches;
+      if (!landscapeShort) return;
+      resetFeedbackScroll();
+      requestAnimationFrame(resetFeedbackScroll);
     });
   }
 
@@ -1616,7 +1781,20 @@ function bindEvents() {
     b.addEventListener("click", () => handleSelectStation(b.dataset.station));
   });
   document.querySelectorAll(".verdict-btn").forEach((b) => {
-    b.addEventListener("click", () => handleVerdict(b.dataset.verdict));
+    b.addEventListener("pointerdown", (e) => {
+      verdictPressStartedAt = pointerEventTime(e);
+      verdictPressFromPointer = true;
+    });
+    b.addEventListener("click", (e) => {
+      // Keyboard or assistive activation of a focused button has detail 0 and no pointer press.
+      if (!e.detail) verdictPressFromPointer = false;
+      else if (!verdictPressFromPointer && Number.isFinite(lastPointerDownAt)) {
+        // The press began on another control (for example Next) before this button appeared here.
+        verdictPressStartedAt = lastPointerDownAt;
+        verdictPressFromPointer = true;
+      }
+      handleVerdict(b.dataset.verdict);
+    });
   });
   let nextPressBlocked = false;
   $("next-case-btn").addEventListener("pointerdown", () => {
@@ -1709,6 +1887,12 @@ function bindEvents() {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Enter/Space on a focused link, button, summary or role=button keeps its native action
+    // (open the proof link, toggle "See why") instead of advancing the game.
+    if ((e.key === "Enter" || e.key === " ") && e.target && typeof e.target.closest === "function"
+      && e.target.closest('a, button, summary, input, textarea, select, [role="button"]')) {
+      return;
+    }
 
     const k = e.key.toLowerCase();
     if (k === "m") { toggleSound(); return; }
@@ -1723,9 +1907,9 @@ function bindEvents() {
         else if (k === "e") { e.preventDefault(); handleSelectStation(STATIONS.SCALE); }
         else if (k === "r") { e.preventDefault(); handleSelectStation(STATIONS.MONITOR); }
         else if (k === "0") { e.preventDefault(); handleRoomOverview(); }
-        else if (k === "1" || k === "n") { e.preventDefault(); handleVerdict(VERDICTS.NORMAL); }
-        else if (k === "2" || k === "s") { e.preventDefault(); handleVerdict(VERDICTS.SUSPICIOUS); }
-        else if (k === "3" || k === "u") { e.preventDefault(); handleVerdict(VERDICTS.UNKNOWN); }
+        else if (k === "1" || k === "n") { e.preventDefault(); verdictPressFromPointer = false; handleVerdict(VERDICTS.NORMAL, false, e.repeat); }
+        else if (k === "2" || k === "s") { e.preventDefault(); verdictPressFromPointer = false; handleVerdict(VERDICTS.SUSPICIOUS, false, e.repeat); }
+        else if (k === "3" || k === "u") { e.preventDefault(); verdictPressFromPointer = false; handleVerdict(VERDICTS.UNKNOWN, false, e.repeat); }
       } else if (state.consequenceActive && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
         if (!e.repeat) skipToResult();
@@ -1746,6 +1930,34 @@ function bindEvents() {
     if (state.room) state.room.render();
     if (state.history) drawReplayChart($("replay-canvas"), state.history.events, state.replayIndex);
   });
+}
+
+/** Start buttons stay disabled with "Loading…" until the round data is loaded and they can respond. */
+function markStartButtonsReady() {
+  const labels = {
+    "hero-daily-btn": "Play Daily Shift",
+    "start-shift-btn": "Guided shift",
+    "guard-begin-btn": "Start shift (with 1-case guide)",
+    "guard-begin-fast-btn": "Skip guide",
+  };
+  for (const [id, label] of Object.entries(labels)) {
+    const b = $(id);
+    if (!b) continue;
+    b.textContent = label;
+    b.disabled = false;
+    b.removeAttribute("data-loading");
+    b.removeAttribute("aria-busy");
+  }
+  const daily = $("start-daily-btn");
+  if (daily) {
+    daily.disabled = false;
+    daily.removeAttribute("data-loading");
+    daily.removeAttribute("aria-busy");
+    const dateSpan = $("daily-date-label");
+    daily.textContent = "";
+    daily.append("Daily Shift · ");
+    if (dateSpan) { dateSpan.textContent = getUtcDateKey(); daily.append(dateSpan); }
+  }
 }
 
 async function boot() {
@@ -1790,6 +2002,7 @@ async function boot() {
   renderAudit();
   renderAll();
   initReplay();
+  markStartButtonsReady();
 
   // Support direct Daily Shift deep-link (?daily=1)
   try {

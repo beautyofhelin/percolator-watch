@@ -93,7 +93,8 @@ test("live balance above reconciled snapshot shows NEEDS_REVIEW instead of ALL C
   const res = evaluateAlarm({ mode: "live", data: higherVault, history: histWithFinal });
   assert.equal(res.state, ALARM_STATES.NEEDS_REVIEW);
   assert.equal(res.isAlarm, false);
-  assert.match(res.shortLabel, /NEW MOVES/i);
+  assert.match(res.shortLabel, /BALANCE UP SINCE SNAPSHOT/i);
+  assert.equal(res.severity, "info");
 });
 
 test("live balance matching reconciled snapshot evaluates to ALL CLEAR", () => {
@@ -105,3 +106,12 @@ test("live balance matching reconciled snapshot evaluates to ALL CLEAR", () => {
   assert.equal(res.state, ALARM_STATES.CLEAR);
   assert.equal(res.isAlarm, false);
 });
+
+test("live balance below reconciled snapshot keeps the strong warning", () => {
+  const histWithFinal = { summary: { balanceChangingCount: 317, finalBalanceMicro: "8959984309", gaps: [] }, events: [] };
+  const res = evaluateAlarm({ mode: "live", data: { ...cleanData, vault: { frozen: false, amount: "8959900000" } }, history: histWithFinal });
+  assert.equal(res.state, ALARM_STATES.NEEDS_REVIEW);
+  assert.equal(res.severity, "warn");
+  assert.equal(res.isAlarm, true);
+});
+

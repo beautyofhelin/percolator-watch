@@ -40,6 +40,8 @@ function makeApp() {
       elements.set(id, {
         id, hidden: false, textContent: "", className: "", listeners,
         focus() {},
+        querySelector(selector) { return selector === '.feedback-scroll' ? this.innerScroll : null; },
+        innerScroll: { scrollTop: 20 },
         addEventListener(type, fn) { listeners[type] = fn; },
       });
     }
@@ -55,6 +57,7 @@ function makeApp() {
   };
   const context = {
     $, state, createRevealGuard: () => createRevealGuard(() => time),
+    performance: { now: () => time },
     window: { innerWidth: 390, matchMedia: () => ({ matches: false }), addEventListener(type, fn) { listeners[type] = fn; } },
     document: { querySelectorAll: () => [] },
     sound: new Proxy({}, { get: () => () => {} }),
@@ -91,6 +94,8 @@ function assertResult(app) {
   assert.equal(app.state.consequenceActive, false);
   assert.equal(app.$('case-feedback').hidden, false);
   assert.equal(app.$('feedback-takeaway').textContent, 'The delivery matches its receipt.');
+  assert.equal(app.$('case-feedback').scrollTop, 0);
+  assert.equal(app.$('case-feedback').innerScroll.scrollTop, 0);
 }
 
 for (const key of ['Enter', ' ']) {

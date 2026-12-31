@@ -85,3 +85,17 @@ export function computeVaultBacking(data) {
     return null;
   }
 }
+
+/**
+ * Daily streak to display today. A streak stays alive only if the last daily win was today or yesterday (UTC).
+ * If the last win was before yesterday, the streak has expired and shows 0.
+ */
+export function activeDailyStreak(streak, lastDailyWinDate, todayUtc) {
+  const n = Math.max(0, Number(streak) || 0);
+  if (!n || !lastDailyWinDate || !todayUtc) return 0;
+  const last = Date.parse(String(lastDailyWinDate) + "T00:00:00Z");
+  const today = Date.parse(String(todayUtc) + "T00:00:00Z");
+  if (!Number.isFinite(last) || !Number.isFinite(today)) return 0;
+  const diffDays = Math.round((today - last) / 86400000);
+  return diffDays <= 1 ? n : 0;
+}

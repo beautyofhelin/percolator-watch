@@ -1278,7 +1278,7 @@ export function getPercolatorProofNote(caseObj) {
   // Match the decisive clue first so a code-lock, freeze, badge, or math drill never cites an unrelated theorem.
   if (ck === "seal-broken") {
     return {
-      text: "Real Percolator guarantee: deployed programs cannot be upgraded (burned authority) and a market's rules never change.",
+      text: "AUDIT.md lists it as an assumption that nobody can upgrade a deployed program (burned upgrade authority). Separately, Never.RulesNeverChange proves a market's rules never change.",
       links: [
         { label: "AUDIT.md (No program upgrades)", url: `${LEAN_PIN}/AUDIT.md#4-what-is-assumed-about-solana` },
         { label: "Never.RulesNeverChange", url: `${LEAN_PIN}/Percolator/Core/Audit/Never.lean#L56` },
@@ -1344,8 +1344,8 @@ export function getPercolatorProofNote(caseObj) {
   }
   if (kind === "reward-auction") {
     return {
-      text: "Real Percolator promise: every reward auction bidder is paid.",
-      links: [{ label: "EveryBidderPaid.EveryBidderIsPaid", url: `${LEAN_PIN}/Percolator/Reward/Audit/EveryBidderPaid.lean#L145` }],
+      text: "Real Percolator note: Core keeps the vault capital, isolation, and pools accounted for. This movement is a reward-auction fee sweep.",
+      links: [{ label: "Headline.StaysSane", url: `${LEAN_PIN}/Percolator/Core/Audit/Headline.lean#L132` }],
     };
   }
   return {

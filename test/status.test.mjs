@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatElapsed, vaultStatus, countdownLabel, ROUND_START_UTC, START_PRIZE_MICRO } from "../src/status.js";
+import { formatElapsed, vaultStatus, countdownLabel, ROUND_START_UTC, START_PRIZE_MICRO, activeDailyStreak } from "../src/status.js";
+
 
 const start = Date.parse(ROUND_START_UTC);
 
@@ -47,3 +48,12 @@ test("countdown label", () => {
   assert.equal(countdownLabel(0.2), "Next scan in 1s");
   assert.equal(countdownLabel(-3), "Next scan in 0s");
 });
+
+test("daily streak shows 0 once the last daily win is before yesterday (UTC)", () => {
+  assert.equal(activeDailyStreak(2, "2026-12-30", "2026-12-30"), 2);
+  assert.equal(activeDailyStreak(2, "2026-12-30", "2026-12-31"), 2);
+  assert.equal(activeDailyStreak(2, "2026-12-30", "2027-01-01"), 0);
+  assert.equal(activeDailyStreak(3, "2026-12-29", "2027-01-01"), 0);
+  assert.equal(activeDailyStreak(0, null, "2026-12-31"), 0);
+});
+
