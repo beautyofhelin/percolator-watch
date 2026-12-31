@@ -231,8 +231,8 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
   const DESK_Y = 1.03;
 
   // Soft contact shadows under Badge & Receipt stations too
-  addShadow(deskGroup, 1.02, 0.86, -1.04, DESK_Y + 0.002, 0.02);
-  addShadow(deskGroup, 0.88, 0.98, 0.96, DESK_Y + 0.002, 0.05);
+  const badgeShadow = addShadow(deskGroup, 1.02, 0.86, -1.04, DESK_Y + 0.002, 0.02);
+  const receiptShadow = addShadow(deskGroup, 0.88, 0.98, 0.96, DESK_Y + 0.002, 0.05);
 
   // 4A. Articulated Brass & Enamel Guard Desk Lamp (Left corner of desk)
   const lampGroup = new THREE.Group();
@@ -275,7 +275,7 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
   const mugGroup = new THREE.Group();
   mugGroup.position.set(1.78, DESK_Y, 0.28);
   deskGroup.add(mugGroup);
-  addShadow(deskGroup, 0.34, 0.34, 1.78, DESK_Y + 0.002, 0.28);
+  const mugShadow = addShadow(deskGroup, 0.34, 0.34, 1.78, DESK_Y + 0.002, 0.28);
 
   const corkMat = new THREE.MeshStandardMaterial({ color: 0x8b623b, roughness: 0.92 });
   const mugMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ea, roughness: 0.36, metalness: 0.08 });
@@ -306,7 +306,7 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
   keysGroup.position.set(1.72, DESK_Y + 0.008, -0.26);
   keysGroup.rotation.y = -0.35;
   deskGroup.add(keysGroup);
-  addShadow(deskGroup, 0.32, 0.24, 1.72, DESK_Y + 0.002, -0.26);
+  const keysShadow = addShadow(deskGroup, 0.32, 0.24, 1.72, DESK_Y + 0.002, -0.26);
 
   const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.007, 8, 20), brassMat);
   keyRing.rotation.x = Math.PI / 2;
@@ -372,6 +372,7 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
 
   return {
     clockGroup,
+    mugGroup, mugShadow, keysGroup, keysShadow, badgeShadow, receiptShadow, inkPad, inkFoam,
     stampGroup,
     stampRestPos,
     update,

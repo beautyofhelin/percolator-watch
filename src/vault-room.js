@@ -1094,6 +1094,7 @@ export class VaultRoomStage {
     // - Mid band: Chain Log (left) & Tank Scale (right) scaled slightly for zero edge clipping
     // - Center focal lane: Delivery Robot holding cash cleanly between upper & lower stations
     // - Lower desk band: Badge (left) & Receipt (right) large, separate, zero overlap
+    const isLandscapePhone = !isPortrait && this.canvas?.id === "room-canvas" && typeof window !== "undefined" && window.innerHeight <= 440 && window.innerWidth >= 560;
     const deskZ = isPortrait ? 2.72 : 2.55;
     const evState = this.roomEvents && typeof this.roomEvents.getState === "function" ? this.roomEvents.getState() : null;
     if (!evState || (!evState.active && !evState.verdict)) {
@@ -1104,30 +1105,49 @@ export class VaultRoomStage {
     const sideX = isPortrait ? 1.12 : 2.55;
     // Portrait: the vault sits higher on the back wall, with all four stations below it.
     if (this.archGroup) {
-      this.archGroup.scale.setScalar(isPortrait ? 0.80 : 1);
-      this.archGroup.position.y = isPortrait ? 2.48 : 1.85;
+      this.archGroup.scale.setScalar(isPortrait ? 0.80 : isLandscapePhone ? 0.90 : 1);
+      this.archGroup.position.y = isPortrait ? 2.48 : isLandscapePhone ? 2.12 : 1.85;
     }
+    if (this.trayGroup) this.trayGroup.scale.setScalar(isLandscapePhone ? 0.84 : 1);
     if (this.alarmGroup) {
-      this.alarmGroup.position.set(isPortrait ? -1.95 : 0, isPortrait ? 3.15 : 3.36, isPortrait ? -3.30 : -2.86);
+      this.alarmGroup.position.set(isPortrait ? -1.95 : 0, isPortrait ? 3.15 : isLandscapePhone ? 3.48 : 3.36, isPortrait ? -3.30 : -2.86);
       this.alarmGroup.scale.setScalar(isPortrait ? 0.72 : 1);
     }
     if (this.vaultPlinth) {
-      this.vaultPlinth.visible = isPortrait;
-      this.vaultPlinth.scale.y = 1.25;
-      this.vaultPlinth.position.y = 0.625;
+      this.vaultPlinth.visible = isPortrait || isLandscapePhone;
+      this.vaultPlinth.scale.y = isPortrait ? 1.25 : 0.8;
+      this.vaultPlinth.position.y = this.vaultPlinth.scale.y / 2;
+      this.vaultPlinth.scale.x = isPortrait ? 1 : 1.3;
     }
-    if (this.roomSky?.group) this.roomSky.group.position.y = isPortrait ? 4.70 : 3.92;
+    if (this.roomSky?.group) this.roomSky.group.position.y = isPortrait ? 4.80 : isLandscapePhone ? 4.15 : 3.92;
+    if (this.roomSky?.deskSunPatch) {
+      const patch = this.roomSky.deskSunPatch;
+      patch.scale.set(isPortrait ? 1.55 : 1, (isPortrait || isLandscapePhone) ? 3.2 : 1, 1);
+      patch.position.z = (isPortrait || isLandscapePhone) ? deskZ + 1.5 : 2.40;
+    }
+    if (this.roomProps) {
+      const props = this.roomProps;
+      const place = (o, x, z) => { if (o) { o.position.x = x; o.position.z = z; } };
+      place(props.mugGroup, isPortrait ? 1.48 : 1.78, isPortrait ? -0.30 : 0.28);
+      place(props.mugShadow, isPortrait ? 1.48 : 1.78, isPortrait ? -0.30 : 0.28);
+      place(props.keysGroup, isPortrait ? 1.55 : 1.72, isPortrait ? 0.05 : -0.26);
+      place(props.keysShadow, isPortrait ? 1.55 : 1.72, isPortrait ? 0.05 : -0.26);
+      place(props.badgeShadow, isPortrait ? -0.78 : -1.04, isPortrait ? 0.32 : 0.02);
+      place(props.receiptShadow, isPortrait ? 0.78 : 0.96, isPortrait ? 0.35 : 0.05);
+      place(props.inkPad, isPortrait ? 1.43 : 1.48, isPortrait ? 0.38 : 0.02);
+      place(props.inkFoam, isPortrait ? 1.43 : 1.48, isPortrait ? 0.38 : 0.02);
+      if (props.stampRestPos) props.stampRestPos.set(isPortrait ? 1.43 : 1.48, props.stampRestPos.y, isPortrait ? 0.38 : 0.02);
+    }
     if (this.roomProps?.clockGroup) {
-      this.roomProps.clockGroup.position.set(isPortrait ? 2.05 : 1.88, isPortrait ? 3.15 : 3.04, -3.32);
+      this.roomProps.clockGroup.position.set(isPortrait ? 2.05 : isLandscapePhone ? 2.10 : 1.88, isPortrait ? 3.15 : 3.04, -3.32);
       this.roomProps.clockGroup.scale.setScalar(isPortrait ? 0.8 : 1);
     }
     if (this.roomEvents?.securityGateGroup) {
       const gate = this.roomEvents.securityGateGroup;
-      // A lower barrier on portrait phones leaves the vault and window visible.
-      gate.scale.set(isPortrait ? 0.58 : 1, isPortrait ? 0.48 : 1, 1);
-      gate.position.z = isPortrait ? 1.05 : 0.45;
+      // Keep the security barrier on the rear conveyor so it clears every station label.
+      gate.scale.set(isPortrait ? 0.52 : isLandscapePhone ? 0.78 : 1, isPortrait ? 0.40 : isLandscapePhone ? 0.78 : 1, 1);
+      gate.position.z = isPortrait ? -0.85 : isLandscapePhone ? -0.15 : 0.45;
     }
-    const isLandscapePhone = !isPortrait && typeof window !== "undefined" && window.innerHeight <= 440 && window.innerWidth >= 560;
     const deepDesk = isPortrait || isLandscapePhone;
     if (this.deskTop && this.deskTrim) {
       this.deskTop.scale.set(isPortrait ? 1.45 : 1, 1, deepDesk ? 3.37 : 1);
@@ -1191,6 +1211,10 @@ export class VaultRoomStage {
         this.camTargetPos.set(sx - 0.05, 2.85, 3.85);
         this.camTargetLook.set(sx - 0.12, 1.00, 0.85);
         this.flashTarget.set(sx - 0.12, 0.65, 1.25);
+      } else if (isLandscapePhone) {
+        this.camTargetPos.set(sx - 0.80, 2.05, 2.65);
+        this.camTargetLook.set(sx - 0.03, 1.00, -0.30);
+        this.flashTarget.set(sx - 0.06, 1.12, -0.68);
       } else {
         this.camTargetPos.set(sx - 0.68, 1.52, 1.65);
         this.camTargetLook.set(sx - 0.06, 1.12, -0.68);
@@ -1202,6 +1226,10 @@ export class VaultRoomStage {
         this.camTargetPos.set(mx + 0.20, 2.15, 2.65);
         this.camTargetLook.set(mx, 1.22, 0.35);
         this.flashTarget.set(mx, 1.54, 0.35);
+      } else if (isLandscapePhone) {
+        this.camTargetPos.set(mx + 0.48, 2.05, 1.45);
+        this.camTargetLook.set(mx, 1.98, -1.15);
+        this.flashTarget.set(mx, 2.00, -1.05);
       } else {
         this.camTargetPos.set(mx + 0.85, 2.02, 1.68);
         this.camTargetLook.set(mx, 2.00, -1.15);
@@ -1209,12 +1237,12 @@ export class VaultRoomStage {
       }
     } else if (this.lightingMode === "sunrise") {
       // Share-worthy sunrise payoff: blazing sun disc in Pane 4, golden shafts, sunlit floor/desk & unclipped stations
-      this.camTargetPos.set(isPortrait ? -0.04 : -0.14, isPortrait ? 4.55 : isLandscapePhone ? 2.95 : 2.74, isPortrait ? 6.35 : isLandscapePhone ? 6.65 : 5.82);
-      this.camTargetLook.set(isPortrait ? 0.04 : 0.22, isPortrait ? 1.48 : isLandscapePhone ? 2.02 : 2.18, isPortrait ? -0.3 : -1.75);
+      this.camTargetPos.set(isPortrait ? -0.04 : isLandscapePhone ? 0 : -0.14, isPortrait ? 4.55 : isLandscapePhone ? 3.35 : 2.74, isPortrait ? 6.35 : isLandscapePhone ? 6.85 : 5.82);
+      this.camTargetLook.set(isPortrait ? 0.04 : isLandscapePhone ? 0 : 0.22, isPortrait ? 1.48 : isLandscapePhone ? 1.72 : 2.18, isPortrait ? -0.3 : isLandscapePhone ? -0.58 : -1.75);
     } else {
       // Overview framing: vault & window above, robot centered on chute, all 4 stations unclipped & separate below
-      this.camTargetPos.set(0, isPortrait ? 4.4 : 2.64, isPortrait ? 6.4 : 6.12);
-      this.camTargetLook.set(0, isPortrait ? 1.52 : 1.52, isPortrait ? -0.3 : -0.58);
+      this.camTargetPos.set(0, isPortrait ? 4.4 : isLandscapePhone ? 3.05 : 2.64, isPortrait ? 6.4 : isLandscapePhone ? 6.30 : 6.12);
+      this.camTargetLook.set(0, isPortrait ? 1.52 : isLandscapePhone ? 1.66 : 1.52, isPortrait ? -0.3 : -0.58);
     }
   }
 
@@ -1685,8 +1713,10 @@ export class VaultRoomStage {
       moving = true;
     }
     if (this.receiptGroup) {
-      this.receiptGroup.position.y = 1.04 + this.receiptLift * 0.22;
-      this.receiptGroup.rotation.x = this.receiptLift * 0.44;
+      const upright = (this.width / Math.max(1, this.height)) < 0.85;
+      const restTilt = upright ? 0.20 : 0;
+      this.receiptGroup.position.y = 1.04 + (upright ? 0.09 : 0) + this.receiptLift * (upright ? 0.13 : 0.22);
+      this.receiptGroup.rotation.x = restTilt + this.receiptLift * (0.44 - restTilt);
     }
 
     // Badge laser sweep: sweeps across card once, then parks clear & invisible below text
@@ -1783,6 +1813,7 @@ export class VaultRoomStage {
       if (mobileFrame && this.lightingMode === "sunrise" && !this.roomEvents.isAnimating()) {
         this.roomEvents.securityGateGroup.visible = false;
         this.roomEvents.evidenceHoldGroup.visible = false;
+        this.alarmMode = "good";
       }
       if (this.deliveryRobot) {
         const st = this.roomEvents.getState();
