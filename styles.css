@@ -1227,3 +1227,31 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
 .replay-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .map .node-prog rect { fill: #0c1213; stroke: var(--line-strong); stroke-width: 1.5; }
 .summary-side-meta { display: flex; flex-direction: column; gap: 10px; }
+
+/* Landscape phones: keep the guide's Skip control outside the vault room */
+.landscape-skip { display: none; }
+@media (max-height: 440px) and (min-width: 560px) {
+  .play-topbar-btns .landscape-skip::after {
+    content: "";
+    position: absolute;
+    inset: -5px -3px;
+  }
+  .play-topbar-btns .landscape-skip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 96px;
+    min-height: 29px;
+    height: 29px;
+    padding: 2px 14px;
+    position: relative;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #042016;
+    background: #5ef0ad;
+    border-color: #5ef0ad;
+    z-index: 7;
+    touch-action: manipulation;
+  }
+  .play-topbar-btns .landscape-skip[hidden] { display: none !important; }
+}

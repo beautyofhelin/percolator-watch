@@ -21,8 +21,30 @@ import {
 import { VaultScene, drawReplayChart, drawShiftCard } from "./vault-scene.js";
 import { VaultRoomStage, HeroVault3D } from "./vault-room.js";
 import { sound } from "./sound.js";
+import { createRevealGuard } from "./reveal-guard.js";
 
 const $ = (id) => document.getElementById(id);
+const revealGuard = createRevealGuard();
+
+function setTutorialVisible(visible) {
+  $("tutorial-banner").hidden = !visible;
+  const landscapeSkip = $("skip-tutorial-landscape");
+  if (landscapeSkip) landscapeSkip.hidden = !visible;
+}
+
+function advanceAfterReveal(repeat = false) {
+  if (!state.awaitingNext || state.consequenceActive || !revealGuard.allows(repeat)) return;
+  state.awaitingNext = false;
+  revealGuard.start();
+  sound.playTick();
+  renderActiveCase();
+}
+
+function skipToResult() {
+  if (!state.consequenceActive) return;
+  if (state.room) state.room.skipConsequence();
+  if (state.consequenceActive && state.finishReveal) state.finishReveal();
+}
 const EXPLORER = "https://explorer.solana.com";
 const APPROVED_LIST_TEXT = APPROVED_BADGES.map((b) => b.name).join(", ");
 
@@ -566,7 +588,7 @@ function renderActiveCase() {
   $("guard-active").hidden = false;
   $("case-feedback").hidden = true;
   $("play-controls-dock").hidden = false;
-  $("tutorial-banner").hidden = !c.isTutorial;
+  setTutorialVisible(Boolean(c.isTutorial));
 
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = false; });
 
@@ -614,6 +636,7 @@ function handleVerdict(verdict, timedOut = false) {
   if (!out) return;
 
   state.lastOutcome = out;
+  revealGuard.start();
   state.awaitingNext = true;
   state.consequenceActive = true;
   const foldEl = $("facts-fold");
@@ -622,7 +645,7 @@ function handleVerdict(verdict, timedOut = false) {
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = true; });
   // Keep the controls in place, disabled, so the room stays the same size and the area below it is not empty.
   $("play-controls-dock").hidden = false;
-  $("tutorial-banner").hidden = true;
+  setTutorialVisible(false);
   const overviewBtn = $("room-overview-btn");
   if (overviewBtn) overviewBtn.hidden = true;
 
@@ -637,7 +660,11 @@ function handleVerdict(verdict, timedOut = false) {
   if (hintEl) hintEl.hidden = reduced;
 
   const finishConsequenceReveal = () => {
+    if (!state.consequenceActive || state.lastOutcome !== out) return;
     state.consequenceActive = false;
+    state.finishReveal = null;
+    if (state.revealTimer) { clearTimeout(state.revealTimer); state.revealTimer = null; }
+    revealGuard.revealed();
     const dockEl = $("play-controls-dock");
     if (dockEl) {
       dockEl.hidden = true;
@@ -650,6 +677,7 @@ function handleVerdict(verdict, timedOut = false) {
     }
   };
 
+  state.finishReveal = finishConsequenceReveal;
   if (state.room) {
     state.room.setInspected(new Set([STATIONS.RECEIPT, STATIONS.BADGE, STATIONS.SCALE, STATIONS.MONITOR]), null);
     if (sh.finished && sh.won) state.room.setLightingMode("sunrise");
@@ -1307,22 +1335,22 @@ function bindEvents() {
   const roomCanvasEl = $("room-canvas");
   if (roomCanvasEl) {
     roomCanvasEl.addEventListener("pointerdown", () => {
-      if (state.consequenceActive && state.room) {
-        state.room.skipConsequence();
-      }
+      if (state.consequenceActive && state.room) skipToResult();
     });
   }
   $("guard-begin-fast-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false }); });
   $("new-shift-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false }); });
   $("shift-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
   $("summary-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
-  $("skip-tutorial-btn").addEventListener("click", () => {
+  const skipTutorial = () => {
     if (!state.shift) return;
     state.shift.tutorialDone = true;
     state.shift.inspected = new Set();
     sound.playTick();
     renderActiveCase();
-  });
+  };
+  $("skip-tutorial-btn").addEventListener("click", skipTutorial);
+  $("skip-tutorial-landscape").addEventListener("click", skipTutorial);
 
   $("shift-pause-btn").addEventListener("click", () => {
     if (!state.shift || state.shift.finished) return;
@@ -1344,7 +1372,16 @@ function bindEvents() {
   document.querySelectorAll(".verdict-btn").forEach((b) => {
     b.addEventListener("click", () => handleVerdict(b.dataset.verdict));
   });
-  $("next-case-btn").addEventListener("click", () => { sound.playTick(); renderActiveCase(); });
+  let nextPressBlocked = false;
+  $("next-case-btn").addEventListener("pointerdown", () => {
+    nextPressBlocked = !state.awaitingNext || state.consequenceActive || !revealGuard.allows();
+  });
+  $("next-case-btn").addEventListener("pointercancel", () => { nextPressBlocked = false; });
+  $("next-case-btn").addEventListener("click", () => {
+    const blocked = nextPressBlocked;
+    nextPressBlocked = false;
+    if (!blocked) advanceAfterReveal();
+  });
   const ovBtn = $("room-overview-btn");
   if (ovBtn) ovBtn.addEventListener("click", () => { sound.playTick(); handleRoomOverview(); });
 
@@ -1429,13 +1466,17 @@ function bindEvents() {
         else if (k === "1" || k === "n") { e.preventDefault(); handleVerdict(VERDICTS.NORMAL); }
         else if (k === "2" || k === "s") { e.preventDefault(); handleVerdict(VERDICTS.SUSPICIOUS); }
         else if (k === "3" || k === "u") { e.preventDefault(); handleVerdict(VERDICTS.UNKNOWN); }
-      } else if (state.consequenceActive && e.key === "Enter") {
+      } else if (state.consequenceActive && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
-        if (state.room) state.room.skipConsequence();
-      } else if (state.awaitingNext && !state.consequenceActive && e.key === "Enter") {
-        e.preventDefault();
-        sound.playTick();
-        renderActiveCase();
+        if (!e.repeat) skipToResult();
+      } else if (state.awaitingNext && !state.consequenceActive && (e.key === "Enter" || e.key === " ")) {
+        const isDetailControl = e.key === " " && (tag === "summary" || tag === "a");
+        if (!isDetailControl) {
+          e.preventDefault();
+          advanceAfterReveal(e.repeat);
+        } else if (!revealGuard.allows(e.repeat)) {
+          e.preventDefault();
+        }
       }
     }
   });
