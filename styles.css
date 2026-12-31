@@ -3025,3 +3025,9 @@ html { scrollbar-gutter: auto; }
   .lc-meta-bar > span { overflow-wrap: normal; word-break: normal; }
   .lc-meta-bar { gap: 6px; }
 }
+
+/* Keep sideways case cards wide enough to read without squeezing their labels. */
+@media (max-width: 860px) {
+  .lc-queue-item { flex: 0 0 min(270px, 76vw); min-width: min(270px, 76vw); max-width: min(270px, 76vw); }
+  .lc-q-mid { flex-direction: column; gap: 3px; }
+}
