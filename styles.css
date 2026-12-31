@@ -1371,7 +1371,7 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
     align-self: start;
     box-sizing: border-box;
   }
-  .guard-console.is-playing .case-feedback .feedback-head {
-    flex-wrap: nowrap;
+  .guard-console.is-playing .case-feedback .feedback-head .source-badge {
+    white-space: nowrap;
   }
 }
