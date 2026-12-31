@@ -267,7 +267,21 @@
     </section>
 
     <!-- TIME REPLAY SECTION -->
-    <section id="replay" class="section" aria-labelledby="replay-title">
+    <div class="tech-folds-intro" aria-label="Technical vault records">
+      <p><strong>Live Solana Mainnet Reference</strong> — Every technical section below is folded to keep the page concise. Open any panel, or use the top menu to jump straight in.</p>
+    </div>
+
+    <section id="replay" class="section section-foldable" aria-labelledby="replay-title">
+      <details class="tech-fold" id="fold-replay">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">LIVE DATA · TIME REPLAY</span>
+            <span class="tech-fold-title">Full Round 17 Time Replay</span>
+            <span class="tech-fold-desc">Step through every real balance-changing transaction on the USDC vault from $0.00 to today.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <div>
           <h2 id="replay-title">Full Round 17 Time Replay</h2>
@@ -351,10 +365,22 @@
           <strong>Verified on-chain finding:</strong> Why do the BTC and ETH insurance pools show <code>$1,647.40</code> instead of their <code>$647.40</code> Round 17 start? On <strong>2026-12-26 at 09:51:03 UTC</strong> and <strong>09:51:04 UTC</strong>, two real <code>+$1,000.00</code> deposits went through the certified Insurance pools program (log <code>0x34</code> recording <code>647.40 → 1,647.40</code> on each pool).
         </div>
       </div>
+            </div>
+      </details>
     </section>
 
     <!-- LIVE ALARM & FIXTURE TESTER -->
-    <section id="alarm" class="section" aria-labelledby="alarm-title">
+    <section id="alarm" class="section section-foldable" aria-labelledby="alarm-title">
+      <details class="tech-fold" id="fold-alarm">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">LIVE MONITOR · ALARM</span>
+            <span class="tech-fold-title">Live Alarm Status</span>
+            <span class="tech-fold-desc">See whether the vault balance, program locks, and recent movements are clean, or test sample alerts.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <div>
           <h2 id="alarm-title">Live Alarm Status</h2>
@@ -381,10 +407,22 @@
           <div class="fixture-buttons" id="fixture-buttons" role="group" aria-label="Test alarm fixtures"></div>
         </div>
       </div>
+            </div>
+      </details>
     </section>
 
     <!-- EXISTING LIVE DETAILS & CONTROLS -->
-    <section id="details" class="section" aria-labelledby="details-title">
+    <section id="details" class="section section-foldable" aria-labelledby="details-title">
+      <details class="tech-fold" id="fold-details">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">SOLANA RPC · SNAPSHOT</span>
+            <span class="tech-fold-title">Live RPC Controls & Vault Snapshot</span>
+            <span class="tech-fold-desc">Refresh live mainnet numbers directly in your browser, set a custom RPC, or export the JSON snapshot.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <div>
           <h2 id="details-title">Live RPC Controls &amp; Vault Snapshot</h2>
@@ -431,9 +469,21 @@
           </div>
         </form>
       </div>
+            </div>
+      </details>
     </section>
 
-    <section id="map" class="section" aria-labelledby="map-title">
+    <section id="map" class="section section-foldable" aria-labelledby="map-title">
+      <details class="tech-fold" id="fold-map">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">SYSTEM MAP</span>
+            <span class="tech-fold-title">How Round 17 fits together</span>
+            <span class="tech-fold-desc">An interactive diagram of the five Solana programs, the USDC vault, Pyth prices, and proof boundaries.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <p class="eyebrow">SYSTEM MAP</p>
         <h2 id="map-title">How Round 17 fits together</h2>
@@ -558,18 +608,42 @@
   <a class="node node-ext node-warn" href="#assumed-freeze" data-target="assumed-freeze"><rect x="40" y="984" width="280" height="52" rx="4"/><text class="nt" x="180" y="1016">USDC freeze authority</text></a>
 </svg>
       </div>
+            </div>
+      </details>
     </section>
 
-    <section id="programs" class="section" aria-labelledby="programs-title">
+    <section id="programs" class="section section-foldable" aria-labelledby="programs-title">
+      <details class="tech-fold" id="fold-programs">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">01 · LIVE VERIFIER</span>
+            <span class="tech-fold-title">Five programs, upgrade keys checked on chain</span>
+            <span class="tech-fold-desc">Check that each program's upgrade authority is burned and its mainnet SHA-256 hash matches the certified build.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <p class="eyebrow">01 · LIVE VERIFIER</p>
         <h2 id="programs-title">Five programs, upgrade keys checked on chain</h2>
         <p class="section-sub">For each program the page reads its ProgramData header from mainnet and decodes the upgrade authority option byte. <span class="mono">0</span> means <span class="mono">Authority: none</span>: the upgrade key is burned. It also hashes the deployed program bytes with SHA-256 and compares them with the certified build.</p>
       </div>
       <div class="programs" id="program-list"></div>
+            </div>
+      </details>
     </section>
 
-    <section id="accounts" class="section" aria-labelledby="accounts-title">
+    <section id="accounts" class="section section-foldable" aria-labelledby="accounts-title">
+      <details class="tech-fold" id="fold-accounts">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">02 · ROUND 17 ACCOUNTS</span>
+            <span class="tech-fold-title">Prize accounts</span>
+            <span class="tech-fold-desc">Compare the starting USD amounts with live on-chain balances for every prize account and the keeper.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <p class="eyebrow">02 · ROUND 17 ACCOUNTS</p>
         <h2 id="accounts-title">Prize accounts</h2>
@@ -584,9 +658,21 @@
         </table>
       </div>
       <p class="fine" id="pool-note">Pool accounts store shares, not USDC. For pools the live value is the pool amount recorded on that market's own account.</p>
+            </div>
+      </details>
     </section>
 
-    <section id="audit" class="section" aria-labelledby="audit-title">
+    <section id="audit" class="section section-foldable" aria-labelledby="audit-title">
+      <details class="tech-fold" id="fold-audit">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">03 · AUDIT.MD MAP</span>
+            <span class="tech-fold-title">Proved vs assumed</span>
+            <span class="tech-fold-desc">Read what is covered by Lean 4 proof pages alongside what AUDIT.md lists as assumed or uncovered.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <p class="eyebrow">03 · AUDIT.MD MAP</p>
         <h2 id="audit-title">Proved vs assumed</h2>
@@ -607,9 +693,21 @@
           <ul class="cards" id="assumed-list"></ul>
         </div>
       </div>
+            </div>
+      </details>
     </section>
 
-    <section id="activity" class="section" aria-labelledby="activity-title">
+    <section id="activity" class="section section-foldable" aria-labelledby="activity-title">
+      <details class="tech-fold" id="fold-activity">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">04 · MAINNET HISTORY</span>
+            <span class="tech-fold-title">Recent vault activity</span>
+            <span class="tech-fold-desc">View the latest mainnet transaction signatures touching the DEX USDC vault with Solscan links.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <p class="eyebrow">04 · MAINNET HISTORY</p>
         <h2 id="activity-title">Recent vault activity</h2>
@@ -621,9 +719,21 @@
           <tbody id="sig-body"></tbody>
         </table>
       </div>
+            </div>
+      </details>
     </section>
 
-    <section id="terms" class="section" aria-labelledby="terms-title">
+    <section id="terms" class="section section-foldable" aria-labelledby="terms-title">
+      <details class="tech-fold" id="fold-terms">
+        <summary class="tech-fold-summary">
+          <div class="tech-fold-meta">
+            <span class="tech-fold-eyebrow">05 · MARKET TERMS</span>
+            <span class="tech-fold-title">BTC and ETH perpetual terms</span>
+            <span class="tech-fold-desc">Key margin, leverage, fee, oracle, and round rules as written in the official Round 17 README.</span>
+          </div>
+          <span class="tech-fold-toggle" aria-hidden="true"></span>
+        </summary>
+        <div class="tech-fold-body">
       <div class="section-head">
         <p class="eyebrow">05 · MARKET TERMS</p>
         <h2 id="terms-title">BTC and ETH perpetual terms</h2>
@@ -647,6 +757,8 @@
           <li>The programs are proven, not audited. The README says: do not put in money that you cannot lose.</li>
         </ul>
       </div>
+            </div>
+      </details>
     </section>
     <section id="token" class="section" aria-label="Community token">
       <div class="token-row">
