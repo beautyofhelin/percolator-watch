@@ -1364,3 +1364,14 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
     min-width: 0;
   }
 }
+
+@media (max-height: 440px) and (min-width: 560px) {
+  .guard-console.is-playing .case-feedback {
+    max-height: 100%;
+    align-self: start;
+    box-sizing: border-box;
+  }
+  .guard-console.is-playing .case-feedback .feedback-head {
+    flex-wrap: nowrap;
+  }
+}
