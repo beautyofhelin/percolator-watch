@@ -840,7 +840,11 @@ function handleVerdict(verdict, timedOut = false, repeat = false) {
   state.awaitingNext = true;
   state.consequenceActive = true;
   const foldEl = $("facts-fold");
-  if (foldEl) foldEl.open = false;
+  if (foldEl) {
+    foldEl.open = false;
+    const technical = foldEl.querySelector(".tech-footnote");
+    if (technical) technical.open = false;
+  }
   const c = out.caseObj;
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = true; });
   // Keep the controls in place, disabled, so the room stays the same size and the area below it is not empty.
