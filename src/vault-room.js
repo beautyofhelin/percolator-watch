@@ -1120,11 +1120,6 @@ export class VaultRoomStage {
       this.vaultPlinth.scale.x = isPortrait ? 1 : 1.3;
     }
     if (this.roomSky?.group) this.roomSky.group.position.y = isPortrait ? 4.80 : isLandscapePhone ? 4.15 : 3.92;
-    if (this.roomSky?.deskSunPatch) {
-      const patch = this.roomSky.deskSunPatch;
-      patch.scale.set(isPortrait ? 1.55 : 1, (isPortrait || isLandscapePhone) ? 3.2 : 1, 1);
-      patch.position.z = (isPortrait || isLandscapePhone) ? deskZ + 1.5 : 2.40;
-    }
     if (this.roomProps) {
       const props = this.roomProps;
       const place = (o, x, z) => { if (o) { o.position.x = x; o.position.z = z; } };

@@ -362,5 +362,5 @@ export function createRoomSkyWindow(scene, steelDark, steelBright) {
     for (const m of beamMats) m.dispose();
   }
 
-  return { group, deskSunPatch, update, dispose };
+  return { group, update, dispose };
 }

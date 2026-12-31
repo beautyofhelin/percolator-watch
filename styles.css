@@ -1351,18 +1351,6 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
 
 @media (max-width: 720px) and (orientation: portrait) {
   .guard-console.is-playing .play-notice { text-wrap: balance; }
-  .guard-console.is-playing .case-feedback .feedback-primary-row {
-    flex-wrap: nowrap;
-    align-items: center;
-  }
-  .guard-console.is-playing .case-feedback .feedback-primary-row > #feedback-explorer {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .guard-console.is-playing .case-feedback #next-case-btn {
-    flex: 0 1 auto;
-    margin-left: auto;
-  }
 }
 @media (max-height: 440px) and (min-width: 560px) {
   .guard-console.is-playing .case-feedback .feedback-primary-row #next-case-btn {
