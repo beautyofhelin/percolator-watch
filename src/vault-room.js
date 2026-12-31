@@ -609,6 +609,7 @@ export class VaultRoomStage {
     const archGroup = new THREE.Group();
     archGroup.position.set(0, 1.85, -3.15);
     scene.add(archGroup);
+    this.archGroup = archGroup;
 
     const frameOuter = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.22, 16, 48), steelDark);
     frameOuter.castShadow = true;
@@ -702,6 +703,7 @@ export class VaultRoomStage {
     const alarmGroup = new THREE.Group();
     alarmGroup.position.set(0, 3.36, -2.86);
     scene.add(alarmGroup);
+    this.alarmGroup = alarmGroup;
 
     const alarmBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.16, 18), steelDark);
     alarmGroup.add(alarmBase);
@@ -767,6 +769,16 @@ export class VaultRoomStage {
     deskBase.position.set(0, 0.44, 0);
     deskGroup.add(deskBase);
 
+    // Portrait phones: continue the desk surface toward the camera instead of showing its dark front.
+    this.deskTop = deskTop;
+    this.deskTrim = deskTrim;
+
+    const vaultPlinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 0.22), steelDark);
+    vaultPlinth.position.set(0, 0.5, -3.28);
+    vaultPlinth.visible = false;
+    scene.add(vaultPlinth);
+    this.vaultPlinth = vaultPlinth;
+
     // Interactive pick targets & halo rings
     this.pickables = [];
     this.stationHalos = {};
@@ -824,6 +836,7 @@ export class VaultRoomStage {
     this.receiptGroup.add(receiptHit);
     registerPick(STATIONS.RECEIPT, receiptHit);
     addHalo(STATIONS.RECEIPT, deskGroup, 0.54, 0.96, 1.036, 0.05);
+    this.receiptHalo = this.stationHalos[STATIONS.RECEIPT].mesh;
 
     // === STATION B: BADGE SCANNER (Left-center of desk) ===
     this.badgeGroup = new THREE.Group();
@@ -947,6 +960,7 @@ export class VaultRoomStage {
     this.scaleGroup.add(scaleHit);
     registerPick(STATIONS.SCALE, scaleHit);
     addHalo(STATIONS.SCALE, this.scaleGroup, 1.15, 0, 0.03, 0);
+    this.scaleConsole = [panelBacking, scaleScreen, dialRim, dialFace, this.scaleNeedle].map(o => ({ o, x: o.position.x, y: o.position.y, z: o.position.z }));
 
     // === STATION D: WALL CHAIN LOG MONITOR (Left side of room) ===
     this.monitorGroup = new THREE.Group();
@@ -1066,7 +1080,11 @@ export class VaultRoomStage {
     const isWide = aspect > 1.75;
 
     if (this.camera) {
-      this.camera.fov = isPortrait ? 56 : isWide ? 41 : 45;
+      // Keep the portrait room's full width visible as the frame changes between play and verdict.
+      const portraitFov = this.selectedStation
+        ? 60
+        : Math.max(60, 2 * Math.atan(Math.tan(63 * Math.PI / 360) * 0.66 / Math.max(0.3, aspect)) * 180 / Math.PI);
+      this.camera.fov = isPortrait ? Math.min(76, portraitFov) : isWide ? 41 : 45;
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }
@@ -1076,58 +1094,127 @@ export class VaultRoomStage {
     // - Mid band: Chain Log (left) & Tank Scale (right) scaled slightly for zero edge clipping
     // - Center focal lane: Delivery Robot holding cash cleanly between upper & lower stations
     // - Lower desk band: Badge (left) & Receipt (right) large, separate, zero overlap
-    const deskZ = isPortrait ? 2.48 : 2.55;
+    const deskZ = isPortrait ? 2.72 : 2.55;
     const evState = this.roomEvents && typeof this.roomEvents.getState === "function" ? this.roomEvents.getState() : null;
     if (!evState || (!evState.active && !evState.verdict)) {
-      this.trayTargetX = isPortrait ? -0.44 : -0.54;
+      this.trayTargetX = isPortrait ? -0.32 : -0.54;
     }
     if (this.deskGroup) this.deskGroup.position.z = deskZ;
 
     const sideX = isPortrait ? 1.12 : 2.55;
+    // Portrait: the vault sits higher on the back wall, with all four stations below it.
+    if (this.archGroup) {
+      this.archGroup.scale.setScalar(isPortrait ? 0.80 : 1);
+      this.archGroup.position.y = isPortrait ? 2.48 : 1.85;
+    }
+    if (this.alarmGroup) {
+      this.alarmGroup.position.set(isPortrait ? -1.95 : 0, isPortrait ? 3.15 : 3.36, isPortrait ? -3.30 : -2.86);
+      this.alarmGroup.scale.setScalar(isPortrait ? 0.72 : 1);
+    }
+    if (this.vaultPlinth) {
+      this.vaultPlinth.visible = isPortrait;
+      this.vaultPlinth.scale.y = 1.25;
+      this.vaultPlinth.position.y = 0.625;
+    }
+    if (this.roomSky?.group) this.roomSky.group.position.y = isPortrait ? 4.70 : 3.92;
+    if (this.roomProps?.clockGroup) {
+      this.roomProps.clockGroup.position.set(isPortrait ? 2.05 : 1.88, isPortrait ? 3.15 : 3.04, -3.32);
+      this.roomProps.clockGroup.scale.setScalar(isPortrait ? 0.8 : 1);
+    }
+    if (this.roomEvents?.securityGateGroup) {
+      const gate = this.roomEvents.securityGateGroup;
+      // A lower barrier on portrait phones leaves the vault and window visible.
+      gate.scale.set(isPortrait ? 0.58 : 1, isPortrait ? 0.48 : 1, 1);
+      gate.position.z = isPortrait ? 1.05 : 0.45;
+    }
+    const isLandscapePhone = !isPortrait && typeof window !== "undefined" && window.innerHeight <= 440 && window.innerWidth >= 560;
+    const deepDesk = isPortrait || isLandscapePhone;
+    if (this.deskTop && this.deskTrim) {
+      this.deskTop.scale.set(isPortrait ? 1.45 : 1, 1, deepDesk ? 3.37 : 1);
+      this.deskTop.position.z = deepDesk ? 1.60 : 0;
+      this.deskTrim.scale.x = isPortrait ? 1.45 : 1;
+      this.deskTrim.position.z = deepDesk ? 3.2 : 0;
+    }
+    if (this.receiptHalo) {
+      this.receiptHalo.position.x = isPortrait ? 0.78 : 0.96;
+      this.receiptHalo.position.z = isPortrait ? 0.30 : 0.05;
+    }
+
     if (this.monitorGroup && this.scaleGroup) {
-      this.monitorGroup.position.x = isPortrait ? -0.86 : -sideX;
-      this.monitorGroup.scale.setScalar(isPortrait ? 0.78 : 1.0);
-      this.scaleGroup.position.x = isPortrait ? 1.14 : sideX;
-      this.scaleGroup.scale.setScalar(isPortrait ? 0.86 : 1.0);
+      this.monitorGroup.position.set(isPortrait ? -1.10 : -sideX, isPortrait ? 1.54 : 2.05, isPortrait ? 0.35 : -1.15);
+      this.monitorGroup.rotation.y = isPortrait ? 0.20 : 0.42;
+      this.monitorGroup.scale.setScalar(isPortrait ? 0.77 : 1.0);
+      this.scaleGroup.position.set(isPortrait ? 1.10 : sideX, 0, isPortrait ? 0.65 : -1.05);
+      this.scaleGroup.rotation.y = isPortrait ? -0.18 : -0.35;
+      this.scaleGroup.scale.setScalar(isPortrait ? 0.72 : 1.0);
+    }
+    if (this.scaleConsole) {
+      this.scaleConsole.forEach(({o, x, y, z}, i) => {
+        if (isPortrait) {
+          // Mount the readout across the front of the reserve tank, above the desk line.
+          if (i < 2) {
+            o.position.set(x + 0.24, y + 0.88, z - 0.20);
+          } else {
+            // Keep the brass dial on the front of the tank, above the readout.
+            o.position.set(x - 0.62, y + 1.52, z - 0.10);
+          }
+        } else {
+          o.position.set(x, y, z);
+        }
+      });
     }
     if (this.badgeGroup && this.receiptGroup) {
       this.badgeGroup.position.x = isPortrait ? -0.78 : -1.04;
-      this.badgeGroup.position.z = isPortrait ? 0.14 : 0.0;
+      this.badgeGroup.position.z = isPortrait ? 0.30 : 0.0;
+      this.badgeGroup.scale.setScalar(isPortrait ? 1.12 : 1);
       this.receiptGroup.position.x = isPortrait ? 0.78 : 0.96;
-      this.receiptGroup.position.z = isPortrait ? 0.14 : 0.0;
+      this.receiptGroup.position.z = isPortrait ? 0.30 : 0.0;
+      this.receiptGroup.scale.setScalar(isPortrait ? 1.12 : 1);
     }
 
     const st = this.selectedStation;
     const rx = isPortrait ? 0.78 : 0.96;
     const bx = isPortrait ? -0.78 : -1.04;
-    const rz = deskZ + (isPortrait ? 0.14 : 0.0);
+    const rz = deskZ + (isPortrait ? 0.30 : 0.0);
     if (st === STATIONS.RECEIPT) {
-      this.camTargetPos.set(rx + 0.02, 2.18, rz + (isPortrait ? 1.48 : 1.32));
-      this.camTargetLook.set(rx, 1.24, rz - 0.02);
+      this.camTargetPos.set(rx + 0.02, isPortrait ? 2.65 : 2.18, rz + (isPortrait ? 1.85 : 1.32));
+      this.camTargetLook.set(rx, isPortrait ? 1.05 : 1.24, rz - 0.02);
       this.flashTarget.set(rx, 1.24, rz);
     } else if (st === STATIONS.BADGE) {
-      this.camTargetPos.set(bx - 0.02, 2.10, rz + (isPortrait ? 1.48 : 1.26));
-      this.camTargetLook.set(bx, 1.30, rz - 0.02);
+      this.camTargetPos.set(bx + (isPortrait ? 0.34 : -0.02), isPortrait ? 2.25 : 2.10, rz + (isPortrait ? 1.95 : 1.26));
+      this.camTargetLook.set(bx, isPortrait ? 1.10 : 1.30, rz - 0.02);
       this.flashTarget.set(bx, 1.30, rz);
     } else if (st === STATIONS.SCALE) {
       // Positioned cleanly IN FRONT of the desk so the Receipt clipboard NEVER overlaps the Tank Scale screen
-      const sx = isPortrait ? 1.14 : sideX;
-      this.camTargetPos.set(sx - (isPortrait ? 0.56 : 0.68), isPortrait ? 1.56 : 1.52, isPortrait ? 1.86 : 1.65);
-      this.camTargetLook.set(sx - (isPortrait ? 0.18 : 0.06), 1.12, -0.68);
-      this.flashTarget.set(sx - (isPortrait ? 0.18 : 0.06), 1.12, -0.68);
+      const sx = isPortrait ? 1.10 : sideX;
+      if (isPortrait) {
+        this.camTargetPos.set(sx - 0.05, 2.85, 3.85);
+        this.camTargetLook.set(sx - 0.12, 1.00, 0.85);
+        this.flashTarget.set(sx - 0.12, 0.65, 1.25);
+      } else {
+        this.camTargetPos.set(sx - 0.68, 1.52, 1.65);
+        this.camTargetLook.set(sx - 0.06, 1.12, -0.68);
+        this.flashTarget.set(sx - 0.06, 1.12, -0.68);
+      }
     } else if (st === STATIONS.MONITOR) {
-      const mx = isPortrait ? -0.86 : -sideX;
-      this.camTargetPos.set(mx + (isPortrait ? 0.44 : 0.85), 2.02, isPortrait ? 2.12 : 1.68);
-      this.camTargetLook.set(mx, 2.00, -1.15);
-      this.flashTarget.set(mx, 2.00, -1.05);
+      const mx = isPortrait ? -1.10 : -sideX;
+      if (isPortrait) {
+        this.camTargetPos.set(mx + 0.20, 2.15, 2.65);
+        this.camTargetLook.set(mx, 1.22, 0.35);
+        this.flashTarget.set(mx, 1.54, 0.35);
+      } else {
+        this.camTargetPos.set(mx + 0.85, 2.02, 1.68);
+        this.camTargetLook.set(mx, 2.00, -1.15);
+        this.flashTarget.set(mx, 2.00, -1.05);
+      }
     } else if (this.lightingMode === "sunrise") {
       // Share-worthy sunrise payoff: blazing sun disc in Pane 4, golden shafts, sunlit floor/desk & unclipped stations
-      this.camTargetPos.set(isPortrait ? -0.04 : -0.14, isPortrait ? 2.88 : 2.74, isPortrait ? 6.08 : 5.82);
-      this.camTargetLook.set(isPortrait ? 0.08 : 0.22, isPortrait ? 2.02 : 2.18, isPortrait ? -1.25 : -1.75);
+      this.camTargetPos.set(isPortrait ? -0.04 : -0.14, isPortrait ? 4.55 : isLandscapePhone ? 2.95 : 2.74, isPortrait ? 6.35 : isLandscapePhone ? 6.65 : 5.82);
+      this.camTargetLook.set(isPortrait ? 0.04 : 0.22, isPortrait ? 1.48 : isLandscapePhone ? 2.02 : 2.18, isPortrait ? -0.3 : -1.75);
     } else {
       // Overview framing: vault & window above, robot centered on chute, all 4 stations unclipped & separate below
-      this.camTargetPos.set(0, isPortrait ? 3.02 : 2.64, isPortrait ? 6.18 : 6.12);
-      this.camTargetLook.set(0, isPortrait ? 1.72 : 1.52, isPortrait ? -0.55 : -0.58);
+      this.camTargetPos.set(0, isPortrait ? 4.4 : 2.64, isPortrait ? 6.4 : 6.12);
+      this.camTargetLook.set(0, isPortrait ? 1.52 : 1.52, isPortrait ? -0.3 : -0.58);
     }
   }
 
@@ -1152,7 +1239,7 @@ export class VaultRoomStage {
       this.liquidCurrentRatio = baseRatio;
       // Door opens wide for delivery; robot crosses center chute while moving, then waits off-axis beside chute!
       this.doorTargetAngle = -0.88;
-      const waitX = isPortNow ? -0.44 : -0.54;
+      const waitX = isPortNow ? -0.32 : -0.54;
       const waitZ = 1.48;
       this.trayX = 0;
       this.trayTargetX = waitX;
@@ -1691,6 +1778,12 @@ export class VaultRoomStage {
     }
     if (this.roomEvents) {
       const evState = this.roomEvents.update(dt, { stage: this, roomProps: this.roomProps });
+      const mobileFrame = this.canvas?.id === "room-canvas" &&
+        ((this.width / Math.max(1, this.height)) < 0.85 || window.innerHeight <= 440);
+      if (mobileFrame && this.lightingMode === "sunrise" && !this.roomEvents.isAnimating()) {
+        this.roomEvents.securityGateGroup.visible = false;
+        this.roomEvents.evidenceHoldGroup.visible = false;
+      }
       if (this.deliveryRobot) {
         const st = this.roomEvents.getState();
         this.deliveryRobot.setMode(st.verdict || "idle");
@@ -1772,12 +1865,15 @@ export class VaultRoomStage {
       const kB = beamBright(-0.92, 1.15, deskZNow);
       this.badgeCardMat.color.setRGB(kB, kB, kB);
     }
+    const portraitNow = (this.width / Math.max(1, this.height)) < 0.85;
     if (this.scaleScreenMat) {
-      const kS = beamBright(sideXNow, 0.9, -0.95);
+      const kS = portraitNow ? beamBright(sideXNow, 1.02, this.scaleGroup.position.z + 0.5) : beamBright(sideXNow, 0.9, -0.95);
       this.scaleScreenMat.color.setRGB(kS, kS, kS);
     }
     if (this.monScreenMat) {
-      const kM = beamBright(-sideXNow, 2.05, -1.15);
+      const kM = portraitNow
+        ? beamBright(this.monitorGroup.position.x, this.monitorGroup.position.y, this.monitorGroup.position.z)
+        : beamBright(-sideXNow, 2.05, -1.15);
       this.monScreenMat.color.setRGB(kM, kM, kM);
     }
 

@@ -1255,3 +1255,96 @@ tr.keeper td { background: rgba(242, 179, 61, 0.05); }
   }
   .play-topbar-btns .landscape-skip[hidden] { display: none !important; }
 }
+
+
+/* Portrait phones: keep the guide below the room and give the scene more height */
+@media (max-width: 720px) and (orientation: portrait) {
+  .guard-console.is-playing .room-stage-wrap {
+    display: flex;
+    flex-direction: column;
+  }
+  .guard-console.is-playing .room-stage-wrap > .room-canvas {
+    position: relative;
+    flex: 1 1 0;
+    width: 100%;
+    height: 0;
+    min-height: 0;
+  }
+  .guard-console.is-playing .room-stage-wrap .tutorial-banner {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+    margin: 5px;
+    border-radius: 7px;
+  }
+  .guard-console.is-playing .room-stage-wrap .tutorial-banner .btn-chip {
+    min-height: 36px;
+    min-width: 52px;
+  }
+  .guard-console.is-playing .play-topbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .guard-console.is-playing .play-notice {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 3px 6px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .guard-console.is-playing .play-topbar-btns {
+    width: auto;
+    gap: 3px;
+  }
+  .guard-console.is-playing .play-topbar-btns .btn-chip {
+    padding: 4px 7px;
+  }
+  .guard-console.is-playing .consequence-hint {
+    bottom: auto;
+    top: 8px;
+    right: 8px;
+    padding: 4px 10px;
+  }
+  .guard-console.is-playing .station-tab {
+    white-space: nowrap;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+}
+
+/* Landscape phones: fit the whole verdict and its details link */
+@media (max-height: 440px) and (min-width: 560px) {
+  .guard-console.is-playing .case-feedback {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .guard-console.is-playing .case-feedback[hidden] { display: none; }
+  .guard-console.is-playing .case-feedback > * { flex-shrink: 0; }
+  .guard-console.is-playing .case-feedback .feedback-head { margin-bottom: 2px; gap: 4px 8px; }
+  .guard-console.is-playing .case-feedback .feedback-takeaway {
+    font-size: 0.88rem;
+    line-height: 1.3;
+    margin-bottom: 2px;
+  }
+  .guard-console.is-playing .case-feedback .feedback-primary-row { margin: 4px 0; flex-wrap: nowrap; }
+  .guard-console.is-playing .case-feedback .facts-fold { margin-top: 2px; padding-top: 2px; }
+  .guard-console.is-playing .case-feedback .facts-fold[open] { flex-shrink: 1; min-height: 0; overflow-y: auto; }
+  .guard-console.is-playing .consequence-hint,
+  .guard-console.is-playing .room-overview-btn {
+    top: 6px;
+    bottom: auto;
+  }
+  .guard-console.is-playing .consequence-hint { padding: 3px 9px; }
+  .play-topbar-btns .landscape-skip {
+    min-height: 32px;
+    height: 32px;
+  }
+}

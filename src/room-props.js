@@ -371,6 +371,7 @@ export function createRoomProps(scene, deskGroup, { steelDark, steelBright, bras
   }
 
   return {
+    clockGroup,
     stampGroup,
     stampRestPos,
     update,

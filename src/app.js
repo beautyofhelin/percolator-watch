@@ -657,7 +657,11 @@ function handleVerdict(verdict, timedOut = false) {
 
   const hintEl = $("consequence-hint");
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (hintEl) hintEl.hidden = reduced;
+  if (hintEl) {
+    const touch = window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    hintEl.textContent = touch ? "Tap the room to skip" : "Press Enter or tap room to skip";
+    hintEl.hidden = reduced;
+  }
 
   const finishConsequenceReveal = () => {
     if (!state.consequenceActive || state.lastOutcome !== out) return;
