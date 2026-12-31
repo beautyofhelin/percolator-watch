@@ -1576,7 +1576,7 @@ export class VaultRoomStage {
       moving = true;
     }
     if (zDist > 0.005) {
-      this.trayZ += (this.trayTargetZ - this.trayZ) * (instant ? 1 : Math.min(1, dt * 3.2));
+      this.trayZ += (this.trayTargetZ - this.trayZ) * (instant ? 1 : Math.min(1, dt * 5.8));
       moving = true;
     }
     if (this.trayGroup) {
