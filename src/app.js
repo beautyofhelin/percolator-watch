@@ -3,6 +3,10 @@ import { formatElapsed, vaultStatus, countdownLabel } from "./status.js";
 import { evaluateAlarm, ALARM_FIXTURES } from "./alarm.js";
 import {
   createShift,
+  createDailyShift,
+  createOvertimeShift,
+  ensureOvertimeCase,
+  getUtcDateKey,
   getActiveCase,
   inspectStation,
   remainingInspections,
@@ -211,7 +215,7 @@ function renderStatus() {
   const cap = $("vault-scene-caption");
   if (cap) {
     cap.textContent = state.mode === "live"
-      ? `Live chamber view · ${burned}/${d.programs.length} programs burned & matched`
+      ? `Live 3D vault · All ${d.programs.length} vault locks sealed & verified`
       : "Saved snapshot · live check paused";
   }
 
@@ -400,7 +404,11 @@ function updatePlayHud() {
 
 function renderStationReadout(station, blockedMsg = null) {
   const sh = state.shift;
+  if (sh.overtime) ensureOvertimeCase(sh, state.history);
   const c = getActiveCase(sh);
+  state.consequenceActive = false;
+  const hintEl = $("consequence-hint");
+  if (hintEl) hintEl.hidden = true;
   if (!c) return;
 
   const titleEl = $("clue-readout-title");
@@ -587,12 +595,14 @@ function handleVerdict(verdict, timedOut = false) {
   if (sh.paused && !timedOut) return;
   stopCaseTimer();
 
+  if (state.awaitingNext || state.consequenceActive) return;
   state.lastChecksLeft = remainingInspections(sh);
-  const out = submitDecision(sh, verdict, { timedOut });
+  const out = submitDecision(sh, verdict, { timedOut, history: state.history });
   if (!out) return;
 
   state.lastOutcome = out;
   state.awaitingNext = true;
+  state.consequenceActive = true;
   const foldEl = $("facts-fold");
   if (foldEl) foldEl.open = false;
   const c = out.caseObj;
@@ -602,31 +612,47 @@ function handleVerdict(verdict, timedOut = false) {
   const overviewBtn = $("room-overview-btn");
   if (overviewBtn) overviewBtn.hidden = true;
 
-  if (state.room) {
-    state.room.setInspected(new Set([STATIONS.RECEIPT, STATIONS.BADGE, STATIONS.SCALE, STATIONS.MONITOR]), null);
-    if (sh.finished && sh.won) state.room.setLightingMode("sunrise");
-    state.room.triggerFeedback(out.correct);
-  }
-
   const fb = $("case-feedback");
   fb.className = "case-feedback " + (out.correct ? "correct" : "wrong");
   const takeawayEl = $("feedback-takeaway");
   if (takeawayEl) takeawayEl.textContent = c.takeaway || c.explanation;
+  fb.hidden = true;
+
+  const hintEl = $("consequence-hint");
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const revealDelay = reduced ? 0 : 340;
-  if (state.revealTimer) clearTimeout(state.revealTimer);
-  if (revealDelay === 0) {
-    fb.hidden = false;
+  if (hintEl) hintEl.hidden = reduced;
+
+  const finishConsequenceReveal = () => {
+    state.consequenceActive = false;
+    if (hintEl) hintEl.hidden = true;
+    if (state.awaitingNext) {
+      fb.hidden = false;
+      const nb = $("next-case-btn");
+      if (nb) nb.focus();
+    }
+  };
+
+  if (state.room) {
+    state.room.setInspected(new Set([STATIONS.RECEIPT, STATIONS.BADGE, STATIONS.SCALE, STATIONS.MONITOR]), null);
+    if (sh.finished && sh.won) state.room.setLightingMode("sunrise");
+    state.room.playConsequence({
+      verdict: timedOut ? "suspicious" : verdict,
+      correct: out.correct,
+      direction: c.direction,
+      onDone: finishConsequenceReveal,
+    });
   } else {
-    fb.hidden = true;
-    state.revealTimer = setTimeout(() => {
-      if (state.awaitingNext) {
-        fb.hidden = false;
-        const nb = $("next-case-btn");
-        if (nb) nb.focus();
-      }
-    }, revealDelay);
+    finishConsequenceReveal();
   }
+
+  // Fallback timer so reveal ALWAYS fires even if tab/raf is throttled
+  if (state.revealTimer) clearTimeout(state.revealTimer);
+  state.revealTimer = setTimeout(() => {
+    if (state.consequenceActive) {
+      if (state.room) state.room.skipConsequence();
+      finishConsequenceReveal();
+    }
+  }, reduced ? 20 : 1650);
 
   if (out.timedOut) {
     $("feedback-verdict").textContent = `Time ran out — Expected ${out.expected.toUpperCase()} (-34% trust)`;
@@ -693,25 +719,45 @@ function handleVerdict(verdict, timedOut = false) {
   updatePlayHud();
   nextBtn.focus();
 
-  if (out.correct) sound.playCorrect();
-  else sound.playWrong();
+  if (!out.correct) {
+    sound.playWrongConsequence();
+  } else if (sh.finished && sh.won) {
+    sound.playSunrise();
+  } else if (verdict === VERDICTS.NORMAL) {
+    sound.playVerdictNormal();
+  } else if (verdict === VERDICTS.SUSPICIOUS) {
+    sound.playVerdictSuspicious();
+  } else {
+    sound.playVerdictUnknown();
+  }
 }
 
 function renderShiftSummary() {
   const sh = state.shift;
   if (!sh) return;
   const info = gradeShift(sh);
+  recordShiftOutcome(sh);
 
   $("guard-summary").hidden = false;
   const badgeEl = $("summary-badge");
   badgeEl.textContent = info.badge;
   badgeEl.className = "grade-circle mono" + (sh.won ? "" : " loss");
 
-  $("summary-eyebrow").textContent = sh.won ? "Sunrise Reached · Shift Won" : "Trust Hit 0% · Shift Lost";
+  $("summary-eyebrow").textContent = sh.overtime
+    ? `Overtime Ended · ${sh.score} Cases Cleared`
+    : (sh.won ? "Sunrise Reached · Shift Won" : "Trust Hit 0% · Shift Lost");
   $("summary-grade").textContent = info.rank;
   $("summary-note").textContent = info.note;
 
-  $("summary-score").textContent = `${sh.score} / ${sh.cases.length}`;
+  $("summary-score").textContent = sh.overtime ? `${sh.score} cleared` : `${sh.score} / ${sh.cases.length}`;
+  const modeTag = $("summary-mode-tag");
+  if (modeTag) {
+    modeTag.textContent = sh.mode === "daily"
+      ? `DAILY SHIFT · ${sh.dailyDate} UTC`
+      : sh.overtime
+        ? `ENDLESS OVERTIME · ${sh.score} CLEARED`
+        : "STANDARD 3-HOUR SHIFT";
+  }
   $("summary-streak").textContent = String(sh.bestStreak);
   $("summary-trust").textContent = sh.trust + "%";
   $("summary-missed").textContent = sh.missedClues.length > 0 ? sh.missedClues[0] : "None — spotless watch";
@@ -750,14 +796,97 @@ function setPaused(paused) {
   updatePlayHud();
 }
 
-function startNewShift({ includeTutorial = true } = {}) {
+
+const STORAGE_KEY = "percolator_watch_guard_v1";
+
+function loadDeviceRecords() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { overtimeUnlocked: false, overtimeBest: 0, dailyStreak: 0, lastDailyWinDate: null };
+    const parsed = JSON.parse(raw);
+    return {
+      overtimeUnlocked: Boolean(parsed.overtimeUnlocked),
+      overtimeBest: Math.max(0, Number(parsed.overtimeBest) || 0),
+      dailyStreak: Math.max(0, Number(parsed.dailyStreak) || 0),
+      lastDailyWinDate: parsed.lastDailyWinDate || null,
+    };
+  } catch {
+    return { overtimeUnlocked: false, overtimeBest: 0, dailyStreak: 0, lastDailyWinDate: null };
+  }
+}
+
+function saveDeviceRecords(rec) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(rec));
+  } catch {}
+}
+
+function recordShiftOutcome(sh) {
+  const rec = loadDeviceRecords();
+  if (sh.overtime) {
+    if (sh.score > rec.overtimeBest) rec.overtimeBest = sh.score;
+  } else if (sh.won) {
+    rec.overtimeUnlocked = true;
+    if (sh.mode === "daily" && sh.dailyDate) {
+      if (rec.lastDailyWinDate !== sh.dailyDate) {
+        const prev = rec.lastDailyWinDate ? new Date(rec.lastDailyWinDate + "T00:00:00Z") : null;
+        const curr = new Date(sh.dailyDate + "T00:00:00Z");
+        const diffDays = prev ? Math.round((curr - prev) / 86400000) : 0;
+        rec.dailyStreak = diffDays === 1 ? rec.dailyStreak + 1 : 1;
+        rec.lastDailyWinDate = sh.dailyDate;
+      }
+    }
+  }
+  saveDeviceRecords(rec);
+  syncDeviceRecordsUI();
+  return rec;
+}
+
+function syncDeviceRecordsUI() {
+  const rec = loadDeviceRecords();
+  const todayUtc = getUtcDateKey();
+  const dateEl = $("daily-date-label");
+  if (dateEl) dateEl.textContent = todayUtc;
+  const streakEl = $("rec-daily-streak");
+  if (streakEl) streakEl.textContent = String(rec.dailyStreak);
+  const otEl = $("rec-overtime-best");
+  if (otEl) otEl.textContent = rec.overtimeBest > 0 ? `${rec.overtimeBest} cases` : "—";
+
+  const otBtn = $("start-overtime-btn");
+  if (otBtn) {
+    otBtn.disabled = !rec.overtimeUnlocked;
+    otBtn.textContent = rec.overtimeUnlocked
+      ? `Overtime (Best: ${rec.overtimeBest})`
+      : "Overtime (Win to unlock)";
+  }
+  const sumOtBtn = $("summary-overtime-btn");
+  if (sumOtBtn) {
+    sumOtBtn.hidden = !rec.overtimeUnlocked;
+  }
+  const sumRec = $("summary-device-records");
+  if (sumRec) {
+    sumRec.textContent = `Saved on this device · Daily streak: ${rec.dailyStreak} · Overtime best: ${rec.overtimeBest > 0 ? rec.overtimeBest + " cases" : "—"}`;
+  }
+}
+
+function startNewShift({ includeTutorial = true, mode = "standard" } = {}) {
   if (!state.history) return;
   stopCaseTimer();
+  state.consequenceActive = false;
+  state.awaitingNext = false;
   const untimedChecked = $("untimed-checkbox") ? $("untimed-checkbox").checked : false;
-  state.shift = createShift(state.history, Date.now() ^ Math.floor(Math.random() * 1e9), {
-    timedMode: !untimedChecked,
-    includeTutorial,
-  });
+  if (mode === "daily") {
+    state.shift = createDailyShift(state.history, getUtcDateKey(), { timedMode: !untimedChecked });
+  } else if (mode === "overtime") {
+    state.shift = createOvertimeShift(state.history, Date.now() ^ Math.floor(Math.random() * 1e9), {
+      timedMode: !untimedChecked,
+    });
+  } else {
+    state.shift = createShift(state.history, Date.now() ^ Math.floor(Math.random() * 1e9), {
+      timedMode: !untimedChecked,
+      includeTutorial,
+    });
+  }
   setFocusMode(true);
   renderActiveCase();
 }
@@ -1071,7 +1200,24 @@ function bindEvents() {
   $("jump-replay-btn").addEventListener("click", () => { sound.playTick(); $("replay").scrollIntoView({ behavior: "smooth", block: "start" }); });
 
   // Shift launch & controls
-  $("guard-begin-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: true }); });
+  syncDeviceRecordsUI();
+  $("guard-begin-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: true, mode: "standard" }); });
+  const dailyBtn = $("start-daily-btn");
+  if (dailyBtn) dailyBtn.addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false, mode: "daily" }); });
+  const otBtn = $("start-overtime-btn");
+  if (otBtn) otBtn.addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false, mode: "overtime" }); });
+  const sumDailyBtn = $("summary-daily-btn");
+  if (sumDailyBtn) sumDailyBtn.addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false, mode: "daily" }); });
+  const sumOtBtn = $("summary-overtime-btn");
+  if (sumOtBtn) sumOtBtn.addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false, mode: "overtime" }); });
+  const roomCanvasEl = $("room-canvas");
+  if (roomCanvasEl) {
+    roomCanvasEl.addEventListener("pointerdown", () => {
+      if (state.consequenceActive && state.room) {
+        state.room.skipConsequence();
+      }
+    });
+  }
   $("guard-begin-fast-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false }); });
   $("new-shift-btn").addEventListener("click", () => { sound.playTick(); startNewShift({ includeTutorial: false }); });
   $("shift-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
@@ -1189,8 +1335,12 @@ function bindEvents() {
         else if (k === "1" || k === "n") { e.preventDefault(); handleVerdict(VERDICTS.NORMAL); }
         else if (k === "2" || k === "s") { e.preventDefault(); handleVerdict(VERDICTS.SUSPICIOUS); }
         else if (k === "3" || k === "u") { e.preventDefault(); handleVerdict(VERDICTS.UNKNOWN); }
-      } else if (state.awaitingNext && e.key === "Enter") {
+      } else if (state.consequenceActive && e.key === "Enter") {
         e.preventDefault();
+        if (state.room) state.room.skipConsequence();
+      } else if (state.awaitingNext && !state.consequenceActive && e.key === "Enter") {
+        e.preventDefault();
+        sound.playTick();
         renderActiveCase();
       }
     }

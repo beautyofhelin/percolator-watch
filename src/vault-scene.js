@@ -777,7 +777,12 @@ export function drawShiftCard({ shift, gradeInfo, vaultText }) {
   // Left column strictly inside x = 62..744 (zero overlap with vault door at x >= 830!)
   g.fillStyle = accent;
   g.font = "700 16px " + mono;
-  g.fillText(won ? "PERCOLATOR WATCH · NIGHT SHIFT SURVIVED" : "PERCOLATOR WATCH · SHIFT ENDED EARLY", 62, 76);
+  const cardHeader = shift.mode === "daily"
+    ? `PERCOLATOR WATCH · DAILY SHIFT · ${shift.dailyDate || "UTC"} UTC`
+    : shift.overtime
+      ? `PERCOLATOR WATCH · ENDLESS OVERTIME · ${shift.score} CLEARED`
+      : (won ? "PERCOLATOR WATCH · NIGHT SHIFT SURVIVED" : "PERCOLATOR WATCH · SHIFT ENDED EARLY");
+  g.fillText(cardHeader, 62, 76);
 
   g.fillStyle = "#f2faf7";
   g.font = "800 50px " + sans;
@@ -807,7 +812,7 @@ export function drawShiftCard({ shift, gradeInfo, vaultText }) {
   const chgTot = shift.results.filter((r) => r.isChanged).length;
 
   const stats = [
-    ["SCORE", `${shift.score} / ${shift.cases.length}`],
+    ["SCORE", shift.overtime ? `${shift.score} cleared` : `${shift.score} / ${shift.cases.length}`],
     ["BEST STREAK", String(shift.bestStreak)],
     ["TRUST LEFT", `${shift.trust}%`],
     ["REAL / DRILL", `${realHits}/${realTot} · ${chgHits}/${chgTot}`],

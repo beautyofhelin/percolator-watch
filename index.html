@@ -111,12 +111,19 @@
               <li><strong>Controls:</strong> click or tap stations inside the vault room, or use <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> to inspect, <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to decide, <kbd>P</kbd> to pause.</li>
             </ul>
             <p class="prize-disclosure"><strong>No cash payout:</strong> this watch game pays no money — you earn a rank and a shareable card. The real vault holds live trader deposits and Percolator's own separate mainnet bug bounty (start prize $6,504.00; keeper working funds excluded), not payouts for this game.</p>
+            <div class="mode-records-bar" id="device-records" aria-label="Records saved on this device">
+              <span class="record-pill">Daily streak: <strong class="mono" id="rec-daily-streak">0</strong></span>
+              <span class="record-pill">Overtime best: <strong class="mono" id="rec-overtime-best">—</strong></span>
+              <span class="record-note">Saved on this device only</span>
+            </div>
             <div class="shift-launch-controls">
               <button class="btn btn-primary btn-lg" id="guard-begin-btn" type="button">Start shift (with 1-case guide)</button>
-              <button class="btn btn-lg" id="guard-begin-fast-btn" type="button">Skip guide · Start Hour 1</button>
+              <button class="btn btn-lg" id="start-daily-btn" type="button">Daily Shift · <span class="mono" id="daily-date-label">UTC</span></button>
+              <button class="btn btn-lg" id="start-overtime-btn" type="button" disabled title="Win any shift to unlock endless Overtime">Overtime (Win to unlock)</button>
+              <button class="btn btn-lg btn-ghost" id="guard-begin-fast-btn" type="button">Skip guide</button>
               <label class="untimed-toggle">
                 <input type="checkbox" id="untimed-checkbox">
-                <span>Untimed mode (no clock pressure)</span>
+                <span>Untimed mode</span>
               </label>
             </div>
           </div>
@@ -148,6 +155,7 @@
 
           <div class="room-stage-wrap">
             <canvas id="room-canvas" class="room-canvas" aria-label="Interactive 3D vault room showing the heavy vault door, rolling cash tray, receipt clipboard, badge scanner, glass reserve scale and lock, and Solana chain log monitor."></canvas>
+            <div class="consequence-hint" id="consequence-hint" hidden>Press Enter or tap room to skip</div>
             <div class="blackout-banner" id="blackout-banner" hidden>Training drill: Vault lights out — aim your flashlight to finish Hour 3</div>
             <button class="btn btn-chip room-overview-btn" id="room-overview-btn" type="button" hidden>Room view <kbd>0</kbd></button>
             <div class="tutorial-banner" id="tutorial-banner" hidden>
@@ -234,16 +242,26 @@
             <div class="clue-box"><span class="clue-label">Missed clue</span><strong class="clue-val" id="summary-missed">—</strong></div>
           </div>
           <p class="prize-disclosure" id="summary-prize-note">This game pays no money — you earned your watch rank and a card to share. The real vault holds live trader deposits and Percolator's own separate mainnet bug bounty (start prize $6,504.00; keeper working funds excluded), not payouts for this game.</p>
-          <div class="summary-card-preview-wrap">
-            <img id="summary-card-img" class="summary-card-img" alt="Shareable Night Guard Shift result card preview">
+          <div class="summary-showcase">
+            <div class="summary-card-preview-wrap">
+              <img id="summary-card-img" class="summary-card-img" alt="Shareable Night Guard Shift result card preview">
+            </div>
+            <div class="summary-side-panel">
+              <div class="summary-side-meta">
+                <span class="summary-mode-tag mono" id="summary-mode-tag">STANDARD SHIFT</span>
+                <p class="summary-device-records" id="summary-device-records">Saved on this device · Daily streak: 0 · Overtime best: —</p>
+              </div>
+              <div class="summary-actions-stack">
+                <button class="btn btn-primary" id="new-shift-btn" type="button">Play another shift</button>
+                <button class="btn" id="summary-daily-btn" type="button">Play Daily Shift</button>
+                <button class="btn" id="summary-overtime-btn" type="button" hidden>Enter Endless Overtime</button>
+                <button class="btn" id="download-shift-card" type="button">Download result card PNG</button>
+                <button class="btn btn-ghost" id="summary-exit-btn" type="button">Back to vault page</button>
+                <span class="action-note" id="shift-card-note" role="status"></span>
+              </div>
+            </div>
           </div>
           <div class="summary-log" id="summary-log"></div>
-          <div class="summary-actions">
-            <button class="btn btn-primary" id="new-shift-btn" type="button">Play another shift</button>
-            <button class="btn" id="download-shift-card" type="button">Download result card PNG</button>
-            <button class="btn btn-ghost" id="summary-exit-btn" type="button">Back to vault page</button>
-            <span class="action-note" id="shift-card-note" role="status"></span>
-          </div>
         </div>
       </div>
     </section>
