@@ -1,106 +1,129 @@
 import * as THREE from "../vendor/three.module.min.js";
 
-function drawRobotBadgeTexture(canvas, { label = "VAULT UNIT", readable = true, mode = "idle" } = {}) {
+function drawRobotBadgeTexture(canvas, badgeName, mode) {
   const ctx = canvas.getContext("2d");
   const w = canvas.width;
   const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
 
-  ctx.fillStyle = "#081018";
+  const isSusp = mode === "suspicious";
+  const isUnk = mode === "unknown";
+  const isNorm = mode === "normal";
+
+  // Dark satin chassis readout bezel
+  ctx.fillStyle = "#081016";
   ctx.fillRect(0, 0, w, h);
 
-  const accent =
-    mode === "suspicious" ? "#ef4444" :
-    mode === "unknown" ? "#f59e0b" :
-    mode === "normal" ? "#22c55e" :
-    "#38bdf8";
+  const accent = isSusp ? "#ef4444" : isUnk ? "#f59e0b" : isNorm ? "#34d399" : "#38bdf8";
+  const statusTxt = isSusp ? "HALTED" : isUnk ? "ON HOLD" : isNorm ? "CLEARED" : "READY";
 
   ctx.strokeStyle = accent;
   ctx.lineWidth = 10;
-  ctx.strokeRect(8, 8, w - 16, h - 16);
+  ctx.strokeRect(7, 7, w - 14, h - 14);
 
-  // Bright top ID bar
+  // Header strip
   ctx.fillStyle = accent;
-  ctx.fillRect(14, 14, w - 28, 42);
-  ctx.fillStyle = "#040b12";
-  ctx.font = "900 24px ui-monospace, Menlo, monospace";
+  ctx.fillRect(14, 14, w - 28, 36);
+  ctx.fillStyle = "#061016";
+  ctx.font = "900 22px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("COURIER ID", w / 2, 36);
+  ctx.fillText("COURIER ID", w / 2, 32);
 
-  // Large readable badge name on chest (legible at overview!)
-  ctx.fillStyle = readable ? "#ffffff" : "#fbbf24";
-  ctx.font = "900 34px system-ui, sans-serif";
-  const txt = readable ? String(label || "VAULT UNIT").slice(0, 16) : "UNREADABLE";
-  ctx.fillText(txt, w / 2, 102);
+  // Readable badge name
+  const label = (badgeName || "VAULT UNIT").toUpperCase();
+  const shortLabel = label.length > 15 ? label.slice(0, 14) + "…" : label;
+  ctx.fillStyle = "#f1f5f9";
+  ctx.font = "800 32px system-ui, -apple-system, sans-serif";
+  ctx.fillText(shortLabel, w / 2, 86);
 
   // Status pill
+  ctx.fillStyle = isSusp ? "rgba(239,68,68,0.28)" : isUnk ? "rgba(245,158,11,0.28)" : isNorm ? "rgba(52,211,153,0.28)" : "rgba(56,189,248,0.22)";
+  ctx.fillRect(36, 114, w - 72, 32);
   ctx.fillStyle = accent;
-  ctx.font = "900 22px ui-monospace, Menlo, monospace";
-  const statusTxt =
-    mode === "normal" ? "CLEARED" :
-    mode === "suspicious" ? "HALTED" :
-    mode === "unknown" ? "ON HOLD" :
-    "READY";
-  ctx.fillText(statusTxt, w / 2, 152);
+  ctx.font = "800 22px ui-monospace, monospace";
+  ctx.fillText(statusTxt, w / 2, 130);
 }
 
-/**
- * Recognisable, grounded industrial vault courier robot:
- * - Twin rubber track pods with spinning brass road wheels
- * - Brushed titanium-slate torso with readable illuminated chest ID badge
- * - Two articulated mechanical arms physically holding the cash tray
- * - Sculpted head with glowing optical sensor visor, lens & status beacon
- * - Short alive idle motion and clear at-a-glance verdict reactions
- */
 export function createDeliveryRobot(trayGroup, { steelDark, steelBright, brassMat }) {
   const disposables = [];
   const root = new THREE.Group();
+  // Refined ~70% scale so the courier reads as a tasteful industrial vault unit, never a bulky toy
+  root.scale.setScalar(0.72);
   trayGroup.add(root);
 
-  const armorMat = new THREE.MeshStandardMaterial({ color: 0x4e687c, metalness: 0.62, roughness: 0.34 });
-  const armorLightMat = new THREE.MeshStandardMaterial({ color: 0x7390a6, metalness: 0.55, roughness: 0.32 });
-  const jointMat = new THREE.MeshStandardMaterial({ color: 0x22303c, metalness: 0.78, roughness: 0.36 });
-  const treadMat = new THREE.MeshStandardMaterial({ color: 0x11171e, metalness: 0.18, roughness: 0.90 });
-  const visorGlassMat = new THREE.MeshStandardMaterial({ color: 0x071018, metalness: 0.85, roughness: 0.12 });
+  // Dark satin graphite-slate palette with brushed gunmetal & subtle muted brass trim
+  const satinBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x1e2933,
+    metalness: 0.70,
+    roughness: 0.34,
+  });
+  const satinCowlMat = new THREE.MeshStandardMaterial({
+    color: 0x2c3b48,
+    metalness: 0.66,
+    roughness: 0.30,
+  });
+  const darkTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x10171d,
+    metalness: 0.55,
+    roughness: 0.52,
+  });
+  const mutedBrassMat = new THREE.MeshStandardMaterial({
+    color: 0x9b7e46,
+    metalness: 0.78,
+    roughness: 0.32,
+  });
+  const rubberMat = new THREE.MeshStandardMaterial({
+    color: 0x0b1014,
+    metalness: 0.15,
+    roughness: 0.88,
+  });
+  const visorGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x050a0f,
+    metalness: 0.92,
+    roughness: 0.10,
+  });
   const eyeMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 1.8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 1.5,
     roughness: 0.15,
   });
   const beaconMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 1.2,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 1.1,
     roughness: 0.2,
   });
-  disposables.push(armorMat, armorLightMat, jointMat, treadMat, visorGlassMat, eyeMat, beaconMat);
+  disposables.push(satinBodyMat, satinCowlMat, darkTrimMat, mutedBrassMat, rubberMat, visorGlassMat, eyeMat, beaconMat);
 
-  // === 1. GROUNDED TWIN TRACK PODS & SPINNING ROAD WHEELS ===
+  // === 1. LOW-PROFILE ROUNDED TRACK PODS & RECESSED WHEELS ===
   const wheels = [];
-  const wheelGeo = new THREE.CylinderGeometry(0.044, 0.044, 0.055, 14);
-  const hubGeo = new THREE.CylinderGeometry(0.020, 0.020, 0.064, 10);
-  disposables.push(wheelGeo, hubGeo);
+  const podCapGeo = new THREE.CapsuleGeometry(0.052, 0.34, 8, 14);
+  const wheelGeo = new THREE.CylinderGeometry(0.044, 0.044, 0.058, 14);
+  const hubGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.064, 10);
+  disposables.push(podCapGeo, wheelGeo, hubGeo);
 
-  for (const sx of [-0.21, 0.21]) {
-    // Track pod housing grounded on the chute deck
-    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.095, 0.58), treadMat);
-    pod.position.set(sx, 0.052, -0.02);
+  for (const sx of [-1, 1]) {
+    const pod = new THREE.Mesh(podCapGeo, rubberMat);
+    pod.rotation.x = Math.PI / 2;
+    pod.position.set(sx * 0.21, 0.056, -0.02);
     pod.castShadow = true;
-    pod.receiveShadow = true;
     root.add(pod);
 
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.03, 0.54), armorMat);
-    guard.position.set(sx, 0.105, -0.02);
-    root.add(guard);
+    const fender = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.34, 12), satinBodyMat);
+    fender.rotation.x = Math.PI / 2;
+    fender.scale.set(1.25, 1, 0.72);
+    fender.position.set(sx * 0.21, 0.095, -0.02);
+    root.add(fender);
 
-    for (const wz of [-0.21, -0.02, 0.17]) {
+    for (const wz of [-0.14, 0.0, 0.14]) {
       const wg = new THREE.Group();
-      wg.position.set(sx, 0.046, wz);
-      const tire = new THREE.Mesh(wheelGeo, jointMat);
-      tire.rotation.z = Math.PI / 2;
-      wg.add(tire);
-      const hub = new THREE.Mesh(hubGeo, brassMat);
+      wg.position.set(sx * 0.21, 0.048, wz - 0.02);
+      const wMesh = new THREE.Mesh(wheelGeo, darkTrimMat);
+      wMesh.rotation.z = Math.PI / 2;
+      wg.add(wMesh);
+      const hub = new THREE.Mesh(hubGeo, mutedBrassMat);
       hub.rotation.z = Math.PI / 2;
       wg.add(hub);
       root.add(wg);
@@ -108,238 +131,236 @@ export function createDeliveryRobot(trayGroup, { steelDark, steelBright, brassMa
     }
   }
 
-  // Chassis bridge connecting both tracks
-  const chassisBridge = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.075, 0.52), jointMat);
-  chassisBridge.position.set(0, 0.085, -0.04);
-  chassisBridge.castShadow = true;
-  root.add(chassisBridge);
+  // Smooth oval base deck bridging the tracks
+  const baseDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.06, 20), satinBodyMat);
+  baseDeck.scale.set(1.12, 1, 1.05);
+  baseDeck.position.set(0, 0.10, -0.04);
+  baseDeck.castShadow = true;
+  root.add(baseDeck);
 
-  // === 2. UPPER BODY GROUP (Animates subtle idle breathing & verdict posture) ===
+  // === 2. SCULPTED TAPERED UPPER BODY ===
   const bodyGroup = new THREE.Group();
-  bodyGroup.position.set(0, 0.14, -0.22);
+  bodyGroup.position.set(0, 0.13, -0.10);
   root.add(bodyGroup);
 
-  // Waist hydraulic column
-  const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.10, 14), jointMat);
+  // Articulated waist column
+  const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.10, 18), darkTrimMat);
   waist.position.set(0, 0.05, 0);
   bodyGroup.add(waist);
 
-  // Sculpted brushed-steel torso (clearly visible above cash bundles!)
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.22), armorMat);
+  const waistRing = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.012, 10, 24), mutedBrassMat);
+  waistRing.rotation.x = Math.PI / 2;
+  waistRing.position.set(0, 0.09, 0);
+  bodyGroup.add(waistRing);
+
+  // Rounded tapered torso shell (elliptical cylinder + smooth domed shoulder cowl)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.34, 24), satinBodyMat);
+  torso.scale.set(1.15, 1, 0.78);
   torso.position.set(0, 0.26, 0);
   torso.castShadow = true;
-  torso.receiveShadow = true;
   bodyGroup.add(torso);
 
-  // Light titanium chest frame & brass shoulder trim for strong silhouette contrast
-  const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.24), armorLightMat);
-  chestPlate.position.set(0, 0.41, 0);
-  bodyGroup.add(chestPlate);
+  const shoulderCowl = new THREE.Mesh(new THREE.SphereGeometry(0.195, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), satinCowlMat);
+  shoulderCowl.scale.set(1.14, 0.55, 0.78);
+  shoulderCowl.position.set(0, 0.42, 0);
+  shoulderCowl.castShadow = true;
+  bodyGroup.add(shoulderCowl);
 
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.06, 14), brassMat);
-  collar.position.set(0, 0.465, 0);
+  // Collar ring
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.075, 18), darkTrimMat);
+  collar.position.set(0, 0.52, 0.01);
   bodyGroup.add(collar);
 
-  // === 3. READABLE ILLUMINATED CHEST ID BADGE (Faces guard directly!) ===
+  // === 3. FLUSH CHEST ID DISPLAY (Readable at overview) ===
   const badgeCanvas = document.createElement("canvas");
-  badgeCanvas.width = 320;
-  badgeCanvas.height = 192;
-  drawRobotBadgeTexture(badgeCanvas, { label: "VAULT UNIT", readable: true, mode: "idle" });
+  badgeCanvas.width = 360;
+  badgeCanvas.height = 160;
+  drawRobotBadgeTexture(badgeCanvas, "VAULT UNIT", "idle");
   const badgeTex = new THREE.CanvasTexture(badgeCanvas);
   badgeTex.colorSpace = THREE.SRGBColorSpace;
-  disposables.push(badgeTex);
-
+  badgeTex.anisotropy = 8;
   const badgeMat = new THREE.MeshStandardMaterial({
     map: badgeTex,
-    emissive: 0x0b1622,
+    emissive: 0xffffff,
     emissiveMap: badgeTex,
-    emissiveIntensity: 0.75,
-    roughness: 0.28,
+    emissiveIntensity: 0.78,
+    roughness: 0.22,
+    metalness: 0.1,
   });
-  disposables.push(badgeMat);
+  disposables.push(badgeTex, badgeMat);
 
-  const badgeHousing = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.21, 0.03), steelDark);
-  badgeHousing.position.set(0, 0.28, 0.118);
-  bodyGroup.add(badgeHousing);
+  const badgeBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.21, 18, 1, false, -0.78, 1.56), darkTrimMat);
+  badgeBezel.scale.set(1.16, 1, 0.84);
+  badgeBezel.position.set(0, 0.27, 0.018);
+  bodyGroup.add(badgeBezel);
 
-  const badgeScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.335, 0.19), badgeMat);
-  badgeScreen.position.set(0, 0.28, 0.135);
+  const badgeScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.145), badgeMat);
+  badgeScreen.position.set(0, 0.275, 0.168);
+  badgeScreen.rotation.x = -0.05;
   bodyGroup.add(badgeScreen);
 
-  // === 4. ARTICULATED MECHANICAL ARMS HOLDING THE CASH TRAY ===
+  // === 4. SLEEK ARTICULATED CYLINDRICAL ARMS GRIPPING CASH ===
   const arms = [];
-  for (const side of [-1, 1]) {
+  for (const sx of [-1, 1]) {
     const armPivot = new THREE.Group();
-    armPivot.position.set(side * 0.25, 0.36, 0.02);
+    armPivot.position.set(sx * 0.235, 0.37, 0.02);
     bodyGroup.add(armPivot);
 
-    // Shoulder joint ball
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), brassMat);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), mutedBrassMat);
     armPivot.add(shoulder);
 
-    // Upper arm angled down-forward
-    const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.22, 0.07), armorLightMat);
-    upperArm.position.set(side * 0.02, -0.10, 0.06);
-    upperArm.rotation.x = -0.52;
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.14, 6, 12), satinCowlMat);
+    upperArm.position.set(sx * 0.018, -0.10, 0.05);
+    upperArm.rotation.x = -0.45;
     upperArm.castShadow = true;
     armPivot.add(upperArm);
 
-    // Brass elbow joint
-    const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.08, 10), brassMat);
-    elbow.rotation.z = Math.PI / 2;
-    elbow.position.set(side * 0.02, -0.20, 0.13);
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), darkTrimMat);
+    elbow.position.set(sx * 0.022, -0.19, 0.11);
     armPivot.add(elbow);
 
-    // Forearm extending forward along the side of the cash stack
-    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.065, 0.28), armorMat);
-    forearm.position.set(side * 0.015, -0.21, 0.26);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.17, 6, 12), satinBodyMat);
+    forearm.position.set(sx * 0.01, -0.20, 0.22);
+    forearm.rotation.x = Math.PI / 2 - 0.10;
     forearm.castShadow = true;
     armPivot.add(forearm);
 
-    // Steel clamp hand gripping the cash tray rail
-    const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.085, 0.09), steelBright);
-    clamp.position.set(side * -0.01, -0.21, 0.40);
+    const clamp = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.06, 6, 10), steelBright);
+    clamp.rotation.x = Math.PI / 2;
+    clamp.position.set(sx * -0.008, -0.205, 0.33);
     armPivot.add(clamp);
 
-    arms.push({ pivot: armPivot, side });
+    arms.push({ pivot: armPivot, sx });
   }
 
-  // === 5. SCULPTED HEAD WITH OPTICAL VISOR, EYE LENS & STATUS BEACON ===
+  // === 5. SCULPTED ROUNDED OPTICAL SENSOR POD HEAD ===
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 0.59, 0.01);
+  headGroup.position.set(0, 0.59, 0.015);
   bodyGroup.add(headGroup);
 
-  const headShell = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.18, 0.22), armorLightMat);
+  // Sleek horizontal capsule visor shell (no blocky rectangle!)
+  const headShell = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.17, 10, 18), satinCowlMat);
+  headShell.rotation.z = Math.PI / 2;
+  headShell.scale.set(1, 1, 0.92);
   headShell.castShadow = true;
   headGroup.add(headShell);
 
-  const headCrown = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.035, 0.18), armorMat);
-  headCrown.position.y = 0.10;
-  headGroup.add(headCrown);
+  // Recessed dark glass optical band
+  const visorBand = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.14, 8, 16), visorGlassMat);
+  visorBand.rotation.z = Math.PI / 2;
+  visorBand.scale.set(1, 0.72, 0.65);
+  visorBand.position.set(0, 0.0, 0.066);
+  headGroup.add(visorBand);
 
-  // Recessed dark visor faceplate
-  const visorRecess = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.095, 0.03), visorGlassMat);
-  visorRecess.position.set(0, 0.005, 0.105);
-  headGroup.add(visorRecess);
-
-  // Glowing horizontal optical sensor strip + bright center eye lens
-  const eyeBar = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.026, 0.016), eyeMat);
-  eyeBar.position.set(0, 0.005, 0.120);
+  // Glowing horizontal optical strip & central lens
+  const eyeBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.13, 6, 12), eyeMat);
+  eyeBar.rotation.z = Math.PI / 2;
+  eyeBar.position.set(0, 0.0, 0.102);
   headGroup.add(eyeBar);
 
-  const eyeLens = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.020, 14), eyeMat);
-  eyeLens.rotation.x = Math.PI / 2;
-  eyeLens.position.set(0, 0.005, 0.122);
+  const eyeLens = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 10), eyeMat);
+  eyeLens.scale.set(1.15, 0.85, 0.5);
+  eyeLens.position.set(0, 0.0, 0.106);
   headGroup.add(eyeLens);
 
-  // Side ear sensor pods + small brass antenna
-  for (const sx of [-0.17, 0.17]) {
-    const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.035, 12), brassMat);
-    ear.rotation.z = Math.PI / 2;
-    ear.position.set(sx, 0.01, 0);
-    headGroup.add(ear);
-  }
-  const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.11, 8), steelBright);
-  antStem.position.set(0.11, 0.15, -0.02);
-  headGroup.add(antStem);
+  // Low-profile top status ring beacon
+  const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.010, 8, 20), beaconMat);
+  beaconRing.rotation.x = Math.PI / 2;
+  beaconRing.position.set(0, 0.086, 0);
+  headGroup.add(beaconRing);
 
-  // Top status beacon dome
-  const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.025, 12), steelDark);
-  beaconBase.position.set(0, 0.125, 0);
-  headGroup.add(beaconBase);
+  const beaconCap = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), beaconMat);
+  beaconCap.position.set(0, 0.082, 0);
+  headGroup.add(beaconCap);
 
-  const beaconDome = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 10), beaconMat);
-  beaconDome.position.set(0, 0.145, 0);
-  headGroup.add(beaconDome);
-
-  let mode = "idle"; // "idle" | "normal" | "suspicious" | "unknown"
-  let currentLabel = "VAULT UNIT";
-  let currentReadable = true;
-  let lastZ = trayGroup.position.z;
-  let time = 0;
-
-  function setBadge({ label, readable = true } = {}) {
-    currentLabel = label || "VAULT UNIT";
-    currentReadable = readable !== false;
-    drawRobotBadgeTexture(badgeCanvas, { label: currentLabel, readable: currentReadable, mode });
-    badgeTex.needsUpdate = true;
-  }
+  let mode = "idle";
+  let lastBadge = "VAULT UNIT";
+  let modeTimer = 0;
 
   function setMode(nextMode) {
-    if (mode === nextMode) return;
-    mode = nextMode || "idle";
-    drawRobotBadgeTexture(badgeCanvas, { label: currentLabel, readable: currentReadable, mode });
-    badgeTex.needsUpdate = true;
+    const m = nextMode || "idle";
+    if (m !== mode) {
+      mode = m;
+      modeTimer = 0;
+      drawRobotBadgeTexture(badgeCanvas, lastBadge, mode);
+      badgeTex.needsUpdate = true;
+    }
   }
 
-  function update(dt, { blackoutMix = 0 } = {}) {
-    time += dt;
-    const zNow = trayGroup.position.z;
-    const dz = zNow - lastZ;
-    lastZ = zNow;
+  function setBadge(name) {
+    const clean = name || "VAULT UNIT";
+    if (clean !== lastBadge) {
+      lastBadge = clean;
+      drawRobotBadgeTexture(badgeCanvas, lastBadge, mode);
+      badgeTex.needsUpdate = true;
+    }
+  }
 
-    // Spin road wheels proportionally to travel distance
-    if (Math.abs(dz) > 0.0001) {
-      const spin = dz / 0.044;
+  function update(dt, elapsed, travelSpeed = 0) {
+    modeTimer += dt;
+
+    const spin = travelSpeed * dt * 8.5;
+    if (Math.abs(spin) > 0.0001) {
       for (const w of wheels) w.rotation.x += spin;
     }
 
-    let targetPitch = 0;
-    let targetYaw = Math.sin(time * 1.15) * 0.14; // short curious idle scan
-    let targetRoll = 0;
-    let targetBodyY = 0.14 + Math.sin(time * 2.2) * 0.010; // gentle hydraulic idle breath
-    let targetArmRotX = Math.sin(time * 2.2) * 0.02;
-
-    if (mode === "normal") {
-      eyeMat.color.setHex(0x22c55e);
-      eyeMat.emissive.setHex(0x22c55e);
-      eyeMat.emissiveIntensity = 1.9;
-      beaconMat.color.setHex(0x22c55e);
-      beaconMat.emissive.setHex(0x22c55e);
-      beaconMat.emissiveIntensity = 1.6;
-      targetPitch = Math.sin(time * 5.0) * 0.10; // calm approving nod
-      targetYaw = 0;
-      targetArmRotX = -0.04;
-    } else if (mode === "suspicious") {
-      eyeMat.color.setHex(0xef4444);
+    if (mode === "suspicious") {
+      const flash = 0.5 + 0.5 * Math.sin(elapsed * 12);
+      eyeMat.color.setHex(0xff3b4d);
       eyeMat.emissive.setHex(0xef4444);
-      const pulse = 1.6 + 1.4 * Math.abs(Math.sin(time * 8.0));
-      eyeMat.emissiveIntensity = pulse;
-      beaconMat.color.setHex(0xef4444);
-      beaconMat.emissive.setHex(0xef4444);
-      beaconMat.emissiveIntensity = pulse * 1.3;
-      targetPitch = 0.36; // clearly lowered head behind gate!
-      targetYaw = Math.sin(time * 10.0) * 0.05;
-      targetBodyY = 0.115; // crouched halt posture
-      targetArmRotX = 0.14;
-    } else if (mode === "unknown") {
-      eyeMat.color.setHex(0xf59e0b);
-      eyeMat.emissive.setHex(0xf59e0b);
-      eyeMat.emissiveIntensity = 1.4 + 0.4 * Math.sin(time * 3.0);
-      beaconMat.color.setHex(0xf59e0b);
-      beaconMat.emissive.setHex(0xf59e0b);
-      beaconMat.emissiveIntensity = 1.35;
-      targetPitch = 0.22; // standby wait under evidence hold
-      targetRoll = 0.12;
-      targetYaw = 0;
-      targetBodyY = 0.125;
-      targetArmRotX = 0.05;
-    } else {
-      eyeMat.color.setHex(0x38bdf8);
-      eyeMat.emissive.setHex(0x38bdf8);
-      eyeMat.emissiveIntensity = blackoutMix > 0.35 ? 2.1 : 1.5;
-      beaconMat.color.setHex(0x38bdf8);
-      beaconMat.emissive.setHex(0x38bdf8);
-      beaconMat.emissiveIntensity = 0.85;
-    }
+      eyeMat.emissiveIntensity = 1.6 + flash * 1.4;
+      beaconMat.color.setHex(0xff3b4d);
+      beaconMat.emissive.setHex(0xdc2626);
+      beaconMat.emissiveIntensity = 1.3 + flash * 1.8;
 
-    const k = Math.min(1, dt * 7.5);
-    bodyGroup.position.y += (targetBodyY - bodyGroup.position.y) * k;
-    headGroup.rotation.x += (targetPitch - headGroup.rotation.x) * k;
-    headGroup.rotation.y += (targetYaw - headGroup.rotation.y) * k;
-    headGroup.rotation.z += (targetRoll - headGroup.rotation.z) * k;
-    for (const a of arms) {
-      a.pivot.rotation.x += (targetArmRotX - a.pivot.rotation.x) * k;
+      bodyGroup.position.y = 0.105;
+      headGroup.rotation.x = 0.42;
+      headGroup.rotation.y = Math.sin(elapsed * 7) * 0.18;
+      headGroup.rotation.z = 0;
+      for (const a of arms) a.pivot.rotation.x = 0.14;
+    } else if (mode === "unknown") {
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.0);
+      eyeMat.color.setHex(0xfbbf24);
+      eyeMat.emissive.setHex(0xd97706);
+      eyeMat.emissiveIntensity = 1.2 + pulse * 0.9;
+      beaconMat.color.setHex(0xfbbf24);
+      beaconMat.emissive.setHex(0xd97706);
+      beaconMat.emissiveIntensity = 1.0 + pulse * 1.0;
+
+      bodyGroup.position.y = 0.125 + Math.sin(elapsed * 2.2) * 0.008;
+      headGroup.rotation.x = 0.12;
+      headGroup.rotation.y = Math.sin(elapsed * 1.4) * 0.24;
+      headGroup.rotation.z = 0.20;
+      for (const a of arms) a.pivot.rotation.x = 0.05;
+    } else if (mode === "normal") {
+      eyeMat.color.setHex(0x34d399);
+      eyeMat.emissive.setHex(0x10b981);
+      eyeMat.emissiveIntensity = 1.85;
+      beaconMat.color.setHex(0x34d399);
+      beaconMat.emissive.setHex(0x10b981);
+      beaconMat.emissiveIntensity = 1.25;
+
+      const nod = Math.sin(Math.min(modeTimer * 5.0, Math.PI)) * 0.20;
+      bodyGroup.position.y = 0.13 + Math.sin(elapsed * 4.5) * 0.008;
+      headGroup.rotation.x = nod;
+      headGroup.rotation.y = 0;
+      headGroup.rotation.z = 0;
+      for (const a of arms) a.pivot.rotation.x = -0.05;
+    } else {
+      const breath = Math.sin(elapsed * 2.6);
+      const scan = Math.sin(elapsed * 1.15) * 0.18;
+      eyeMat.color.setHex(0x38bdf8);
+      eyeMat.emissive.setHex(0x0284c7);
+      eyeMat.emissiveIntensity = 1.35 + breath * 0.25;
+      beaconMat.color.setHex(0x38bdf8);
+      beaconMat.emissive.setHex(0x0284c7);
+      beaconMat.emissiveIntensity = 0.85 + breath * 0.25;
+
+      bodyGroup.position.y = 0.13 + breath * 0.010;
+      headGroup.rotation.x = breath * 0.04;
+      headGroup.rotation.y = scan;
+      headGroup.rotation.z = Math.sin(elapsed * 0.85) * 0.03;
+      for (const a of arms) a.pivot.rotation.x = breath * 0.035;
     }
   }
 
@@ -349,5 +370,5 @@ export function createDeliveryRobot(trayGroup, { steelDark, steelBright, brassMa
     }
   }
 
-  return { root, setBadge, setMode, update, dispose };
+  return { group: root, setMode, setBadge, update, dispose };
 }

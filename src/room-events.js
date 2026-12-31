@@ -41,6 +41,18 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
   chuteBed.receiveShadow = true;
   chuteGroup.add(chuteBed);
 
+  // Side staging spur beside the chute so the waiting delivery robot stays off the vault door axis
+  const spurDeck = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.045, 0.88), trackMat);
+  spurDeck.position.set(-0.56, TRACK_Y - 0.015, 1.48);
+  spurDeck.receiveShadow = true;
+  chuteGroup.add(spurDeck);
+  const spurRim = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.88), steelBright);
+  spurRim.position.set(-0.83, TRACK_Y + 0.02, 1.48);
+  chuteGroup.add(spurRim);
+  const spurLeg = new THREE.Mesh(new THREE.BoxGeometry(0.06, TRACK_Y, 0.06), steelDark);
+  spurLeg.position.set(-0.74, TRACK_Y / 2, 1.48);
+  chuteGroup.add(spurLeg);
+
   // Steel roller bars along the chute
   for (let rz = -2.75; rz <= 2.65; rz += 0.36) {
     const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.50, 10), rollerMat);

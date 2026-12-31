@@ -381,8 +381,10 @@ export class VaultRoomStage {
     this.doorAngle = 0;
     this.doorTargetAngle = 0;
     this.wheelAngle = 0;
-    this.trayZ = -2.2;
-    this.trayTargetZ = 0.25;
+    this.trayX = -0.54;
+    this.trayTargetX = -0.54;
+    this.trayZ = 1.48;
+    this.trayTargetZ = 1.48;
     this.traySizeTier = 1;
     this.receiptLift = 0;
     this.scanSweep = 0;
@@ -716,25 +718,26 @@ export class VaultRoomStage {
 
     // === 4. ELEVATED ARMORED CASH TRANSFER TRAY (Glides visibly across desk chute into vault) ===
     this.trayGroup = new THREE.Group();
-    this.trayGroup.position.set(0, 1.065, 2.2);
+    this.trayGroup.position.set(-0.54, 1.065, 1.48);
     scene.add(this.trayGroup);
 
-    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.055, 0.64), steelDark);
-    cartDeck.position.y = 0.04;
+    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.042, 0.48), steelDark);
+    cartDeck.position.y = 0.032;
     cartDeck.castShadow = true;
     cartDeck.receiveShadow = true;
     this.trayGroup.add(cartDeck);
 
-    const cartRim = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.025, 0.67), brassMat);
-    cartRim.position.y = 0.068;
+    const cartRim = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.02, 0.50), brassMat);
+    cartRim.position.y = 0.054;
     this.trayGroup.add(cartRim);
 
-    // Grounded industrial delivery robot carrying the cash tray & displaying its visible chest ID badge
+    // Refined dark-satin delivery robot carrying the cash tray & displaying its chest ID badge
     this.deliveryRobot = createDeliveryRobot(this.trayGroup, { steelDark, steelBright, brassMat });
 
-    // Cash bundle stack container (sits atop the delivery robot's armored flatbed deck)
+    // Cash bundle stack container (compact, held neatly between the robot's arms)
     this.cashStacks = new THREE.Group();
-    this.cashStacks.position.set(0, 0.125, 0.18);
+    this.cashStacks.position.set(0, 0.095, 0.13);
+    this.cashStacks.scale.setScalar(0.76);
     this.trayGroup.add(this.cashStacks);
     this.cashBundleMat = new THREE.MeshStandardMaterial({
       color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.35, roughness: 0.55,
@@ -1074,6 +1077,9 @@ export class VaultRoomStage {
     // - Center focal lane: Delivery Robot holding cash cleanly between upper & lower stations
     // - Lower desk band: Badge (left) & Receipt (right) large, separate, zero overlap
     const deskZ = isPortrait ? 2.48 : 2.55;
+    if (!this.roomEvents || !this.roomEvents.isActive()) {
+      this.trayTargetX = isPortrait ? -0.44 : -0.54;
+    }
     if (this.deskGroup) this.deskGroup.position.z = deskZ;
 
     const sideX = isPortrait ? 1.12 : 2.55;
@@ -1143,14 +1149,18 @@ export class VaultRoomStage {
       // Pre-move tank level slightly offset so player sees the tank respond to the movement
       const baseRatio = Math.max(0.18, Math.min(0.95, ((caseObj.beforeUsd ?? caseObj.scaleUsd ?? 8000)) / 11000));
       this.liquidCurrentRatio = baseRatio;
-      // Door opens wide for delivery; money visibly arrives onto the center desk chute!
+      // Door opens wide for delivery; robot crosses center chute while moving, then waits off-axis beside chute!
       this.doorTargetAngle = -0.88;
+      const waitX = isPortNow ? -0.44 : -0.54;
+      const waitZ = 1.48;
+      this.trayX = 0;
+      this.trayTargetX = waitX;
       if (caseObj.direction === "in") {
-        this.trayZ = deskZNow + 0.95;
-        this.trayTargetZ = deskZNow - 0.1;
+        this.trayZ = deskZNow + 0.75;
+        this.trayTargetZ = waitZ;
       } else {
-        this.trayZ = -2.65;
-        this.trayTargetZ = deskZNow - 0.1;
+        this.trayZ = -2.35;
+        this.trayTargetZ = waitZ;
       }
     } else {
       this.doorTargetAngle = 0;
@@ -1200,6 +1210,7 @@ export class VaultRoomStage {
     this.selectedStation = null;
     this._fastCamTimer = 0.65;
     this._updateCameraPreset();
+    this.trayTargetX = 0;
     if (this.deliveryRobot) {
       this.deliveryRobot.setMode(verdict || "idle");
     }
@@ -1554,12 +1565,21 @@ export class VaultRoomStage {
     if (this.doorPivot) this.doorPivot.rotation.y = this.doorAngle;
     if (this.doorWheel) this.doorWheel.rotation.z = this.wheelAngle;
 
-    // Rolling cash tray
-    if (Math.abs(this.trayZ - this.trayTargetZ) > 0.005) {
+    // Rolling cash tray (crosses center chute while travelling, parks cleanly off-axis when waiting)
+    const zDist = Math.abs(this.trayZ - this.trayTargetZ);
+    const effectiveTargetX = zDist > 0.55 ? 0 : this.trayTargetX;
+    if (Math.abs(this.trayX - effectiveTargetX) > 0.004) {
+      this.trayX += (effectiveTargetX - this.trayX) * (instant ? 1 : Math.min(1, dt * 5.2));
+      moving = true;
+    }
+    if (zDist > 0.005) {
       this.trayZ += (this.trayTargetZ - this.trayZ) * (instant ? 1 : Math.min(1, dt * 3.2));
       moving = true;
     }
-    if (this.trayGroup) this.trayGroup.position.z = this.trayZ;
+    if (this.trayGroup) {
+      this.trayGroup.position.x = this.trayX;
+      this.trayGroup.position.z = this.trayZ;
+    }
 
     // Receipt lift when focused
     const targetLift = this.selectedStation === STATIONS.RECEIPT ? 1 : 0;
