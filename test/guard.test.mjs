@@ -210,3 +210,77 @@ test("every case's roomCue matches its exact focusStations with zero misdirected
     }
   }
 });
+
+test("Daily Shift is deterministic per UTC date, differs across dates, and prioritizes interesting real movements", async () => {
+  const history = JSON.parse(await readFile(new URL("../data/history.json", import.meta.url), "utf8"));
+  const { createDailyShift, getUtcDateKey, fmtEquation } = await import("../src/guard.js");
+  assert.match(getUtcDateKey(new Date("2026-12-31T05:00:00Z")), /^2026-12-31$/);
+
+  const a = createDailyShift(history, "2026-12-31");
+  const b = createDailyShift(history, "2026-12-31");
+  const c = createDailyShift(history, "2027-01-01");
+  assert.equal(a.mode, "daily");
+  assert.equal(a.dailyDate, "2026-12-31");
+  assert.deepEqual(a.cases.map((x) => x.id), b.cases.map((x) => x.id));
+  assert.notDeepEqual(a.cases.map((x) => x.id), c.cases.map((x) => x.id));
+
+  // Opening real cases should not be tiny sub-$1 dust when larger real movements exist
+  const openingReal = a.cases.slice(0, 6).filter((x) => !x.isChanged);
+  assert.ok(openingReal.length >= 2);
+  for (const rc of openingReal) {
+    assert.ok(Math.abs(rc.deltaUsd) >= 5, `Expected interesting opening real move >= $5, got ${rc.deltaText}`);
+    assert.ok(!rc.explanation.includes(" -$"), `Sentence should not have awkward ' -$' format: ${rc.explanation}`);
+  }
+  assert.equal(fmtEquation("$8,959.92", -0.01, 2, "$8,959.91"), "$8,959.92 minus $0.01 equals $8,959.91");
+  assert.equal(fmtEquation("$8,959.92", 1000, 2, "$9,959.92"), "$8,959.92 plus $1,000.00 equals $9,959.92");
+});
+
+test("Overtime mode runs endlessly until trust hits zero and generates harder cases", async () => {
+  const history = JSON.parse(await readFile(new URL("../data/history.json", import.meta.url), "utf8"));
+  const { createOvertimeShift, ensureOvertimeCase, getActiveCase, inspectStation, solveCaseFromVisibleClues, submitDecision, gradeShift } = await import("../src/guard.js");
+  const ot = createOvertimeShift(history, 20261231);
+  assert.equal(ot.mode, "overtime");
+  assert.equal(ot.overtime, true);
+
+  for (let i = 0; i < 15; i++) {
+    const c = ensureOvertimeCase(ot, history);
+    assert.ok(c.blackout, "Overtime cases use blackout mode");
+    for (const st of c.focusStations) inspectStation(ot, st);
+    const out = submitDecision(ot, solveCaseFromVisibleClues(c, ot.inspected), { history });
+    assert.equal(out.correct, true);
+  }
+  assert.equal(ot.finished, false);
+  assert.equal(ot.score, 15);
+
+  // Now fail 3 times to drop trust from 100 to 0
+  for (let i = 0; i < 3; i++) {
+    const c = ensureOvertimeCase(ot, history);
+    const wrong = c.expected === "normal" ? "suspicious" : "normal";
+    submitDecision(ot, wrong, { history });
+  }
+  assert.equal(ot.finished, true);
+  assert.equal(ot.trust, 0);
+  const g = gradeShift(ot);
+  assert.equal(g.badge, "S");
+  assert.match(g.rank, /Overtime/i);
+});
+
+test("Single-clue, rushed, fixed-answer, and fixed-pair strategies cannot win reliably on fresh seeds", async () => {
+  const history = JSON.parse(await readFile(new URL("../data/history.json", import.meta.url), "utf8"));
+  const { simulateArchetype } = await import("../src/guard.js");
+  const rushed = simulateArchetype(history, "rushed", 400, 7701);
+  const single = simulateArchetype(history, "single-clue", 400, 7702);
+  const fixedN = simulateArchetype(history, "fixed-normal", 400, 7703);
+  const fixedS = simulateArchetype(history, "fixed-suspicious", 400, 7704);
+  const fixedU = simulateArchetype(history, "fixed-unknown", 400, 7705);
+  const pairRB = simulateArchetype(history, "fixed-pair:receipt+badge", 400, 7706);
+  const pairRS = simulateArchetype(history, "fixed-pair:receipt+scale", 400, 7707);
+
+  assert.ok(rushed.winRate < 0.15, `rushed winRate too high: ${rushed.winRate}`);
+  assert.equal(single.winRate, 0, `single-clue winRate should be 0, got ${single.winRate}`);
+  assert.equal(fixedN.winRate, 0);
+  assert.equal(fixedS.winRate, 0);
+  assert.equal(fixedU.winRate, 0);
+  assert.ok(pairRB.winRate < 0.20, `fixed-pair:receipt+badge too high: ${pairRB.winRate}`);
+  assert.ok(pairRS.winRate < 0.20, `fixed-pair:receipt+scale too high: ${pairRS.winRate}`);
+});

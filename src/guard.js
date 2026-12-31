@@ -173,6 +173,12 @@ export function fmtSignedMoney(val) {
   return fmtSignedMoneyAt(n, d);
 }
 
+export function fmtEquation(beforeText, deltaUsd, precision, afterText) {
+  const op = Number(deltaUsd) < 0 ? "minus" : "plus";
+  const absText = fmtMoneyAt(Math.abs(Number(deltaUsd) || 0), precision);
+  return `${beforeText} ${op} ${absText} equals ${afterText}`;
+}
+
 function plainMovementTitle(ev) {
   const amt = Math.abs(Number(ev.deltaUsd));
   if (ev.kind === "pool-deposit") return amt >= 500 ? "Big safety-pool deposit" : "Safety-pool deposit";
@@ -425,7 +431,7 @@ function buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng) {
     changeSummary: null,
     clueShort: "Cleared a normal real movement",
     takeaway: `What confirmed it: Every number matched Solana, '${badgeObj.name}' is approved for this job, and the vault stayed open and sealed.`,
-    explanation: `Real, unchanged Solana movement. ${beforeText} ${deltaText} equals ${afterText}, the tank scale matches, the vault is open with its code locked, '${badgeObj.name}' is on the guest list for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.`,
+    explanation: `Real, unchanged Solana movement. ${fmtEquation(beforeText, deltaUsd, precision, afterText)}, the tank scale matches, the vault is open with its code locked, '${badgeObj.name}' is on the guest list for a ${plainKindRole(ev.kind).toLowerCase()}, and the chain order lines up.`,
     solanaFacts: [
       `Recorded delivery #${ev.index} of ${totalCount} on Solana`,
       `Time: ${shortTime(ev.utc)}`,
@@ -579,7 +585,7 @@ function buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng) {
 
   let takeaway = "";
   if (kind === "receipt-math") {
-    takeaway = `What gave it away: ${beforeText} ${deltaText} equals ${expectedAfterText}, not ${afterText}.`;
+    takeaway = `What gave it away: ${fmtEquation(beforeText, deltaUsd, precision, expectedAfterText)}, not ${afterText}.`;
     changeSummary = `Receipt math was changed: ${beforeText} ${deltaText} should equal ${expectedAfterText}, not ${afterText}.`;
     clueShort = "Receipt math did not add up";
     explanation = `Changed for training. The numbers on the receipt do not add up to the printed final balance.`;
@@ -731,34 +737,93 @@ function getHistoryPool(history) {
   }
   const allEvents = Array.isArray(history?.events) ? history.events : [];
   const prevByIndex = new Map();
+  const nearIds = new Set();
   for (let i = 0; i < allEvents.length; i++) {
     prevByIndex.set(allEvents[i].index, i > 0 ? allEvents[i - 1] : null);
+    if (i > 0) {
+      const dt = Math.abs((allEvents[i].blockTime || 0) - (allEvents[i - 1].blockTime || 0));
+      const d1 = Math.abs(Number(allEvents[i].deltaUsd) || 0);
+      const d0 = Math.abs(Number(allEvents[i - 1].deltaUsd) || 0);
+      if (dt <= 5 && d1 >= 10 && d0 >= 10) {
+        nearIds.add(allEvents[i].index);
+        nearIds.add(allEvents[i - 1].index);
+      }
+    }
   }
   const roundEvents = allEvents.filter((e) => e.phase === "round");
   const pool = roundEvents.length >= 12 ? roundEvents : allEvents;
-  const cached = { totalCount: allEvents.length, prevByIndex, pool };
+  const highlights = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 50 || nearIds.has(e.index));
+  const notable = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 5 && !highlights.includes(e));
+  const medium = pool.filter((e) => Math.abs(Number(e.deltaUsd) || 0) >= 1 && Math.abs(Number(e.deltaUsd) || 0) < 5);
+  const cached = { totalCount: allEvents.length, prevByIndex, pool, highlights, notable, medium, nearIds };
   if (history && typeof history === "object") historyIndexCache.set(history, cached);
   return cached;
 }
 
-function sampleWithoutReplacement(arr, count, rng) {
-  const n = arr.length;
+function sampleWithoutReplacement(arr, count, rng, excludeSet = null) {
+  const avail = excludeSet ? arr.filter((item) => !excludeSet.has(item.index)) : arr;
+  const n = avail.length;
   const out = [];
   const used = new Set();
   while (out.length < count && out.length < n) {
     const idx = Math.floor(rng() * n);
     if (!used.has(idx)) {
       used.add(idx);
-      out.push(arr[idx]);
+      out.push(avail[idx]);
+      if (excludeSet) excludeSet.add(avail[idx].index);
     }
   }
   return out;
 }
 
+function selectInterestingShiftEvents(cached, count, rng) {
+  const used = new Set();
+  // Always prioritize interesting real movements: >= $50, the two $1,000 deposits, near-simultaneous clusters, and >= $5 notable moves
+  const hiTarget = Math.min(4, cached.highlights.length, count);
+  const hi = sampleWithoutReplacement(cached.highlights, hiTarget, rng, used);
+  const midTarget = Math.max(0, count - hi.length);
+  const mid = sampleWithoutReplacement(cached.notable, midTarget, rng, used);
+  const chosen = [...hi, ...mid];
+  if (chosen.length < count) {
+    chosen.push(...sampleWithoutReplacement(cached.medium, count - chosen.length, rng, used));
+  }
+  if (chosen.length < count) {
+    chosen.push(...sampleWithoutReplacement(cached.pool, count - chosen.length, rng, used));
+  }
+  // Put at least one highlight in the opening 2 cases so the shift starts with visually clear money
+  const shuffled = shuffle(chosen, rng);
+  const firstHiIdx = shuffled.findIndex((e) => cached.highlights.includes(e));
+  if (firstHiIdx > 1) {
+    const tmp = shuffled[0];
+    shuffled[0] = shuffled[firstHiIdx];
+    shuffled[firstHiIdx] = tmp;
+  }
+  return shuffled;
+}
+
+export function getUtcDateKey(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function dailySeedFromDate(dateKey = getUtcDateKey()) {
+  const str = `percolator-daily:${String(dateKey)}`;
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h >>> 0) || 1;
+}
+
 export function createShift(history, seed = Date.now(), options = {}) {
   const rng = makeRng(seed);
-  const { totalCount, prevByIndex, pool } = getHistoryPool(history);
-  const chosenEvents = sampleWithoutReplacement(pool, 12, rng);
+  const cached = getHistoryPool(history);
+  const { totalCount, prevByIndex } = cached;
+  const chosenEvents = selectInterestingShiftEvents(cached, 12, rng);
 
   // 6 real, 6 changed — balanced across all 3 hours (2 changed per hour)
   const hourPatterns = [
@@ -768,16 +833,17 @@ export function createShift(history, seed = Date.now(), options = {}) {
   ];
   const slotIsChanged = [...hourPatterns[0], ...hourPatterns[1], ...hourPatterns[2]];
 
-  // Choose 6 distinct change kinds for this shift:
-  // Always include 1 missing-evidence kind, 2 combined clues, and 3 other faults
+  // Escalating reasoning difficulty:
+  // Hour 1: 1 clear single-station fault + 1 two-station fault (3 checks available)
+  // Hour 2: 1 two-station combined fault + 1 missing-evidence Unknown (2 checks)
+  // Hour 3: 2 two-station combined faults (or 1 combined + 1 missing-evidence) under blackout (2 checks)
   const unknownKinds = shuffle(["log-gap", "badge-unreadable"], rng);
   const combinedKinds = shuffle(["scale-mismatch", "role-mismatch", "order-break"], rng);
   const singleKinds = shuffle(["receipt-math", "unlisted-badge", "vault-frozen", "seal-broken"], rng);
 
-  // Hour 1 gets simpler faults; Hour 2 & 3 get combined + subtle faults
   const hour1Kinds = shuffle([singleKinds[0], singleKinds[1]], rng);
   const hour2Kinds = shuffle([combinedKinds[0], unknownKinds[0]], rng);
-  const hour3Kinds = shuffle([combinedKinds[1], rng() < 0.5 ? combinedKinds[2] : singleKinds[2]], rng);
+  const hour3Kinds = shuffle([combinedKinds[1], combinedKinds[2]], rng);
   const orderedKinds = [...hour1Kinds, ...hour2Kinds, ...hour3Kinds];
 
   let kindIdx = 0;
@@ -797,6 +863,9 @@ export function createShift(history, seed = Date.now(), options = {}) {
 
   return {
     seed,
+    mode: options.mode || "standard",
+    dailyDate: options.dailyDate || null,
+    overtime: false,
     timedMode: options.timedMode !== false,
     includeTutorial: Boolean(options.includeTutorial),
     tutorialDone: !options.includeTutorial,
@@ -815,6 +884,96 @@ export function createShift(history, seed = Date.now(), options = {}) {
     paused: false,
     startedAtMs: Date.now(),
   };
+}
+
+export function createDailyShift(history, dateKey = getUtcDateKey(), options = {}) {
+  const cleanDate = String(dateKey || getUtcDateKey());
+  return createShift(history, dailySeedFromDate(cleanDate), {
+    ...options,
+    mode: "daily",
+    dailyDate: cleanDate,
+    includeTutorial: false,
+  });
+}
+
+function overtimeConfig(caseNum) {
+  const timeLimitSec = Math.max(16, 24 - Math.floor((caseNum - 1) / 3));
+  return {
+    hour: 3,
+    hourLabel: `OVERTIME · Case #${caseNum}`,
+    timeLimitSec,
+    inspectionBudget: 2,
+    overlapping: true,
+    blackout: true,
+  };
+}
+
+function generateOvertimeCase(shift, history) {
+  const cached = getHistoryPool(history);
+  const { totalCount, prevByIndex } = cached;
+  const caseNum = shift.cases.length + 1;
+  const rng = makeRng((shift.seed ^ Math.imul(caseNum + 17, 2654435761)) >>> 0);
+  const pool = cached.highlights.length + cached.notable.length >= 12
+    ? [...cached.highlights, ...cached.notable]
+    : cached.pool;
+  const ev = pool[Math.floor(rng() * pool.length)];
+  const prevEv = prevByIndex.get(ev.index) || null;
+  const cfg = overtimeConfig(caseNum);
+  const isChanged = rng() < 0.56;
+  if (isChanged) {
+    const overtimeKinds = [
+      "scale-mismatch",
+      "role-mismatch",
+      "order-break",
+      "scale-mismatch",
+      "role-mismatch",
+      "order-break",
+      "log-gap",
+      "badge-unreadable",
+      "unlisted-badge",
+      "receipt-math",
+      "seal-broken",
+    ];
+    const kind = pick(overtimeKinds, rng);
+    return buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng);
+  }
+  return buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng);
+}
+
+export function createOvertimeShift(history, seed = Date.now(), options = {}) {
+  const shift = {
+    seed,
+    mode: "overtime",
+    dailyDate: null,
+    overtime: true,
+    timedMode: options.timedMode !== false,
+    includeTutorial: false,
+    tutorialDone: true,
+    tutorialCase: null,
+    cases: [],
+    index: 0,
+    trust: 100,
+    score: 0,
+    streak: 0,
+    bestStreak: 0,
+    inspected: new Set(),
+    results: [],
+    missedClues: [],
+    finished: false,
+    won: false,
+    paused: false,
+    startedAtMs: Date.now(),
+  };
+  shift.cases.push(generateOvertimeCase(shift, history));
+  return shift;
+}
+
+export function ensureOvertimeCase(shift, history) {
+  if (!shift || !shift.overtime || shift.finished) return null;
+  while (shift.cases.length <= shift.index) {
+    shift.cases.push(generateOvertimeCase(shift, history));
+  }
+  return shift.cases[shift.index];
 }
 
 export function getActiveCase(shift) {
@@ -844,7 +1003,7 @@ export function inspectStation(shift, station) {
   return { ok: true, remaining: remainingInspections(shift) };
 }
 
-export function submitDecision(shift, verdict, { timedOut = false } = {}) {
+export function submitDecision(shift, verdict, { timedOut = false, history = null } = {}) {
   const c = getActiveCase(shift);
   if (!c) return null;
 
@@ -895,6 +1054,8 @@ export function submitDecision(shift, verdict, { timedOut = false } = {}) {
   if (shift.trust <= 0) {
     shift.finished = true;
     shift.won = false;
+  } else if (shift.overtime) {
+    if (history) ensureOvertimeCase(shift, history);
   } else if (shift.index >= shift.cases.length) {
     shift.finished = true;
     shift.won = true;
@@ -904,6 +1065,34 @@ export function submitDecision(shift, verdict, { timedOut = false } = {}) {
 }
 
 export function gradeShift(shift) {
+  if (shift.overtime) {
+    if (shift.score >= 15) {
+      return {
+        rank: "Overtime Iron Watch",
+        badge: "S",
+        note: `Cleared ${shift.score} blackout cases in endless Overtime before trust gave out.`,
+      };
+    }
+    if (shift.score >= 8) {
+      return {
+        rank: "Overtime Specialist",
+        badge: "A",
+        note: `Held the blackout room for ${shift.score} cases in Overtime.`,
+      };
+    }
+    if (shift.score >= 1) {
+      return {
+        rank: "Overtime Guard",
+        badge: "B",
+        note: `Cleared ${shift.score} case${shift.score === 1 ? "" : "s"} in Overtime before trust hit zero.`,
+      };
+    }
+    return {
+      rank: "Overtime Relieved",
+      badge: "F",
+      note: "Trust hit zero right away in Overtime. Compare both cued stations under the flashlight.",
+    };
+  }
   if (!shift.won) {
     return {
       rank: "Relieved of Duty",
@@ -935,9 +1124,12 @@ export function gradeShift(shift) {
 }
 
 /**
- * Simulate player archetypes across N shifts to measure difficulty balance.
- * Archetypes: "careless", "average", "careful", "optimal".
- * Returns simulation statistics only.
+ * Simulate player archetypes across N shifts on fresh seeds to verify difficulty balance.
+ * Archetypes:
+ *  - "optimal", "careful", "average", "rushed", "careless", "single-clue"
+ *  - "fixed-normal", "fixed-suspicious", "fixed-unknown"
+ *  - "fixed-pair:receipt+badge", "fixed-pair:receipt+scale", etc.
+ *  - "single-station:receipt", "single-station:badge", etc.
  */
 export function simulateArchetype(history, archetype, numShifts = 2000, baseSeed = 1000) {
   let wins = 0;
@@ -950,11 +1142,11 @@ export function simulateArchetype(history, archetype, numShifts = 2000, baseSeed
     while (!shift.finished) {
       const c = getActiveCase(shift);
       let stationsToCheck = [];
+      let forcedVerdict = null;
 
       if (archetype === "optimal") {
         stationsToCheck = [...c.focusStations];
       } else if (archetype === "careful") {
-        // Hour 1 has explicit hints (98% accuracy); Hour 2-3 use room observations (~85% accuracy)
         const cueAcc = c.hour <= 1 ? 0.96 : c.hour === 2 ? 0.80 : 0.75;
         if (rng() < cueAcc) {
           stationsToCheck = [...c.focusStations];
@@ -967,7 +1159,28 @@ export function simulateArchetype(history, archetype, numShifts = 2000, baseSeed
         } else {
           stationsToCheck = [STATIONS.RECEIPT, STATIONS.BADGE];
         }
+      } else if (archetype === "rushed") {
+        // Rushed player checks only 1 station (or random 2 in H1) and often misses combined clues
+        if (c.hour <= 1 && rng() < 0.45) {
+          stationsToCheck = shuffle(STATION_LIST, rng).slice(0, 2);
+        } else {
+          stationsToCheck = [pick(STATION_LIST, rng)];
+        }
+      } else if (archetype === "single-clue") {
+        // Checks only 1 station from focusStations (never combines two clues)
+        stationsToCheck = [c.focusStations[0]];
+      } else if (archetype === "fixed-normal") {
+        forcedVerdict = VERDICTS.NORMAL;
+      } else if (archetype === "fixed-suspicious") {
+        forcedVerdict = VERDICTS.SUSPICIOUS;
+      } else if (archetype === "fixed-unknown") {
+        forcedVerdict = VERDICTS.UNKNOWN;
+      } else if (archetype.startsWith("fixed-pair:")) {
+        stationsToCheck = archetype.slice("fixed-pair:".length).split("+");
+      } else if (archetype.startsWith("single-station:")) {
+        stationsToCheck = [archetype.slice("single-station:".length)];
       } else {
+        // careless
         if (rng() < 0.6) {
           stationsToCheck = [STATIONS.RECEIPT, STATIONS.BADGE];
         } else {
@@ -979,19 +1192,24 @@ export function simulateArchetype(history, archetype, numShifts = 2000, baseSeed
         inspectStation(shift, st);
       }
 
-      let verdict = solveCaseFromVisibleClues(c, shift.inspected);
+      let verdict = forcedVerdict || solveCaseFromVisibleClues(c, shift.inspected);
 
-      if (archetype === "careful" && c.hour >= 2 && rng() < (c.hour === 3 ? 0.11 : 0.06)) {
-        verdict = verdict === VERDICTS.NORMAL ? VERDICTS.SUSPICIOUS : VERDICTS.NORMAL;
-      } else if (archetype === "average") {
-        const isCombined = c.changeKind === "scale-mismatch" || c.changeKind === "role-mismatch" || c.changeKind === "order-break";
-        if (verdict === VERDICTS.UNKNOWN && rng() < 0.35) verdict = VERDICTS.SUSPICIOUS;
-        else if (isCombined && rng() < 0.28) verdict = VERDICTS.NORMAL;
-        else if (!c.isChanged && Math.abs(c.deltaUsd) >= 100 && rng() < 0.14) verdict = VERDICTS.SUSPICIOUS;
-        else if (c.hour >= 2 && rng() < 0.10) verdict = verdict === VERDICTS.NORMAL ? VERDICTS.SUSPICIOUS : VERDICTS.NORMAL;
-      } else if (archetype === "careless") {
-        if (verdict === VERDICTS.UNKNOWN && rng() < 0.5) verdict = VERDICTS.SUSPICIOUS;
-        else if (rng() < 0.12) verdict = pick([VERDICTS.NORMAL, VERDICTS.SUSPICIOUS, VERDICTS.UNKNOWN], rng);
+      if (!forcedVerdict) {
+        if (archetype === "careful" && c.hour >= 2 && rng() < (c.hour === 3 ? 0.11 : 0.06)) {
+          verdict = verdict === VERDICTS.NORMAL ? VERDICTS.SUSPICIOUS : VERDICTS.NORMAL;
+        } else if (archetype === "average") {
+          const isCombined = c.changeKind === "scale-mismatch" || c.changeKind === "role-mismatch" || c.changeKind === "order-break";
+          if (verdict === VERDICTS.UNKNOWN && rng() < 0.35) verdict = VERDICTS.SUSPICIOUS;
+          else if (isCombined && rng() < 0.28) verdict = VERDICTS.NORMAL;
+          else if (!c.isChanged && Math.abs(c.deltaUsd) >= 100 && rng() < 0.14) verdict = VERDICTS.SUSPICIOUS;
+          else if (c.hour >= 2 && rng() < 0.10) verdict = verdict === VERDICTS.NORMAL ? VERDICTS.SUSPICIOUS : VERDICTS.NORMAL;
+        } else if (archetype === "rushed") {
+          if (verdict === VERDICTS.UNKNOWN && rng() < 0.5) verdict = VERDICTS.SUSPICIOUS;
+          else if (rng() < 0.15) verdict = pick([VERDICTS.NORMAL, VERDICTS.SUSPICIOUS, VERDICTS.UNKNOWN], rng);
+        } else if (archetype === "careless") {
+          if (verdict === VERDICTS.UNKNOWN && rng() < 0.5) verdict = VERDICTS.SUSPICIOUS;
+          else if (rng() < 0.12) verdict = pick([VERDICTS.NORMAL, VERDICTS.SUSPICIOUS, VERDICTS.UNKNOWN], rng);
+        }
       }
 
       submitDecision(shift, verdict);
