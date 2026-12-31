@@ -721,13 +721,13 @@ export class VaultRoomStage {
     this.trayGroup.position.set(-0.54, 1.065, 1.48);
     scene.add(this.trayGroup);
 
-    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.042, 0.48), steelDark);
+    const cartDeck = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.042, 0.56), steelDark);
     cartDeck.position.y = 0.032;
     cartDeck.castShadow = true;
     cartDeck.receiveShadow = true;
     this.trayGroup.add(cartDeck);
 
-    const cartRim = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.02, 0.50), brassMat);
+    const cartRim = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.02, 0.58), brassMat);
     cartRim.position.y = 0.054;
     this.trayGroup.add(cartRim);
 
@@ -737,7 +737,7 @@ export class VaultRoomStage {
     // Cash bundle stack container (compact, held neatly between the robot's arms)
     this.cashStacks = new THREE.Group();
     this.cashStacks.position.set(0, 0.095, 0.13);
-    this.cashStacks.scale.setScalar(0.76);
+    this.cashStacks.scale.setScalar(0.90);
     this.trayGroup.add(this.cashStacks);
     this.cashBundleMat = new THREE.MeshStandardMaterial({
       color: 0x16a34a, emissive: 0x064e3b, emissiveIntensity: 0.35, roughness: 0.55,
@@ -1085,7 +1085,7 @@ export class VaultRoomStage {
 
     const sideX = isPortrait ? 1.12 : 2.55;
     if (this.monitorGroup && this.scaleGroup) {
-      this.monitorGroup.position.x = isPortrait ? -1.04 : -sideX;
+      this.monitorGroup.position.x = isPortrait ? -0.86 : -sideX;
       this.monitorGroup.scale.setScalar(isPortrait ? 0.78 : 1.0);
       this.scaleGroup.position.x = isPortrait ? 1.14 : sideX;
       this.scaleGroup.scale.setScalar(isPortrait ? 0.86 : 1.0);
@@ -1116,7 +1116,7 @@ export class VaultRoomStage {
       this.camTargetLook.set(sx - (isPortrait ? 0.18 : 0.06), 1.12, -0.68);
       this.flashTarget.set(sx - (isPortrait ? 0.18 : 0.06), 1.12, -0.68);
     } else if (st === STATIONS.MONITOR) {
-      const mx = isPortrait ? -1.04 : -sideX;
+      const mx = isPortrait ? -0.86 : -sideX;
       this.camTargetPos.set(mx + (isPortrait ? 0.44 : 0.85), 2.02, isPortrait ? 2.12 : 1.68);
       this.camTargetLook.set(mx, 2.00, -1.15);
       this.flashTarget.set(mx, 2.00, -1.05);
@@ -1126,7 +1126,7 @@ export class VaultRoomStage {
       this.camTargetLook.set(isPortrait ? 0.08 : 0.22, isPortrait ? 2.02 : 2.18, isPortrait ? -1.25 : -1.75);
     } else {
       // Overview framing: vault & window above, robot centered on chute, all 4 stations unclipped & separate below
-      this.camTargetPos.set(0, isPortrait ? 2.95 : 2.64, isPortrait ? 5.75 : 6.12);
+      this.camTargetPos.set(0, isPortrait ? 3.02 : 2.64, isPortrait ? 6.18 : 6.12);
       this.camTargetLook.set(0, isPortrait ? 1.72 : 1.52, isPortrait ? -0.55 : -0.58);
     }
   }
@@ -1209,8 +1209,15 @@ export class VaultRoomStage {
   playConsequence({ verdict, expectedVerdict, correct, direction, onDone } = {}) {
     const deskZNow = this.deskGroup ? this.deskGroup.position.z : 2.55;
     this.selectedStation = null;
-    this._fastCamTimer = 0.65;
+    this._fastCamTimer = 0;
     this._updateCameraPreset();
+    // Snap to the overview so the mid-verdict frame never stays in a close-up that clips a station.
+    if (this.camera) {
+      this.camPos.copy(this.camTargetPos);
+      this.camLook.copy(this.camTargetLook);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook.x, this.camLook.y, this.camLook.z);
+    }
     this.trayTargetX = 0;
     if (this.deliveryRobot) {
       this.deliveryRobot.setMode(verdict || "idle");

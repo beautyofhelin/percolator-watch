@@ -620,7 +620,8 @@ function handleVerdict(verdict, timedOut = false) {
   if (foldEl) foldEl.open = false;
   const c = out.caseObj;
   document.querySelectorAll(".verdict-btn").forEach((b) => { b.disabled = true; });
-  $("play-controls-dock").hidden = true;
+  // Keep the controls in place, disabled, so the room stays the same size and the area below it is not empty.
+  $("play-controls-dock").hidden = false;
   $("tutorial-banner").hidden = true;
   const overviewBtn = $("room-overview-btn");
   if (overviewBtn) overviewBtn.hidden = true;
@@ -637,6 +638,10 @@ function handleVerdict(verdict, timedOut = false) {
 
   const finishConsequenceReveal = () => {
     state.consequenceActive = false;
+    const dockEl = $("play-controls-dock");
+    if (dockEl) {
+      dockEl.hidden = true;
+    }
     if (hintEl) hintEl.hidden = true;
     if (state.awaitingNext) {
       fb.hidden = false;

@@ -48,8 +48,8 @@ function drawRobotBadgeTexture(canvas, badgeName, mode) {
 export function createDeliveryRobot(trayGroup, { steelDark, steelBright, brassMat }) {
   const disposables = [];
   const root = new THREE.Group();
-  // Refined ~70% scale so the courier reads as a tasteful industrial vault unit, never a bulky toy
-  root.scale.setScalar(0.72);
+  // About 85% of the earlier courier size: readable at overview, still slim and rounded
+  root.scale.setScalar(0.85);
   trayGroup.add(root);
 
   // Dark satin graphite-slate palette with brushed gunmetal & subtle muted brass trim
@@ -264,12 +264,12 @@ export function createDeliveryRobot(trayGroup, { steelDark, steelBright, brassMa
   headGroup.add(eyeLens);
 
   // Low-profile top status ring beacon
-  const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.010, 8, 20), beaconMat);
+  const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.016, 8, 20), beaconMat);
   beaconRing.rotation.x = Math.PI / 2;
   beaconRing.position.set(0, 0.086, 0);
   headGroup.add(beaconRing);
 
-  const beaconCap = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), beaconMat);
+  const beaconCap = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), beaconMat);
   beaconCap.position.set(0, 0.082, 0);
   headGroup.add(beaconCap);
 

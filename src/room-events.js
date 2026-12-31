@@ -168,7 +168,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     securityGateGroup.visible = false;
     gateStripeMat.emissiveIntensity = 0.2;
     holdY = HOLD_OPEN_Y;
-    evidenceHoldGroup.position.set(0, HOLD_OPEN_Y, deskZ - 0.1);
+    evidenceHoldGroup.position.set(0, HOLD_OPEN_Y, deskZ - 0.72);
     evidenceHoldGroup.visible = false;
     wheelSpinBoost = 0;
     wrongJolt = 0;
@@ -193,7 +193,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       gateY = GATE_OPEN_Y;
       evidenceHoldGroup.visible = true;
       holdY = HOLD_CLOSED_Y;
-      evidenceHoldGroup.position.set(0, holdY, deskZ - 0.1);
+      evidenceHoldGroup.position.set(0, holdY, deskZ - 0.72);
       if (stage) {
         stage.trayTargetZ = deskZ - 0.1;
         stage.alarmMode = "hold";
@@ -204,7 +204,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       evidenceHoldGroup.visible = false;
       holdY = HOLD_OPEN_Y;
       if (stage) {
-        stage.trayTargetZ = direction === "in" ? -2.75 : deskZ + 1.45;
+        stage.trayTargetZ = direction === "in" ? -0.42 : deskZ + 1.45;
         stage.doorTargetAngle = 0;
         stage.alarmMode = "good";
       }
@@ -231,7 +231,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     }
     if (verdict === "unknown") {
       evidenceHoldGroup.visible = true;
-      evidenceHoldGroup.position.set(0, HOLD_OPEN_Y, deskZ - 0.1);
+      evidenceHoldGroup.position.set(0, HOLD_OPEN_Y, deskZ - 0.72);
     }
     if (reducedMotion) {
       skipConsequence();
@@ -250,7 +250,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
     } else if (active.verdict === "unknown") {
       evidenceHoldGroup.visible = true;
       holdY = HOLD_CLOSED_Y;
-      evidenceHoldGroup.position.set(0, holdY, active.deskZ - 0.1);
+      evidenceHoldGroup.position.set(0, holdY, active.deskZ - 0.72);
     }
     wrongJolt = 0;
     if (!active.correct && active.expectedVerdict && !active.truthApplied) {
@@ -314,7 +314,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       if (p >= 0.22) {
         const moveK = easeInOutCubic((p - 0.22) / 0.55);
         const startZ = active.deskZ - 0.1;
-        const endZ = active.direction === "in" ? -2.75 : active.deskZ + 1.45;
+        const endZ = active.direction === "in" ? -0.42 : active.deskZ + 1.45;
         stage.trayTargetZ = startZ + (endZ - startZ) * moveK;
       }
 
@@ -347,7 +347,7 @@ export function createRoomEvents(scene, { steelDark, steelBright, brassMat, desk
       evidenceHoldGroup.visible = true;
       const lowerK = easeOutCubic(Math.min(1, p / 0.52));
       holdY = HOLD_OPEN_Y + (HOLD_CLOSED_Y - HOLD_OPEN_Y) * lowerK;
-      evidenceHoldGroup.position.set(0, holdY, active.deskZ - 0.1);
+      evidenceHoldGroup.position.set(0, holdY, active.deskZ - 0.72);
       stage.alarmMode = active.correct ? "hold" : "bad";
     }
 
