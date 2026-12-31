@@ -2019,6 +2019,8 @@ function bindEvents() {
     state.shift.timedMode = !state.shift.timedMode;
     timerPref.setUntimed(!state.shift.timedMode);
     syncUntimedCheckbox();
+    // Drop focus so the next Enter (skip / next delivery) does not press this toggle again.
+    if (document.activeElement === $("shift-untimed-btn")) $("shift-untimed-btn").blur();
     if (state.shift.timedMode) startCaseClock();
     else stopCaseTimer();
     updatePlayHud();
