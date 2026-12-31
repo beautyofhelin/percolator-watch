@@ -566,8 +566,26 @@ export function drawReplayChart(canvas, events, currentIndex) {
   g.save();
   g.scale(dpr, dpr);
 
+  // Reserve extra axis rows when measured labels would collide.
+  g.font = "500 10px ui-monospace, Menlo, Consolas, monospace";
+  const axisStart = "Dec 25 04:54 UTC";
+  const lastRaw = events[events.length - 1].utc;
+  const lastDate = "Dec " + lastRaw.slice(8, 10) + " " + lastRaw.slice(11, 16) + " UTC";
+  const axisIndex = Math.max(0, Math.min(events.length - 1, currentIndex));
+  const axisMovement = "Movement " + (axisIndex + 1) + " / " + events.length;
   const pad = { l: 54, r: 16, t: 18, b: 26 };
   const plotW = w - pad.l - pad.r;
+  const startW = g.measureText(axisStart).width;
+  const endW = g.measureText(lastDate).width;
+  const movementW = g.measureText(axisMovement).width;
+  const axisGap = 10;
+  const startEnd = pad.l + startW;
+  const endStart = w - pad.r - endW;
+  const movementStart = pad.l + plotW / 2 - movementW / 2;
+  const movementEnd = movementStart + movementW;
+  const separateMovement = movementStart < startEnd + axisGap || movementEnd > endStart - axisGap;
+  const separateDates = startEnd + axisGap > endStart;
+  if (separateMovement || separateDates) pad.b = separateDates && separateMovement ? 58 : 42;
   const plotH = h - pad.t - pad.b;
 
   g.fillStyle = "#080e11";
@@ -690,15 +708,21 @@ export function drawReplayChart(canvas, events, currentIndex) {
   g.shadowBlur = 0;
 
   // Bottom axis labels
+  g.font = "500 10px ui-monospace, Menlo, Consolas, monospace";
   g.fillStyle = "#7e9691";
   g.textAlign = "left";
-  g.fillText("Dec 25 04:54 UTC", pad.l, h - 7);
+  if (separateDates) {
+    g.fillText(axisStart, pad.l, h - (separateMovement ? 39 : 23));
+    g.textAlign = "right";
+    g.fillText(lastDate, w - pad.r, h - (separateMovement ? 23 : 7));
+  } else {
+    g.fillText(axisStart, pad.l, h - (separateMovement ? 23 : 7));
+    g.textAlign = "right";
+    g.fillText(lastDate, w - pad.r, h - (separateMovement ? 23 : 7));
+  }
+  g.fillStyle = "#b4c8c2";
   g.textAlign = "center";
-  g.fillText(`Movement ${safeIdx + 1} / ${events.length}`, pad.l + plotW / 2, h - 7);
-  g.textAlign = "right";
-  const lastRaw = events[events.length - 1].utc;
-  const lastDate = "Dec " + lastRaw.slice(8, 10) + " " + lastRaw.slice(11, 16) + " UTC";
-  g.fillText(lastDate, w - pad.r, h - 7);
+  g.fillText(axisMovement, pad.l + plotW / 2, h - 7);
 
   g.restore();
 }

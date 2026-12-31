@@ -141,6 +141,10 @@ function setTutorialVisible(visible) {
 /** If the result panel is too short to show Next, scroll just enough to bring Next into view. */
 function keepNextInView(panel, btn) {
   if (!panel || !btn || panel.hidden || typeof panel.getBoundingClientRect !== "function") return;
+  if (btn.parentElement === panel) {
+    panel.scrollTop = 0;
+    return;
+  }
   const pr = panel.getBoundingClientRect();
   const br = btn.getBoundingClientRect();
   if (br.bottom > pr.bottom - 2) panel.scrollTop += br.bottom - pr.bottom + 6;
@@ -1690,12 +1694,11 @@ function bindEvents() {
     const moving = [...feedbackPanel.children].filter((el) => !el.classList.contains("feedback-head") && el !== nextCaseBtn);
     feedbackPanel.insertBefore(scroll, moving[0] || nextCaseBtn);
     for (const el of moving) scroll.appendChild(el);
-    const primaryRow = feedbackPanel.querySelector(".feedback-primary-row");
     const shortLandscape = window.matchMedia && window.matchMedia("(max-height: 440px) and (min-width: 560px), (min-width: 560px) and (max-width: 1200px) and (max-height: 600px) and (orientation: landscape)");
     const placeNext = () => {
       const focused = document.activeElement === nextCaseBtn;
-      if (shortLandscape && shortLandscape.matches || !primaryRow) feedbackPanel.appendChild(nextCaseBtn);
-      else primaryRow.appendChild(nextCaseBtn);
+      // Keep Next outside the evidence scroller at every screen size.
+      feedbackPanel.appendChild(nextCaseBtn);
       if (focused) nextCaseBtn.focus({ preventScroll: true });
     };
     placeNext();
@@ -1727,10 +1730,35 @@ function bindEvents() {
       const panel = $("case-feedback");
       if (!panel || panel.hidden) return;
       const landscapeShort = window.matchMedia && window.matchMedia("(orientation: landscape) and (max-height: 600px) and (min-width: 560px)").matches;
-      if (!landscapeShort) return;
+      if (!landscapeShort) {
+        panel.scrollTop = 0;
+        const scroll = panel.querySelector(".feedback-scroll");
+        if (scroll) scroll.scrollTop = 0;
+        keepNextInView(panel, nextCaseBtn);
+        return;
+      }
       resetFeedbackScroll();
       requestAnimationFrame(resetFeedbackScroll);
     });
+    const technical = factsFold.querySelector(".tech-footnote");
+    if (technical) {
+      technical.addEventListener("toggle", () => {
+        const panel = $("case-feedback");
+        if (!panel || panel.hidden) return;
+        panel.scrollTop = 0;
+        if (!technical.open) return;
+        requestAnimationFrame(() => {
+          if (panel.hidden || !factsFold.open || !technical.open) return;
+          const scroll = panel.querySelector(".feedback-scroll");
+          if (!scroll) return;
+          const sr = scroll.getBoundingClientRect();
+          const tr = technical.getBoundingClientRect();
+          if (tr.bottom > sr.bottom) {
+            scroll.scrollTop += Math.min(tr.bottom - sr.bottom, Math.max(0, tr.top - sr.top));
+          }
+        });
+      });
+    }
   }
 
   // Redraw replay canvas whenever its fold is opened manually
