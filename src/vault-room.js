@@ -1538,7 +1538,7 @@ export class VaultRoomStage {
         this.camTargetLook.set(rx, 1.24, rz - 0.02);
         this.flashTarget.set(rx, 1.24, rz);
       }
-    } else if (st === STATIONS.BADGE && isPortrait) {
+    } else if (st === STATIONS.BADGE && isPortrait && this.badgeGroup) {
       // Center a raised, taller badge card and leave comfortable space around it.
       const tilt = 1.20;
       const cardW = 0.76 * 1.20 * 1.06;

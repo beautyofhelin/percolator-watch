@@ -10,6 +10,7 @@ Read-only live tracker and interactive 3D **Night Guard** vault room for Percola
   - Every station costs a check (3 checks in Hour 1, 2 checks in Hours 2–3), so choosing which clues to inspect and cross-check is a real decision.
   - Real unchanged movements contain **only real Solana mainnet facts** (slot, time, balances, program, lock state, and Solana Explorer link).
   - Changed training drills are clearly marked after each call and never attach real signatures, real addresses, or real company/protocol names.
+  - After a shift, **Mistake review** explains each wrong call and shows which stations you opened. **Retrain** deals four to eight new cases based on those mistakes, mixed with unchanged real movements. Practice drills do not change saved records.
   - Smart decimal precision ensures every one of the 308 Round 17 movements (and all 317 total movements) adds up visually without rounding confusion.
 
 ## Live Vault Cases

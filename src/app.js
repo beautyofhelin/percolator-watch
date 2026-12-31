@@ -12,6 +12,8 @@ import {
   remainingInspections,
   submitDecision,
   gradeShift,
+  buildMistakeReview,
+  createRetrainShift,
   getPercolatorProofNote,
   buildShiftGrid,
   buildShiftShareText,
@@ -535,6 +537,11 @@ function updatePlayModeBanner(sh) {
     notice.classList.add("is-daily");
     if (fullEl) fullEl.textContent = `Daily Shift · ${dayLabel} UTC${bestBit} · Training (some records altered)`;
     if (shortEl) shortEl.textContent = `Daily Shift · ${dayLabel}${bestBit}`;
+  } else if (sh.mode === "retrain") {
+    notice.classList.remove("is-daily");
+    const lvl = (sh.retrainLevel || 0) + 1;
+    if (fullEl) fullEl.textContent = 'Retrain drill · Level ' + lvl + ' · ' + sh.cases.length + ' cases · Training (some records altered)';
+    if (shortEl) shortEl.textContent = 'Retrain · Level ' + lvl;
   } else if (sh.mode === "overtime") {
     const otBest = rec.overtimeBest > 0 ? ` · Best ${rec.overtimeBest}` : "";
     notice.classList.remove("is-daily");
@@ -558,11 +565,13 @@ function updatePlayHud() {
   const narrow = typeof window !== "undefined" && window.innerWidth <= 520;
   const isGuide = Boolean(c && c.isTutorial);
 
-  if (sh.finished && sh.won) {
+  if (sh.finished && sh.won && sh.mode === "retrain") {
+    $("hud-hour").textContent = narrow ? "Done" : "RETRAIN · Complete";
+  } else if (sh.finished && sh.won) {
     $("hud-hour").textContent = narrow ? "Dawn" : "06:00 AM · Sunrise — Shift Complete";
   } else {
     $("hud-hour").textContent = narrow
-      ? (isGuide ? "Guide" : (c ? "H" + c.hour : "Done"))
+      ? (isGuide ? "Guide" : (c ? (c.retrain ? "Drill" : "H" + c.hour) : "Done"))
       : (c ? c.hourLabel : "Shift over");
   }
 
@@ -607,7 +616,7 @@ function updatePlayHud() {
   const scoreEl = $("hud-score");
   if (scoreEl) {
     scoreEl.hidden = isGuide;
-    scoreEl.textContent = sh.overtime ? "Score " + (sh.score || 0) : "Score " + (sh.score || 0) + "/12";
+    scoreEl.textContent = sh.overtime ? "Score " + (sh.score || 0) : "Score " + (sh.score || 0) + "/" + sh.cases.length;
     scoreEl.title = "Correct verdicts so far in this shift";
   }
   checksEl.className = "hud-chip mono" + (rem === 0 && !showingReveal ? " warn" : "");
@@ -640,7 +649,7 @@ function renderStationReadout(station, blockedMsg = null) {
     const st = b.dataset.station;
     const isAct = st === station;
     const isChk = sh.inspected.has(st);
-    const isCue = (c.isTutorial || (!sh.overtime && c.caseNum <= 2)) && focusSet.has(st) && !isChk;
+    const isCue = (c.isTutorial || (!sh.overtime && sh.mode !== "retrain" && c.caseNum <= 2)) && focusSet.has(st) && !isChk;
     b.classList.toggle("active", isAct);
     b.classList.toggle("checked", isChk);
     b.classList.toggle("cued", isCue);
@@ -794,6 +803,9 @@ function renderActiveCase() {
   const bBanner = $("blackout-banner");
   if (bBanner) {
     if (state.blackoutBannerTimer) { clearTimeout(state.blackoutBannerTimer); state.blackoutBannerTimer = null; }
+    bBanner.textContent = sh.mode === "retrain"
+      ? "Retrain drill: Vault lights out — use the station buttons or your flashlight"
+      : "Training drill: Vault lights out — aim your flashlight to finish Hour 3";
     if (isBlackout && !state.blackoutAnnounced) {
       state.blackoutAnnounced = true;
       bBanner.hidden = false;
@@ -978,10 +990,10 @@ function handleVerdict(verdict, timedOut = false, repeat = false) {
   const nextBtn = $("next-case-btn");
   if (sh.finished) {
     if (sh.won) {
-      nextBtn.textContent = "View winning shift card →";
+      nextBtn.textContent = sh.mode === "retrain" ? "View drill results →" : "View winning shift card →";
       const hourChip = $("hud-hour");
       const isNarrow = typeof window !== "undefined" && window.innerWidth <= 520;
-      if (hourChip) hourChip.textContent = isNarrow ? "Dawn" : "06:00 AM · Sunrise — Shift Complete";
+      if (hourChip) hourChip.textContent = sh.mode === "retrain" ? (isNarrow ? "Done" : "RETRAIN · Complete") : (isNarrow ? "Dawn" : "06:00 AM · Sunrise — Shift Complete");
       const bBanner = $("blackout-banner");
       if (bBanner) bBanner.hidden = true;
       if (state.room) {
@@ -1025,11 +1037,14 @@ function renderShiftSummary() {
   recordShiftOutcome(sh);
 
   $("guard-summary").hidden = false;
+  $("guard-summary").scrollTop = 0;
   const badgeEl = $("summary-badge");
   badgeEl.textContent = info.badge;
   badgeEl.className = "grade-circle mono" + (sh.won ? "" : " loss");
 
-  $("summary-eyebrow").textContent = sh.overtime
+  $("summary-eyebrow").textContent = sh.mode === "retrain"
+    ? (sh.won ? "Retrain Drill Complete" : "Trust Hit 0% · Drill Failed")
+    : sh.overtime
     ? `Overtime Ended · ${sh.score} Cases Cleared`
     : (sh.won ? "Sunrise Reached · Shift Won" : "Trust Hit 0% · Shift Lost");
   $("summary-grade").textContent = info.rank;
@@ -1038,7 +1053,9 @@ function renderShiftSummary() {
   $("summary-score").textContent = sh.overtime ? `${sh.score} cleared` : `${sh.score} / ${sh.cases.length}`;
   const modeTag = $("summary-mode-tag");
   if (modeTag) {
-    modeTag.textContent = sh.mode === "daily"
+    modeTag.textContent = sh.mode === "retrain"
+      ? 'RETRAIN DRILL · LEVEL ' + ((sh.retrainLevel || 0) + 1)
+      : sh.mode === "daily"
       ? `DAILY SHIFT · ${sh.dailyDate} UTC`
       : sh.overtime
         ? `ENDLESS OVERTIME · ${sh.score} CLEARED`
@@ -1066,6 +1083,9 @@ function renderShiftSummary() {
     if (imgEl) imgEl.src = cardCanvas.toDataURL("image/png");
   }
 
+  state.lastFinishedShift = sh;
+  renderMistakeReview(sh);
+
   $("summary-log").innerHTML = sh.results.map((r) => {
     const c = r.caseObj;
     const tag = c.isChanged
@@ -1076,6 +1096,91 @@ function renderShiftSummary() {
       : '<span style="color:var(--red)">✗ ' + esc(r.timedOut ? "Timed out" : "Expected " + r.expected) + "</span>";
     const link = (!c.isChanged && c.signature) ? " · " + txLink(c.signature, "Explorer") : "";
     return '<div class="summary-row"><span>' + tag + " H" + c.hour + " · " + esc(c.headline) + link + "</span><span>" + mark + "</span></div>";
+  }).join("");
+}
+
+function nextRetrainLevel(sh) {
+  if (!sh || sh.mode !== "retrain") return 0;
+  return Math.min(3, (sh.retrainLevel || 0) + (sh.won ? 1 : 0));
+}
+
+const RETRAIN_KIND_LABELS = {
+  "receipt-math": "Receipt math",
+  "scale-mismatch": "Vault balance mismatch",
+  "role-mismatch": "Wrong role",
+  "unlisted-badge": "Unlisted badge",
+  "vault-frozen": "Frozen vault",
+  "seal-broken": "Open code lock",
+  "order-break": "Broken chain order",
+  "log-gap": "Offline Chain Log",
+  "badge-unreadable": "Unreadable badge",
+  real: "Unchanged real movement",
+};
+
+function renderMistakeReview(sh) {
+  const box = $("mistake-review");
+  if (!box) return;
+  const items = buildMistakeReview(sh);
+  const titleEl = $("mistake-review-title");
+  const subEl = $("mistake-review-sub");
+  const listEl = $("mistake-review-list");
+  const btn = $("retrain-btn");
+  if (items.length === 0) {
+    if (sh.mode === "retrain") {
+      box.hidden = false;
+      titleEl.textContent = "Drill cleared, no mistakes";
+      subEl.textContent = "You read every case correctly this time, including the unchanged real movements. Try a full shift or the Daily Shift next.";
+      listEl.innerHTML = "";
+      if (btn) btn.hidden = true;
+    } else {
+      box.hidden = true;
+    }
+    return;
+  }
+  box.hidden = false;
+  const kinds = [...new Set(items.map((m) => (m.isChanged ? m.changeKind : "real")))];
+  const faults = kinds.filter((k) => k !== "real");
+  titleEl.textContent = items.length === 1 ? "1 call to review" : items.length + " calls to review";
+  const nextLevel = nextRetrainLevel(sh);
+  const clock = Math.max(18, 30 - nextLevel * 3);
+  subEl.textContent = (faults.length
+    ? (faults.length > 5 ? "Retrain picks five of the trap types below" : "Retrain deals new cases of the traps below") + " and mixes in unchanged real movements. "
+    : "Retrain mixes unchanged real movements with two changed ones. ")
+    + "You get 2 clues per case and no hints, "
+    + (sh.timedMode === false ? "with no time limit" : "and " + clock + " seconds per case")
+    + (nextLevel >= 2 ? ". The vault lights will be out. " : ". ")
+    + "This practice does not affect your saved records."
+    + (items.some((m) => m.missed.length) ? " Yellow underlined stations are ones you did not open." : "");
+  if (btn) {
+    btn.hidden = false;
+    btn.textContent = sh.mode === "retrain"
+      ? (sh.won ? "Retrain again · Level " : "Try again · Level ") + (nextLevel + 1) + " →"
+      : "Retrain these traps →";
+  }
+  listEl.innerHTML = items.map((m) => {
+    const cap = (v) => String(v || "").charAt(0).toUpperCase() + String(v || "").slice(1);
+    const you = m.timedOut ? "Ran out of time" : "You said " + cap(m.chosen);
+    const checked = m.checked.length ? m.checked.join(" + ") : "nothing";
+    const decisive = m.decisive.map((d) => m.missed.includes(d)
+      ? '<b class="mr-missed" title="You did not open this station">' + esc(d) + "</b>"
+      : "<b>" + esc(d) + "</b>").join(" + ");
+    const tag = m.isChanged
+      ? '<span class="source-badge drill">CHANGED</span>'
+      : '<span class="source-badge real">REAL</span>';
+    const proof = m.proof && Array.isArray(m.proof.links) && m.proof.links.length
+      ? '<p class="mr-proof">Lean: ' + m.proof.links.map((l) => '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + "</a>").join(" · ") + "</p>"
+      : "";
+    const tx = m.signature ? '<p class="mr-proof">' + txLink(m.signature, "View the real transaction") + "</p>" : "";
+    return '<li class="mr-card">'
+      + '<div class="mr-card-top">' + tag + '<span class="mr-kind">' + esc(m.isChanged ? (RETRAIN_KIND_LABELS[m.changeKind] || "") : "") + '</span>' + '<span class="mr-case mono">' + (sh.mode === "retrain" ? "Drill case " + esc(m.caseNum) : "Hour " + esc(m.hour) + " · Delivery " + esc(m.caseNum)) + "</span></div>"
+      + '<p class="mr-headline">' + esc(m.headline) + "</p>"
+      + '<p class="mr-calls"><span class="mr-you">' + esc(you) + '</span><span class="mr-right">Right call: ' + esc(cap(m.expected)) + "</span></p>"
+      + '<p class="mr-line">You opened: ' + esc(checked) + "</p>"
+      + '<p class="mr-line">Deciding stations: ' + decisive + "</p>"
+      + (m.isChanged && m.clue ? '<p class="mr-line">Giveaway: ' + esc(m.clue) + "</p>" : "")
+      + '<p class="mr-lesson">' + esc(m.lesson) + "</p>"
+      + proof + tx
+      + "</li>";
   }).join("");
 }
 
@@ -1134,6 +1239,11 @@ function saveDeviceRecords(rec) {
 }
 
 function recordShiftOutcome(sh) {
+  if (sh.mode === "retrain") {
+    // Retrain drills are practice: they never change best score, streaks or unlocks.
+    syncDeviceRecordsUI();
+    return loadDeviceRecords();
+  }
   const rec = loadDeviceRecords();
   if (!sh.overtime) {
     rec.bestRight = Math.max(rec.bestRight || 0, Math.min(12, Number(sh.score) || 0));
@@ -1203,6 +1313,10 @@ let howtoClosedAt = -10000;
 
 function requestShift(options = {}) {
   if (!state.history) return;
+  if (options.mode === "retrain") {
+    startNewShift(options);
+    return;
+  }
   if (howtoSeen && options.includeTutorial === false) {
     startNewShift(options);
     return;
@@ -1248,7 +1362,16 @@ function startNewShift({ includeTutorial = true, mode = "standard" } = {}) {
   state.consequenceActive = false;
   state.awaitingNext = false;
   const untimedChecked = $("untimed-checkbox") ? $("untimed-checkbox").checked : false;
-  if (mode === "daily") {
+  if (mode === "retrain") {
+    const base = state.lastFinishedShift;
+    const level = nextRetrainLevel(base);
+    const drill = base ? createRetrainShift(state.history, base, (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0, {
+      level,
+      timedMode: base.timedMode !== false,
+    }) : null;
+    if (!drill) return;
+    state.shift = drill;
+  } else if (mode === "daily") {
     state.shift = createDailyShift(state.history, getUtcDateKey(), { timedMode: !untimedChecked });
   } else if (mode === "overtime") {
     state.shift = createOvertimeShift(state.history, Date.now() ^ Math.floor(Math.random() * 1e9), {
@@ -1698,6 +1821,10 @@ function bindEvents() {
     const moving = [...feedbackPanel.children].filter((el) => !el.classList.contains("feedback-head") && el !== nextCaseBtn);
     feedbackPanel.insertBefore(scroll, moving[0] || nextCaseBtn);
     for (const el of moving) scroll.appendChild(el);
+    const endSpacer = document.createElement("div");
+    endSpacer.className = "feedback-end-spacer";
+    endSpacer.setAttribute("aria-hidden", "true");
+    scroll.appendChild(endSpacer);
     const shortLandscape = window.matchMedia && window.matchMedia("(max-height: 440px) and (min-width: 560px), (min-width: 560px) and (max-width: 1200px) and (max-height: 600px) and (orientation: landscape)");
     const placeNext = () => {
       const focused = document.activeElement === nextCaseBtn;
@@ -1706,6 +1833,24 @@ function bindEvents() {
       if (focused) nextCaseBtn.focus({ preventScroll: true });
     };
     placeNext();
+    const syncScrollFade = () => {
+      if (feedbackPanel.hidden) return;
+      const more = scroll.scrollHeight - scroll.clientHeight > 2;
+      scroll.classList.toggle("is-scrollable", more);
+      scroll.classList.toggle("at-end", !more || scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 4);
+    };
+    scroll.addEventListener("scroll", syncScrollFade, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      const ro = new ResizeObserver(syncScrollFade);
+      ro.observe(scroll);
+      for (const el of scroll.children) ro.observe(el);
+    }
+    feedbackPanel.addEventListener("toggle", () => requestAnimationFrame(syncScrollFade), true);
+    window.addEventListener("resize", () => requestAnimationFrame(syncScrollFade));
+    if (typeof MutationObserver === "function") {
+      const changes = new MutationObserver(() => requestAnimationFrame(syncScrollFade));
+      changes.observe(feedbackPanel, { attributes: true, attributeFilter: ["hidden"] });
+    }
     if (shortLandscape) {
       const onLayoutChange = () => {
         placeNext();
@@ -1827,6 +1972,17 @@ function bindEvents() {
   $("new-shift-btn").addEventListener("click", () => { sound.playTick(); requestShift({ includeTutorial: false }); });
   $("shift-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
   $("summary-exit-btn").addEventListener("click", () => { sound.playTick(); exitShift(); });
+  const retrainBtn = $("retrain-btn");
+  if (retrainBtn) retrainBtn.addEventListener("click", (event) => {
+    if (!state.shift || !state.shift.finished || $("guard-summary").hidden || retrainBtn.hidden) return;
+    sound.playTick();
+    state.blackoutAnnounced = false;
+    requestShift({ includeTutorial: false, mode: "retrain" });
+    if (event.detail === 0 && !$("guard-active").hidden) {
+      const firstStation = document.querySelector("#guard-active .station-tab");
+      if (firstStation) firstStation.focus({ preventScroll: true });
+    }
+  });
   const skipTutorial = () => {
     if (!state.shift) return;
     state.shift.tutorialDone = true;
@@ -2000,6 +2156,7 @@ function bindEvents() {
   });
 
   window.addEventListener("resize", () => {
+    if (state.shift) updatePlayHud();
     if (state.scene) state.scene.render();
     if (state.room) state.room.render();
     if (state.history) drawReplayChart($("replay-canvas"), state.history.events, state.replayIndex);

@@ -801,7 +801,9 @@ export function drawShiftCard({ shift, gradeInfo, vaultText }) {
   // Left column strictly inside x = 62..744 (zero overlap with vault door at x >= 830!)
   g.fillStyle = accent;
   g.font = "700 16px " + mono;
-  const cardHeader = shift.mode === "daily"
+  const cardHeader = shift.mode === "retrain"
+    ? "PERCOLATOR WATCH · RETRAIN DRILL · LEVEL " + ((shift.retrainLevel || 0) + 1)
+    : shift.mode === "daily"
     ? `PERCOLATOR WATCH · DAILY SHIFT · ${shift.dailyDate || "UTC"} UTC`
     : shift.overtime
       ? `PERCOLATOR WATCH · ENDLESS OVERTIME · ${shift.score} CLEARED`

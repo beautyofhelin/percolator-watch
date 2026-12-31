@@ -1069,7 +1069,9 @@ export function submitDecision(shift, verdict, { timedOut = false, history = nul
   } else {
     shift.streak = 0;
     shift.trust = Math.max(0, shift.trust - 34);
-    shift.missedClues.push(timedOut ? `Ran out of time (Hour ${c.hour})` : c.clueShort);
+    shift.missedClues.push(timedOut
+      ? (c.retrain ? "Ran out of time (Drill case " + c.caseNum + ")" : "Ran out of time (Hour " + c.hour + ")")
+      : (!c.isChanged ? "Unchanged real movement (Normal)" : c.clueShort));
   }
 
   const outcome = {
@@ -1084,6 +1086,7 @@ export function submitDecision(shift, verdict, { timedOut = false, history = nul
     correct,
     timedOut,
     trustAfter: shift.trust,
+    inspectedStations: [...shift.inspected],
     caseObj: c,
   };
 
@@ -1105,6 +1108,7 @@ export function submitDecision(shift, verdict, { timedOut = false, history = nul
 }
 
 export function gradeShift(shift) {
+  if (shift.mode === "retrain") return gradeRetrain(shift);
   if (shift.overtime) {
     if (shift.score >= 15) {
       return {
@@ -1367,7 +1371,9 @@ export function buildShiftShareText(sh, g) {
   const total = sh.mode === "overtime" ? sh.results.length : sh.cases.length;
   const grid = buildShiftGrid(sh);
   const dailyUrl = "https://beautyofhelin.github.io/percolator-watch/?daily=1";
-  const headline = sh.mode === "daily"
+  const headline = sh.mode === "retrain"
+    ? "I retrained on the traps that beat me: " + sh.score + "/" + total + " right on Percolator Watch (" + g.rank + ")"
+    : sh.mode === "daily"
     ? `I caught ${sh.score}/${total} vault deliveries on Percolator Watch (Daily Shift · ${sh.dailyDate || "UTC"} UTC)`
     : sh.mode === "overtime"
       ? `I cleared ${sh.score} vault deliveries in Overtime on Percolator Watch (${g.rank})`
@@ -1377,4 +1383,182 @@ export function buildShiftShareText(sh, g) {
     grid,
     `Can you beat me? No wallet needed → ${dailyUrl}`,
   ].filter(Boolean).join("\n");
+}
+
+
+// ---------------------------------------------------------------------------
+// Mistake review + Retrain drill
+// After a shift, every wrong call becomes a review card (what you checked,
+// which two stations decided it, the rule behind it). The Retrain drill then
+// deals fresh cases of the SAME fault kinds, built from different real vault
+// movements, mixed with real unchanged decoys so "always Suspicious" fails.
+// No dispatcher hints, 2 checks per case, shorter clock.
+// ---------------------------------------------------------------------------
+
+export const STATION_LABELS = {
+  receipt: "Receipt",
+  badge: "Badge",
+  scale: "Scale & Lock",
+  monitor: "Chain Log",
+};
+
+const RETRAIN_LESSONS = {
+  "receipt-math": "Before + change must equal after on the Receipt itself. If the slip's own math is off, it is Suspicious even when everything else looks calm.",
+  "scale-mismatch": "Compare the Receipt's after total with the Scale & Lock reading. The program's records may never claim more than the vault really holds.",
+  "role-mismatch": "A known program can still be on the wrong job. Read the Badge role, then check that the Receipt's action matches that role.",
+  "unlisted-badge": "Only programs on the approved list may move vault funds. An unlisted name on a readable Badge is Suspicious on its own.",
+  "vault-frozen": "A FROZEN USDC account is outside what the Lean proofs cover. Scale & Lock showing FROZEN is always Suspicious.",
+  "seal-broken": "Deployed code must stay locked (no upgrades). An open code lock on Scale & Lock is Suspicious on its own.",
+  "order-break": "The Chain Log must connect: this movement's starting total equals the last one's ending total, and time only moves forward.",
+  "log-gap": "If the Chain Log is offline you cannot confirm the order. Missing evidence is Unknown, not Normal and not Suspicious.",
+  "badge-unreadable": "If the Badge cannot be read you cannot confirm who acted. Missing evidence is Unknown.",
+  real: "This was a real, unchanged Solana movement. When the deciding stations agree and nothing is missing, the right call is Normal.",
+};
+
+export function getRetrainLesson(changeKind) {
+  return RETRAIN_LESSONS[changeKind || "real"] || RETRAIN_LESSONS.real;
+}
+
+/** Turn a finished shift's wrong calls into review entries (pure, testable). */
+export function buildMistakeReview(shift) {
+  if (!shift || !Array.isArray(shift.results)) return [];
+  return shift.results
+    .filter((r) => r && !r.isTutorial && !r.correct)
+    .map((r) => {
+      const c = r.caseObj || {};
+      const decisive = Array.isArray(c.focusStations) ? c.focusStations : [];
+      const checked = Array.isArray(r.inspectedStations) ? r.inspectedStations : [];
+      const missedStations = decisive.filter((s) => !checked.includes(s));
+      return {
+        caseNum: r.caseNum,
+        hour: r.hour,
+        headline: c.headline || "Delivery",
+        isChanged: Boolean(c.isChanged),
+        changeKind: c.changeKind || null,
+        chosen: r.chosen,
+        expected: r.expected,
+        timedOut: Boolean(r.timedOut),
+        checked: checked.map((s) => STATION_LABELS[s] || s),
+        decisive: decisive.map((s) => STATION_LABELS[s] || s),
+        missed: missedStations.map((s) => STATION_LABELS[s] || s),
+        clue: c.clueShort || "",
+        lesson: getRetrainLesson(c.isChanged ? c.changeKind : "real"),
+        proof: getPercolatorProofNote(c),
+        signature: !c.isChanged && c.signature ? c.signature : null,
+      };
+    });
+}
+
+function retrainConfig(caseNum, level) {
+  return {
+    hour: 3,
+    hourLabel: `RETRAIN · Case ${caseNum}`,
+    timeLimitSec: Math.max(18, 30 - level * 3),
+    inspectionBudget: 2,
+    overlapping: true,
+    blackout: level >= 2,
+    isOvertime: true, // no dispatcher hints in Retrain
+  };
+}
+
+/**
+ * Build a Retrain drill from a finished shift's mistakes.
+ * Each missed fault kind gets a fresh case built from a different real movement;
+ * an equal number of real unchanged decoys is mixed in. Size 4-8.
+ * level (0-3) tightens the clock and adds blackout from level 2.
+ */
+export function createRetrainShift(history, prevShift, seed = Date.now(), options = {}) {
+  const review = buildMistakeReview(prevShift);
+  if (review.length === 0) return null;
+  if (!history || !Array.isArray(history.events) || history.events.length === 0) return null;
+  const level = Math.max(0, Math.min(3, Number(options.level) || 0));
+  const rng = makeRng(seed >>> 0);
+  const cached = getHistoryPool(history);
+  const { totalCount, prevByIndex } = cached;
+  const usedIdx = new Set();
+  for (const r of prevShift.results || []) {
+    const c = r && r.caseObj;
+    if (c && Number.isInteger(c.sourceIndex)) usedIdx.add(c.sourceIndex);
+  }
+  const kinds = review.map((m) => (m.isChanged ? m.changeKind : "real"));
+  // Changed fault kinds to drill (each at least once); real misses become extra decoys.
+  const faultKinds = [...new Set(kinds.filter((k) => k && k !== "real"))];
+  const realMisses = kinds.filter((k) => k === "real").length;
+  let changedCount = Math.max(faultKinds.length, 2);
+  let realCount = Math.max(changedCount, realMisses + 1, 2);
+  const total = Math.min(8, Math.max(4, changedCount + realCount));
+  changedCount = Math.min(changedCount, Math.ceil(total / 2) + (faultKinds.length > total / 2 ? 1 : 0));
+  realCount = total - changedCount;
+  const fallbackKinds = ["scale-mismatch", "role-mismatch", "order-break", "log-gap", "badge-unreadable"];
+  const drillKinds = [];
+  for (let i = 0; i < changedCount; i++) {
+    drillKinds.push(faultKinds.length ? faultKinds[i % faultKinds.length] : pick(fallbackKinds, rng));
+  }
+  const basePool = (cached.workPool && cached.workPool.length >= total ? cached.workPool : cached.pool)
+    .filter((e) => !usedIdx.has(e.index));
+  let events = sampleWithoutReplacement(basePool, total, rng, new Set());
+  if (events.length < total) {
+    const selected = new Set(events.map((e) => e.index));
+    const remaining = cached.pool.filter((e) => !selected.has(e.index));
+    remaining.sort((a, b) => Number(usedIdx.has(a.index)) - Number(usedIdx.has(b.index)));
+    events = events.concat(remaining.slice(0, total - events.length));
+  }
+  if (events.length === 0) return null;
+  let slots = shuffle([...drillKinds, ...Array(realCount).fill(null)], rng);
+  // Avoid identical changed kinds back-to-back where possible.
+  for (let k = 1; k < slots.length; k++) {
+    if (slots[k] && slots[k] === slots[k - 1]) {
+      const swap = slots.findIndex((s, j) => j > k && s !== slots[k]);
+      if (swap > 0) { const t = slots[k]; slots[k] = slots[swap]; slots[swap] = t; }
+    }
+  }
+  const cases = slots.map((kind, i) => {
+    const caseNum = i + 1;
+    const ev = events[i % events.length];
+    const prevEv = prevByIndex.get(ev.index) || null;
+    const cfg = retrainConfig(caseNum, level);
+    const c = kind
+      ? buildChangedCase(ev, prevEv, totalCount, caseNum, cfg, kind, rng)
+      : buildRealCase(ev, prevEv, totalCount, caseNum, cfg, rng);
+    if (kind && c.monitorAvailable) c.monitorSeqLabel = 'Training drill #' + caseNum + ' of ' + total;
+    c.retrain = true;
+    return c;
+  });
+  return {
+    seed,
+    mode: "retrain",
+    retrainLevel: level,
+    retrainKinds: [...new Set(kinds)],
+    dailyDate: null,
+    overtime: false,
+    timedMode: options.timedMode !== false,
+    includeTutorial: false,
+    tutorialDone: true,
+    tutorialCase: null,
+    cases,
+    index: 0,
+    trust: 100,
+    score: 0,
+    streak: 0,
+    bestStreak: 0,
+    inspected: new Set(),
+    results: [],
+    missedClues: [],
+    finished: false,
+    won: false,
+    paused: false,
+    startedAtMs: Date.now(),
+  };
+}
+
+export function gradeRetrain(shift) {
+  const total = shift.cases.length;
+  const misses = shift.results.filter((r) => !r.correct).length;
+  if (shift.won && misses === 0) {
+    return { rank: "Retrain Cleared", badge: "S", note: `All ${total} drill cases right. The traps that caught you before did not work twice.` };
+  }
+  if (shift.won) {
+    return { rank: "Retrain Passed", badge: "A", note: `${shift.score}/${total} right. Review the cards below, then run a tighter drill.` };
+  }
+  return { rank: "Retrain Failed", badge: "F", note: `Trust ran out at ${shift.score}/${shift.results.length}. Read the review cards and try this level again.` };
 }
