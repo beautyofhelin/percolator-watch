@@ -793,6 +793,7 @@ function renderActiveCase() {
 
   $("guard-summary").hidden = true;
   $("guard-active").hidden = false;
+  ensureRoom();
   $("case-feedback").hidden = true;
   $("play-controls-dock").hidden = false;
   setTutorialVisible(Boolean(c.isTutorial));
@@ -2192,6 +2193,13 @@ function markStartButtonsReady() {
   }
 }
 
+function ensureRoom() {
+  if (state.room) return state.room;
+  state.room = new VaultRoomStage($("room-canvas"), handleSelectStation);
+  state.room.start();
+  return state.room;
+}
+
 async function boot() {
   updateElapsed();
   setInterval(updateElapsed, 1000);
@@ -2209,8 +2217,7 @@ async function boot() {
     initHero3D();
   }
 
-  state.room = new VaultRoomStage($("room-canvas"), handleSelectStation);
-  state.room.start();
+  // The play room is built on the first shift, not at page load: it stays hidden until then.
 
   initAlarmFixtures();
   bindEvents();
