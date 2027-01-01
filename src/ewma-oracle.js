@@ -5,7 +5,8 @@
 //   Percolator/Oracle/Impl/EwmaInitPlan.lean (initPlan)
 //   Percolator/Core/Impl/Funding.lean (top, speed, sizeOf, signed, left, premiumAt)
 
-import { quoteOfPyth, parseDecimalPrice, formatE6 } from "./quote-of.js";
+import { quoteOfPyth, parseDecimalPrice, formatE6, FIXED_LEAN_COMMIT } from "./quote-of.js";
+export { FIXED_LEAN_COMMIT };
 
 export const LEAN_COMMIT = "dcb141e039f59856d5ee39aa7a12546f18e4e0a9";
 export const LEAN_BASE = `https://github.com/aeyakovenko/percolator-lean/blob/${LEAN_COMMIT}`;
@@ -38,6 +39,47 @@ export const ERRORS = Object.freeze({
 export function leanUrl(file, lineStart, lineEnd) {
   const hash = lineEnd ? `#L${lineStart}-L${lineEnd}` : `#L${lineStart}`;
   return `${LEAN_BASE}/${file}${hash}`;
+}
+
+/** Translate a citation at dcb141e0 to the same code at 2305864f. */
+export function fixedCitation(url, cite) {
+  const prefix = `${LEAN_BASE}/`;
+  if (!url || !url.startsWith(prefix)) return { url, cite };
+  const [file, frag = ""] = url.slice(prefix.length).split("#");
+  const m = /^L(\d+)(?:-L(\d+))?$/.exec(frag);
+  if (!m) return { url, cite };
+  let s = Number(m[1]);
+  let e = m[2] ? Number(m[2]) : s;
+  if (file === "Percolator/Oracle/Impl/Ewma.lean") {
+    if (s === 240 && e === 246) { s = 243; e = 250; }
+    else if (s === 1 && e === 246) { e = 250; }
+    else {
+      const shift = (n) => n + (n >= 237 ? 3 : n >= 137 ? 2 : 0);
+      s = shift(s); e = shift(e);
+    }
+  } else if (file === "Percolator/Oracles/Audit/EwmaCrank.lean") {
+    const shift = (n) => n + (n >= 174 ? 5 : n >= 61 ? 4 : n >= 13 ? 2 : 0);
+    s = shift(s); e = shift(e);
+  }
+  const end = m[2] ? `-L${e}` : "";
+  return {
+    url: `https://github.com/aeyakovenko/percolator-lean/blob/${FIXED_LEAN_COMMIT}/${file}#L${s}${end}`,
+    cite: cite ? cite.replace(/:\d+(?:-\d+)?$/, m[2] ? `:${s}-${e}` : `:${s}`) : cite,
+  };
+}
+
+function citeFixed(value, seen = new Map()) {
+  if (!value || typeof value !== "object") return value;
+  if (seen.has(value)) return seen.get(value);
+  const out = Array.isArray(value) ? [] : {};
+  seen.set(value, out);
+  for (const [k, v] of Object.entries(value)) out[k] = citeFixed(v, seen);
+  if (typeof value.url === "string") {
+    const moved = fixedCitation(value.url, value.cite);
+    out.url = moved.url;
+    if (value.cite !== undefined) out.cite = moved.cite;
+  }
+  return out;
 }
 
 const minBig = (a, b) => (a < b ? a : b);
@@ -302,6 +344,12 @@ export function clampToBand(mark, cand, lastLive, d, up) {
  * with optional quoteOf pre-check for raw decimal / Pyth prices (lines 240-246).
  */
 export function crankPlan(input) {
+  const result = crankPlanAtVersion(input);
+  return input.version === "after" ? citeFixed(result) : result;
+}
+
+function crankPlanAtVersion(input) {
+  const after = input.version === "after";
   const cfg = {
     lastLive: BigInt(input.cfg.lastLive),
     liveSlot: BigInt(input.cfg.liveSlot),
@@ -338,7 +386,7 @@ export function crankPlan(input) {
         p = p / 10n ** BigInt(-18 - e);
         e = -18;
       }
-      const q = quoteOfPyth(p, e, feed.fresh);
+      const q = quoteOfPyth(p, e, feed.fresh, after ? "after" : "before");
       quoteCheck = { ...q, rawText: feed.rawText };
       if (q.status === "refused") {
         const err = q.error === "OErr.badFeedFormat" ? ERRORS.BAD_FEED_FORMAT : ERRORS.INVALID_PARAMS;
@@ -350,7 +398,9 @@ export function crankPlan(input) {
           reasonCode: q.scaled === 0n && feed.fresh ? "QUOTE_FLOOR_ZERO" : "QUOTE_REJECTED",
           reason:
             q.scaled === 0n && feed.fresh
-              ? `quoteOf floored ${feed.rawText} to 0 in E6 and rejected the fresh feed (issue #519).`
+              ? (!after && q.seen.fits && q.error === "PErr.invalidParams"
+                  ? `Before the fix (dcb141e0): quoteOf floored ${feed.rawText} to 0 in E6 and rejected the fresh feed (issue #519, fixed in 2305864f).`
+                  : `quoteOf rejected the feed (${q.error}).`)
               : `quoteOf rejected the feed (${q.error}).`,
           cite: "Ewma.lean:240-246",
           url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 240, 246),
@@ -410,7 +460,10 @@ export function crankPlan(input) {
   const stepBps = halfStep ? m.maxMove >> 1n : m.maxMove;
   const allowed = mulDiv(m.mark, stepBps, BPS_DEN);
   const confLimit = mulDiv(feed.price, cfg.maxConf, BPS_DEN);
-  const confOk = feed.conf <= confLimit;
+  const confLimitOk = feed.conf <= confLimit;
+  // 2305864f: also good when price plus confidence is at most $0.01, whatever maxConf says.
+  const cheap = after && feed.price <= BPS_DEN && feed.conf <= BPS_DEN - feed.price;
+  const confOk = confLimitOk || cheap;
   const usable = feed.fresh && feed.price > 0n && confOk;
   const target = feed.price < BPS_DEN ? BPS_DEN : feed.price;
 
@@ -432,7 +485,7 @@ export function crankPlan(input) {
       url: leanUrl("Percolator/Oracles/Audit/EwmaCrank.lean", 292, 294),
       trace: {
         cfg, m, slot, feed, quoteCheck,
-        halfStep, stepBps, allowed, confLimit, confOk, usable, target, d, bandLo, bandHi,
+        halfStep, stepBps, allowed, confLimit, confLimitOk, cheap, confOk, usable, target, d, bandLo, bandHi,
       },
     };
   }
@@ -491,7 +544,7 @@ export function crankPlan(input) {
       url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 165, 167),
       trace: {
         cfg, m, slot, feed, quoteCheck,
-        halfStep, stepBps, allowed, confLimit, confOk, usable, target,
+        halfStep, stepBps, allowed, confLimit, confLimitOk, cheap, confOk, usable, target,
         up, mag, prem, since, dt, perHorizon, a, raw, nudge, cand, d, bandLo, bandHi, drift, driftAge, withinMaxDrift,
       },
     };
@@ -518,6 +571,9 @@ export function crankPlan(input) {
           ? "Usable feed on consecutive slot (slot == lastSlot + 1): step limited to half maxMove."
           : "Usable feed: mark steps toward feed price within maxMove."
     : "Feed unusable: mark drifts with decaying market premium inside [lastLive - band, lastLive + band].";
+  const shownReason = after && quoteCheck?.seen.tiny
+    ? `After the fix (2305864f): quoteOf reads the tiny price as $0.000001. ${reason}`
+    : reason;
 
   return {
     ok: true,
@@ -525,12 +581,12 @@ export function crankPlan(input) {
     error: null,
     mode,
     reasonCode: mode.toUpperCase(),
-    reason,
+    reason: shownReason,
     cite: usable ? "Ewma.lean:168-174" : "Ewma.lean:144-174",
     url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", usable ? 168 : 144, 174),
     trace: {
       cfg, m, slot, feed, quoteCheck,
-      halfStep, stepBps, allowed, confLimit, confOk, usable, target,
+      halfStep, stepBps, allowed, confLimit, confLimitOk, cheap, confOk, usable, target,
       up, mag, prem, since, dt, perHorizon, a, raw, nudge, cand, d, bandLo, bandHi, drift, driftAge, withinMaxDrift,
       next, near,
     },
@@ -620,17 +676,20 @@ export const PRESETS = [
   },
   {
     id: "below-floor-519",
-    title: "Below $0.000001 Floor (#519)",
-    tag: "Issue #519",
+    title: "Below $0.000001 Floor (#519): before the fix (dcb141e0)",
+    titleAfter: "Below $0.000001 Floor (#519): after the fix (2305864f)",
+    tag: "#519 fixed",
     summary:
-      "Compare #497 with issue #519: a fresh Pyth price under $0.000001 floors to 0 in quoteOf and fails with PErr.invalidParams (103) before crankPlan even runs.",
+      "Before the fix (dcb141e0): a fresh Pyth price under $0.000001 floored to 0 in quoteOf and failed with PErr.invalidParams (103) before crankPlan even ran. Reported by beautyofhelin in #519, fixed by the maintainer in 2305864f (PR #527).",
+    summaryAfter:
+      "After the fix (2305864f): a fresh Pyth price under $0.000001 is read as $0.000001 by quoteOf, and crankPlan counts a good feed as $0.01. The mark steps down toward $0.01. Once the market is at $0.01, the #497 wind-down rule still applies. Reported by beautyofhelin in #519, fixed by the maintainer in PR #527.",
     params: { ...DEFAULT_PARAMS },
     initial: { slot: 4000, markUsd: 0.0105, empty: false, premBps: 0, premSlot: 4000 },
     events: [
       { dt: 2, fresh: true, priceUsd: 0.0105, confBps: 10, note: "Normal market at $0.0105." },
-      { dt: 2, fresh: true, rawText: "0.00000065", priceUsd: 0.00000065, confBps: 10, note: "Fresh price $0.00000065 -> quoteOf floors to 0 -> PErr.invalidParams!" },
-      { dt: 2, fresh: true, rawText: "0.00000012", priceUsd: 0.00000012, confBps: 10, note: "Fresh price $0.00000012 -> rejected before crankPlan; mark stays frozen." },
-      { dt: 2, fresh: true, rawText: "0.000001", priceUsd: 0.000001, confBps: 10, note: "At exact $0.000001 (1 E6), quoteOf accepts it -> crankPlan clamps to $0.01." },
+      { dt: 2, fresh: true, rawText: "0.00000065", priceUsd: 0.00000065, confBps: 10, note: "Before the fix (dcb141e0): fresh price $0.00000065 -> quoteOf floors to 0 -> PErr.invalidParams.", noteAfter: "After the fix (2305864f): $0.00000065 sets tiny, so quoteOf reads $0.000001 and crankPlan targets $0.01." },
+      { dt: 2, fresh: true, rawText: "0.00000012", priceUsd: 0.00000012, confBps: 10, note: "Before the fix (dcb141e0): fresh price $0.00000012 -> rejected before crankPlan; mark stays unchanged.", noteAfter: "After the fix (2305864f): $0.00000012 is also read as $0.000001 and passed to crankPlan." },
+      { dt: 2, fresh: true, rawText: "0.000001", priceUsd: 0.000001, confBps: 10, note: "At exact $0.000001 (1 E6), quoteOf accepts it -> crankPlan clamps to $0.01.", noteAfter: "At exact $0.000001 (1 E6), quoteOf accepts the price and passes it to crankPlan." },
       { dt: 2, fresh: true, priceUsd: 0.0102, confBps: 10, note: "Above $0.01: normal cranks continue." },
     ],
   },
@@ -657,6 +716,7 @@ export const PRESETS = [
  * Run a full scenario with optional parameter overrides and extra user-appended cranks.
  */
 export function runScenario(preset, paramOverrides = {}, extraEvents = [], opts = {}) {
+  const after = opts.version === "after";
   const params = { ...preset.params, ...paramOverrides };
   const initMark = usdToE6(preset.initial.markUsd);
   const initCheck = initPlan(
@@ -734,6 +794,7 @@ export function runScenario(preset, paramOverrides = {}, extraEvents = [], opts 
     const isEmpty = ev.empty != null ? Boolean(ev.empty) : Boolean(emptyOverride);
 
     const res = crankPlan({
+      ...(after ? { version: "after" } : {}),
       cfg: {
         lastLive,
         liveSlot,
@@ -791,7 +852,7 @@ export function runScenario(preset, paramOverrides = {}, extraEvents = [], opts 
       premBps: premToBps(curPrem),
       mode: res.mode,
       ok: res.ok,
-      note: ev.note || res.reason,
+      note: (after && ev.noteAfter) || ev.note || res.reason,
       result: res,
       isCustom: Boolean(ev.isCustom),
     });
@@ -799,8 +860,9 @@ export function runScenario(preset, paramOverrides = {}, extraEvents = [], opts 
 
   return {
     presetId: preset.id,
+    version: after ? "after" : "before",
     params,
-    initCheck,
+    initCheck: after ? citeFixed(initCheck) : initCheck,
     steps,
     summary: {
       totalCranks: allEvents.length,
@@ -922,6 +984,7 @@ export function verifyLeanInvariants(run) {
   ];
 
   const passedCount = items.filter((it) => it.ok).length;
+  if (run.version === "after") items.splice(0, items.length, ...citeFixed(items));
   return {
     allPassed: passedCount === items.length,
     passedCount,

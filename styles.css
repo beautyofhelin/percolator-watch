@@ -5585,3 +5585,21 @@ html { scrollbar-gutter: auto; }
   }
   .topbar .nav a { flex: 0 0 auto; white-space: nowrap; }
 }
+
+/* Oracle versions before and after the #519 fix */
+.bf-before-after { display: flex; flex-direction: column; gap: 4px; }
+.bf-verdict[data-bf-before], .bf-verdict[data-bf-after] { display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.bf-verdict-label { font-weight: 700; color: var(--text); }
+.bf-steps li { overflow-wrap: anywhere; }
+.el-version {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  padding: 10px 14px; margin-bottom: 14px; border: 1px solid var(--line);
+  border-radius: 10px; background: rgba(9, 16, 20, 0.78);
+}
+.el-version-label { font-size: 0.85rem; font-weight: 700; }
+.el-version-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.el-version-buttons .el-preset-btn { min-height: 40px; justify-content: center; padding: 8px 12px; font-size: 0.85rem; font-weight: 600; }
+.el-version-note { flex: 1 1 100%; margin: 0; color: var(--muted, #9fb3ad); font-size: 0.85rem; line-height: 1.45; }
+@media (max-width: 540px) {
+  .el-version-buttons { display: grid; grid-template-columns: 1fr; width: 100%; }
+}

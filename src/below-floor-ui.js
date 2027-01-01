@@ -3,6 +3,8 @@
 
 import {
   LEAN_COMMIT,
+  FIXED_LEAN_COMMIT,
+  FIX_PR_URL,
   oracleViewOfText,
   formatE6,
   toPlainDecimal,
@@ -179,7 +181,7 @@ function renderScale(tokens, summary) {
   parts.push(`<text x="${(floorX - 6).toFixed(1)}" y="12" class="bf-below-label" text-anchor="end">${summary.below} tokens below</text>`);
   parts.push(`<text x="${(floorX + 6).toFixed(1)}" y="12" class="bf-floor-label">floor $0.000001</text>`);
   parts.push("</svg>");
-  parts.push(`<p class="bf-muted bf-scale-note">Bars count tokens in each 10× price band. Each dot below is one sampled token. The shaded side is under $0.000001.</p>`);
+  parts.push(`<p class="bf-muted bf-scale-note">Bars count tokens in each 10× price band. Each dot below is one sampled token. The shaded side is under $0.000001: these are the prices that were affected before the fix.</p>`);
   return parts.join("");
 }
 
@@ -201,11 +203,24 @@ function pairUrl(t) {
   return `https://www.geckoterminal.com/solana/pools/${encodeURIComponent(t.pool)}`;
 }
 
+function feedStatus(price, mobile = false) {
+  const before = oracleViewOfText(price, true);
+  const after = oracleViewOfText(price, true, "after");
+  const describe = (view, current) => {
+    if (!view.ok || view.status === "refused") {
+      return `<span class="bf-refused">refused</span> <span class="mono bf-err">${esc(view.error || "")}</span>`;
+    }
+    if (current && view.scaled < 10000n) {
+      return '<span class="bf-ok">accepted, crank target $0.01</span>';
+    }
+    return `<span class="bf-ok">read as ${esc(formatE6(view.scaled ?? 0n))}</span>`;
+  };
+  return `<span class="bf-before-after"><span>${mobile ? "Fresh Pyth feed, before" : "Before"} fix: ${describe(before, false)}</span><span>After fix: ${describe(after, true)}</span></span>`;
+}
+
 function renderCards(list) {
   return list
     .map((t) => {
-      const view = oracleViewOfText(t.price, true);
-      const refused = view.ok && view.status === "refused";
       return `<li class="bf-card-row">
         <div class="bf-card-top"><span class="bf-sym">${esc(t.symbol || "?")}</span><span class="mono bf-price" title="${esc(t.price)}">$${esc(shortPrice(t.price))}</span></div>
         <div class="bf-card-name">${esc(t.name || "")}</div>
@@ -215,7 +230,7 @@ function renderCards(list) {
           <div><dt>Traders 24h</dt><dd class="mono">${esc(t.traders24h)}</dd></div>
           <div><dt>DexScreener</dt><dd>${crossBadge(t)}</dd></div>
         </dl>
-        <div class="bf-card-bottom"><span>${refused ? `<span class="bf-refused">Fresh Pyth feed: refused</span> <span class="mono bf-err">${esc(view.error)}</span>` : `<span class="bf-ok">read as ${esc(formatE6(view.scaled ?? 0n))}</span>`}</span><a class="bf-pair" href="${esc(pairUrl(t))}" target="_blank" rel="noopener">Pair page ↗</a></div>
+        <div class="bf-card-bottom"><span>${feedStatus(t.price, true)}</span><a class="bf-pair" href="${esc(pairUrl(t))}" target="_blank" rel="noopener">Pair page ↗</a></div>
       </li>`;
     })
     .join("");
@@ -224,8 +239,6 @@ function renderCards(list) {
 function renderRows(list) {
   return list
     .map((t, i) => {
-      const view = oracleViewOfText(t.price, true);
-      const refused = view.ok && view.status === "refused";
       return `<tr>
         <td class="bf-rank mono">${i + 1}</td>
         <td class="bf-token"><span class="bf-sym">${esc(t.symbol || "?")}</span><span class="bf-name">${esc(t.name || "")}</span></td>
@@ -234,7 +247,7 @@ function renderRows(list) {
         <td class="mono bf-liq">${esc(formatUsd(t.liquidityUsd))}${t.lowLiquidity ? ' <span class="bf-tag">low</span>' : ""}</td>
         <td class="mono">${esc(t.traders24h)}</td>
         <td class="bf-cross">${crossBadge(t)}</td>
-        <td class="bf-oracle">${refused ? `<span class="bf-refused">refused</span> <span class="mono bf-err">${esc(view.error)}</span>` : `<span class="bf-ok">read as ${esc(formatE6(view.scaled ?? 0n))}</span>`}</td>
+        <td class="bf-oracle">${feedStatus(t.price)}</td>
         <td><a class="bf-pair" href="${esc(pairUrl(t))}" target="_blank" rel="noopener">Pair ↗</a></td>
       </tr>`;
     })
@@ -247,6 +260,10 @@ function renderSourceRows(data) {
       (s) => `<tr><td>${esc(s.label)}</td><td class="mono">${esc(s.sampled)}</td><td class="mono">${esc(s.below)}</td><td class="mono">${esc(formatShare(s.below, s.sampled))}</td></tr>`
     )
     .join("");
+}
+
+function fixedLink(file, line) {
+  return `<a class="mono" href="https://github.com/aeyakovenko/percolator-lean/blob/${FIXED_LEAN_COMMIT}/${file}#L${line}" target="_blank" rel="noopener">${file.split("/").pop()}:${line}</a>`;
 }
 
 function leanLink(file, line) {
@@ -262,7 +279,7 @@ export function renderStage(data) {
     <div class="bf-hero-main">
       <p class="bf-hero-kicker">Snapshot · ${esc(formatTime(data.fetchedAt))}</p>
       <p class="bf-hero-number"><span class="bf-big mono" data-bf="below">${s.below}</span><span class="bf-of">of <span class="mono" data-bf="sampled">${s.sampled}</span></span></p>
-      <p class="bf-hero-text">actively traded Solana tokens in this sample trade <strong>below $0.000001</strong>. A fresh Pyth price in that range is floored to 0 when it is scaled to E6, and <code class="mono">quoteOf</code> then refuses it.</p>
+      <p class="bf-hero-text">actively traded Solana tokens in this sample trade <strong>below $0.000001</strong>. These are the prices that were affected before the fix: at <span class="mono">dcb141e0</span>, <code class="mono">quoteOf</code> refused a fresh Pyth price in that range. After the fix in <span class="mono">2305864f</span>, a good feed for such a price counts as $0.01.</p>
       <div class="bf-share" role="img" aria-label="${esc(formatShare(s.below, s.sampled))} of sampled tokens are below the floor">
         <div class="bf-share-fill" style="width:${Math.max(1.5, (100 * s.below) / Math.max(1, s.sampled)).toFixed(2)}%"></div>
       </div>
@@ -278,9 +295,12 @@ export function renderStage(data) {
   </div>
 
   <div class="bf-card bf-issue">
-    <h3>What the open issue says</h3>
-    <p><a href="${ISSUE_URL}" target="_blank" rel="noopener">Issue #519</a> is open on <span class="mono">percolator-lean</span>. It reports that <code class="mono">EwmaOracle.quoteOf</code> (${leanLink("Percolator/Oracle/Impl/Ewma.lean", 240)}, lines 240-246) accepts a fresh price only when <code class="mono">s.price &gt; 0 &amp;&amp; s.price &lt;= MAX_PRICE</code>. The Pyth reader <code class="mono">seePyth</code> (${leanLink("Percolator/Oracle/Impl/Feed.lean", 77)}) scales the price to E6 and rounds down, so a valid price under $0.000001 becomes 0. The check then fails with <code class="mono">PErr.invalidParams</code>. The issue uses <code class="mono">price = 50, expo = -8</code> ($0.00000050) as its example.</p>
-    <p class="bf-muted">Prices here are DEX prices from GeckoTerminal, not Pyth prices. The calculator shows what <code class="mono">quoteOf</code> would do if a fresh Pyth feed reported the same price. It does not say that any token listed here has a Pyth feed or a Percolator market.</p>
+    <h3>Issue #519: fixed</h3>
+    <p>Reported by beautyofhelin in <a href="${ISSUE_URL}" target="_blank" rel="noopener">issue #519</a>, fixed by the maintainer in <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/commit/${FIXED_LEAN_COMMIT}" target="_blank" rel="noopener">2305864f</a> (<a href="${FIX_PR_URL}" target="_blank" rel="noopener">PR #527</a>). The issue was closed on 1 January 2027.</p>
+    <p><b>Before the fix (dcb141e0):</b> <code class="mono">EwmaOracle.quoteOf</code> (${leanLink("Percolator/Oracle/Impl/Ewma.lean", 240)}, lines 240-246) accepted a fresh price only when <code class="mono">s.price &gt; 0 &amp;&amp; s.price &lt;= MAX_PRICE</code>. The Pyth reader <code class="mono">seePyth</code> (${leanLink("Percolator/Oracle/Impl/Feed.lean", 77)}) scaled the price to E6 and rounded down, so a valid price under $0.000001 became 0 and the check failed with <code class="mono">PErr.invalidParams</code>. The issue uses <code class="mono">price = 50, expo = -8</code> ($0.00000050) as its example.</p>
+    <p><b>After the fix (2305864f):</b> the Pyth, Chainlink and Switchboard readers set <code class="mono">tiny</code> (${fixedLink("Percolator/Oracle/Impl/Feed.lean", 80)}) when a price fits and is above 0 but under $0.000001. <code class="mono">quoteOf</code> (${fixedLink("Percolator/Oracle/Impl/Ewma.lean", 243)}, lines 243-250) reads that price as $0.000001, and the crank uses $0.01 as its target for every good feed under $0.01.</p>
+    <p>A fresh, positive feed is good if its confidence is within <code class="mono">maxConf</code>, or if the price plus its confidence, as read by the oracle (${fixedLink("Percolator/Oracle/Impl/Ewma.lean", 137)}), is at most $0.01. A fresh price of 0, a broken account and a fresh price above $1,000,000 are still refused. Other crank rules still apply: a market cannot start with a first price under $0.01, and once the market is at $0.01 the #497 wind-down rule can still refuse a crank.</p>
+    <p class="bf-muted">Prices here are DEX prices from GeckoTerminal, not Pyth prices. The calculator compares what <code class="mono">quoteOf</code> would do before and after the fix if a Pyth feed reported the same price. It does not say that any token listed here has a Pyth feed or a Percolator market.</p>
   </div>
 
   <div class="bf-card">
@@ -311,7 +331,7 @@ export function renderStage(data) {
 
   <div class="bf-card bf-calc" id="bf-calc">
     <h3>What the oracle would see</h3>
-    <p class="bf-muted">Paste a USD price, or a Solana token mint to look up its current price. The result follows the same steps as <code class="mono">seePyth</code> and <code class="mono">quoteOf</code> at commit <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/tree/${LEAN_COMMIT}" target="_blank" rel="noopener">dcb141e0</a>.</p>
+    <p class="bf-muted">Paste a USD price, or a Solana token mint to look up its current price. The result follows the same steps as <code class="mono">seePyth</code> and <code class="mono">quoteOf</code> before the fix, at commit <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/tree/${LEAN_COMMIT}" target="_blank" rel="noopener">dcb141e0</a>, and after the fix, at commit <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/tree/${FIXED_LEAN_COMMIT}" target="_blank" rel="noopener">2305864f</a>.</p>
     <form class="bf-form" id="bf-form" novalidate>
       <label class="bf-input-label" for="bf-input">Price in USD or token mint</label>
       <div class="bf-input-row">
@@ -345,7 +365,7 @@ export function renderStage(data) {
   </details>`;
 }
 
-function resultHtml(view, source) {
+function resultHtml(view, source, after = null) {
   if (!view.ok) {
     const msg = {
       empty: "Enter a price or a mint address.",
@@ -365,6 +385,9 @@ function resultHtml(view, source) {
     steps.push(`<li><span>seePyth: scaled to E6, rounded down</span><b class="mono">${esc(scaled.toString())} (${esc(formatE6(scaled))})</b></li>`);
   }
   steps.push(`<li><span>Feed treated as</span><b>${view.fresh ? "fresh" : "not fresh"}</b></li>`);
+  if (after?.ok && view.seen.formed) {
+    steps.push(`<li><span>seePyth after fix: tiny?</span><b class="mono">${after.seen.tiny ? "yes" : "no"}</b></li>`);
+  }
   let verdict;
   let cls;
   if (view.status === "refused") {
@@ -382,10 +405,36 @@ function resultHtml(view, source) {
       ? `Accepted: <code class="mono">quoteOf</code> reads <b class="mono">${esc(scaled.toString())}</b> in E6, which is ${esc(formatE6(scaled))}.`
       : `Not refused by this check, because the price is not fresh. <code class="mono">quoteOf</code> only checks the price when the feed is fresh.`;
   }
+  let afterClass = "";
+  let afterText = "";
   const floorNote = view.belowFloor
     ? `<p class="bf-floor-note">This price is below $0.000001.</p>`
     : "";
-  return `${source ? `<p class="bf-source">${source}</p>` : ""}${floorNote}<ol class="bf-steps">${steps.join("")}</ol><p class="bf-verdict ${cls}">${verdict}</p>`;
+  if (after?.ok) {
+    let text;
+    let afterCls = "is-ok";
+    if (after.status === "refused") {
+      afterCls = "is-refused";
+      if (after.error === "OErr.badFeedFormat") {
+        text = view.belowFloor
+          ? `Still refused with <code class="mono">OErr.badFeedFormat</code>: this positive price is below the smallest positive Pyth price ($0.000000000000000001), so the calculator converts it to a Pyth price of 0.`
+          : `Still refused with <code class="mono">OErr.badFeedFormat</code>: the reader does not count this as a formed Pyth price.`;
+      } else {
+        text = `Still refused with <code class="mono">PErr.invalidParams</code>: the fresh price is above <code class="mono">MAX_PRICE</code> ($1,000,000) or cannot be scaled.`;
+      }
+    } else if (!after.fresh) {
+      text = `<code class="mono">quoteOf</code> returns <b class="mono">${esc(after.scaled.toString())}</b> in E6 without refusing it, but the feed is not fresh, so the crank does not use it as a good feed.`;
+    } else if (after.scaled < 10000n) {
+      text = `Accepted: <code class="mono">quoteOf</code> reads <b class="mono">${esc(after.scaled.toString())}</b> in E6, which is ${esc(formatE6(after.scaled))}. If the feed also passes the confidence check, the crank targets $0.01.`;
+    } else {
+      text = `Accepted: <code class="mono">quoteOf</code> reads <b class="mono">${esc(after.scaled.toString())}</b> in E6, which is ${esc(formatE6(after.scaled))}.`;
+    }
+    verdict = `<span class="bf-verdict-label">Before the fix (dcb141e0)</span><span>${verdict}</span>`;
+    afterClass = afterCls;
+    afterText = text;
+  }
+  const afterHtml = after?.ok ? `<p class="bf-verdict ${afterClass}" data-bf-after><span class="bf-verdict-label">After the fix (2305864f)</span><span>${afterText}</span></p>` : "";
+  return `${source ? `<p class="bf-source">${source}</p>` : ""}${floorNote}<ol class="bf-steps">${steps.join("")}</ol><p class="bf-verdict ${cls}" data-bf-before>${verdict}</p>${afterHtml}`;
 }
 
 async function lookupMint(mint) {
@@ -436,7 +485,7 @@ function wire(stage, data) {
         const label = safeLabel(info.symbol, raw);
         const nm = info.name && safeLabel(info.name, raw) === info.name ? ` (${esc(info.name)})` : "";
         const src = `GeckoTerminal price for <b>${esc(label || "token")}</b>${nm}, looked up just now.`;
-        result.innerHTML = resultHtml(view, src);
+        result.innerHTML = resultHtml(view, src, oracleViewOfText(String(info.price), fresh.checked, "after"));
       } catch (err) {
         if (lastMint !== raw) return;
         result.innerHTML = `<p class="bf-result-msg is-warn">The price lookup failed. Try again, or paste a USD price.</p>`;
@@ -444,7 +493,7 @@ function wire(stage, data) {
       return;
     }
     lastMint = null;
-    result.innerHTML = resultHtml(oracleViewOfText(raw, fresh.checked));
+    result.innerHTML = resultHtml(oracleViewOfText(raw, fresh.checked), null, oracleViewOfText(raw, fresh.checked, "after"));
   };
 
   form?.addEventListener("submit", (e) => {

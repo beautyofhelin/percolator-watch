@@ -6,6 +6,9 @@
 //   lean-svm LeanSVM/Verify/DslArithU128.lean (scaleE6SpecNat: floor(n * 10^(expo + 6)))
 
 export const LEAN_COMMIT = "dcb141e039f59856d5ee39aa7a12546f18e4e0a9";
+// Fix for #519 (PR #527): Ewma.lean lines 243-250 and Feed.lean lines 55-80 at 2305864f.
+export const FIXED_LEAN_COMMIT = "2305864f4b006f2e0dd9ae018d363dc49bcdc5ed";
+export const FIX_PR_URL = "https://github.com/aeyakovenko/percolator-lean/pull/527";
 export const MAX_PRICE = 1_000_000_000_000n; // $1,000,000 at E6
 export const U64_MAX = (1n << 64n) - 1n;
 export const FLOOR_E6 = 1n; // 1 unit of E6 = $0.000001
@@ -44,12 +47,15 @@ export function seePythPrice(price, expo) {
  * Returns { status, error, scaled }.
  *   status: "refused" | "accepted"
  */
-export function quoteOfPyth(price, expo, fresh = true) {
-  const seen = seePythPrice(price, expo);
+export function quoteOfPyth(price, expo, fresh = true, version = "before") {
+  const base = seePythPrice(price, expo);
+  const after = version === "after";
+  const tiny = Boolean(after && base.fits && base.scaled === 0n);
+  const seen = after ? { ...base, tiny } : base;
   if (!seen.formed) {
     return { status: "refused", error: "OErr.badFeedFormat", scaled: seen.scaled, seen };
   }
-  const p = seen.scaled;
+  const p = tiny ? 1n : seen.scaled;
   if (!(!fresh || (p > 0n && p <= MAX_PRICE))) {
     return { status: "refused", error: "PErr.invalidParams", scaled: p, seen };
   }
@@ -89,7 +95,7 @@ export function parseDecimalPrice(input) {
  * Normalizes the exponent into the range Pyth allows when that is possible without
  * changing the value (trailing zeros are already removed).
  */
-export function oracleViewOfText(input, fresh = true) {
+export function oracleViewOfText(input, fresh = true, version = "before") {
   const parsed = parseDecimalPrice(input);
   if (!parsed.ok) return { ok: false, reason: parsed.reason };
   if (parsed.negative) return { ok: false, reason: "negative" };
@@ -111,7 +117,7 @@ export function oracleViewOfText(input, fresh = true) {
     price *= 10n;
     expo -= 1;
   }
-  const result = quoteOfPyth(price, expo, fresh);
+  const result = quoteOfPyth(price, expo, fresh, version);
   return { ok: true, price, expo, fresh, ...result, belowFloor: !parsed.zero && compareTextToFloor(parsed) < 0 };
 }
 

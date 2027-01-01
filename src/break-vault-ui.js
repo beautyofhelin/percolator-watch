@@ -18,7 +18,7 @@ const SHORT = {
   c8: "Small pot auction",
   c9: "Unlock after vote",
   c10: "Wild price crank",
-  c11: "Mark stuck above $0.01",
+  c11: "Mark stuck before #519 fix",
   c12: "Loan vs veto",
 };
 const GROUP_LABEL = { time: "clock", vault: "vault", acct: "accounts", wallet: "wallets", prop: "proposals" };
@@ -238,7 +238,7 @@ export function initBreakVault() {
     const c = challenge();
     $("bv-load").hidden = true;
     $("bv-hint").hidden = false;
-    const tag = c.reported ? '<span class="bv-tag bv-tag-reported">reported, open: issue #' + c.reported + "</span>" : "";
+    const tag = c.reported ? '<span class="bv-tag bv-tag-reported">' + esc(ISSUES[c.reported].state) + ": issue #" + c.reported + "</span>" : "";
     el.innerHTML =
       '<p class="bv-kicker mono">CHALLENGE ' + c.n + " / " + CHALLENGES.length + " · " + esc(sc.name.toUpperCase()) + " " + tag + "</p>" +
       "<h3>" + esc(c.title) + "</h3><p>" + esc(c.brief) + "</p>" +
@@ -517,9 +517,9 @@ export function initBreakVault() {
       const iss = ISSUES[c.reported];
       el.className = "bv-verdict is-reported";
       el.innerHTML =
-        '<div class="bv-verdict-card"><p class="bv-kicker mono">REPRODUCED · REPORTED, OPEN: ISSUE #' + iss.n + "</p>" +
+        '<div class="bv-verdict-card"><p class="bv-kicker mono">REPRODUCED · ' + esc(iss.state.toUpperCase()) + ': ISSUE #' + iss.n + "</p>" +
         "<h3>" + esc(c.reported === 519 ? "The crank was refused, and the mark stayed at $0.05." : st.run.outcome.headline) + "</h3>" +
-        "<p>This run follows the steps described in a public issue that is still open: <a href=\"" + iss.url + "\" target=\"_blank\" rel=\"noopener\">#" + iss.n + " " + esc(iss.title) + "</a>. The model reproduces it from the Lean source.</p>" +
+        "<p>" + (iss.fixedIn ? "This run follows the steps described in a historical issue, which the maintainer fixed: <a href=\"" : "This run follows the steps described in a public issue that is still open: <a href=\"") + iss.url + "\" target=\"_blank\" rel=\"noopener\">#" + iss.n + " " + esc(iss.title) + "</a>. The model reproduces it from the Lean source at " + LEAN_SHORT + "." + (iss.fixedIn ? " See the fix in <a href=\"" + iss.fixUrl + "\" target=\"_blank\" rel=\"noopener\">PR #527</a>." : "") + "</p>" +
         (guards.length ? '<p class="bv-guards">Checks involved: ' + citeLinks(guards) + "</p>" : "") +
         (c.reported === 519 ? '<p class="bv-guards">What the audit page says: <a class="bv-cite mono" href="' + cite("pennyNote").url + '" target="_blank" rel="noopener">' + cite("pennyNote").label + "</a></p>" : "") +
         '<p class="bv-why"><b>Why:</b> ' + esc(c.why || "") + "</p>" +
@@ -570,7 +570,7 @@ export function initBreakVault() {
       const ok = checkChallenge(c, r);
       lines.push("Break the Vault · Challenge " + c.n + "/" + CHALLENGES.length);
       lines.push(c.title);
-      if (ok && c.reported) lines.push("Reproduced · reported, open: issue #" + c.reported);
+      if (ok && c.reported) lines.push("Reproduced · " + ISSUES[c.reported].state + ": issue #" + c.reported);
       else lines.push(ok ? "Goal reached" : "Not yet");
     } else {
       lines.push("Break the Vault · Sandbox · " + SCENARIOS[st.scenario].name);
@@ -743,7 +743,7 @@ export function initBreakVault() {
       } else {
         const v = verdictData();
         if (v && v.c) {
-          if (v.ok && v.c.reported) { cls = "is-reported"; label = "REPRODUCED"; text = "reported, open: issue #" + v.c.reported; }
+          if (v.ok && v.c.reported) { cls = "is-reported"; label = "REPRODUCED"; text = ISSUES[v.c.reported].state + ": issue #" + v.c.reported; }
           else if (v.ok) { cls = "is-held"; label = v.c.kind === "blocked" ? "VAULT HELD" : "RULE SEEN"; text = "goal reached"; }
           else { cls = "is-open"; label = "NOT YET"; text = "goal not reached"; }
         } else { cls = "is-held"; label = "FINISHED"; text = st.run.outcome.headline; }

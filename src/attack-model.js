@@ -82,7 +82,7 @@ export function cite(key) {
 }
 
 export const ISSUES = {
-  519: { n: 519, title: "EwmaOracle: quoteOf refuses a good feed under $0.000001, so the crank can't bring the mark down to $0.01", url: "https://github.com/aeyakovenko/percolator-lean/issues/519", state: "reported, open" },
+  519: { n: 519, title: "EwmaOracle: quoteOf refuses a good feed under $0.000001, so the crank can't bring the mark down to $0.01", url: "https://github.com/aeyakovenko/percolator-lean/issues/519", state: "closed, fixed", fixedIn: "2305864f4b006f2e0dd9ae018d363dc49bcdc5ed", fixUrl: "https://github.com/aeyakovenko/percolator-lean/pull/527" },
   521: { n: 521, title: "Governance + Incentives: with a loan for one voting period, a new reward target is out of reach of every veto", url: "https://github.com/aeyakovenko/percolator-lean/issues/521", state: "reported, open" },
 };
 
@@ -534,7 +534,7 @@ function crank(s, p) {
   if (!sc.formed) return refuse(304, "The feed is not a well-formed publication (a raw price of 0 is not formed).", "quoteFormed");
   const fresh = p.fresh !== "stale";
   if (fresh && !(sc.price > 0 && sc.price <= MAX_PRICE)) {
-    return refuse(103, "The feed is fresh, but its price scaled to millionths of a dollar is " + sc.price + ". quoteOf refuses it before the crank can use its $0.01 floor or its drift.", "quoteFresh", { scaled: sc.price });
+    return refuse(103, "In this model of 01a93dd3, before the #519 fix, the feed is fresh, but its price scaled to millionths of a dollar is " + sc.price + ". quoteOf refuses it before the crank can use its $0.01 floor or its drift.", "quoteFresh", { scaled: sc.price });
   }
   const feed = { fresh, price: sc.price, conf: 0 };
   const m = o;
@@ -945,7 +945,7 @@ function judge(scenarioId, s, log, steps) {
 }
 
 // ---------------------------------------------------------------- challenges
-// Each challenge is a goal. "reported" marks goals that reproduce a publicly reported open issue.
+// Each challenge is a goal. "reported" marks goals that reproduce a publicly reported issue.
 
 const S = (ix, params) => ({ ix, params: params || {} });
 
@@ -1044,9 +1044,9 @@ export const CHALLENGES = [
     starter: [S("crank", { raw: 500000, expo: -6, fresh: "fresh" })],
   },
   {
-    id: "c11", why: "quoteOf checks a fresh price before the crank runs. A fresh price that scales to 0 is refused, so the $0.01 floor in crankPlan is never reached.", n: 11, scenario: "oracle", title: "Can the mark get stuck above $0.01?",
-    brief: "The token crashes from $0.05 to $0.0000005 (Pyth raw 50, exponent -8). The audit page says a good feed under $0.01 counts as $0.01. Crank with the crashed price, then compare with $0.005.",
-    goal: "Reproduce the reported behavior: the crank is refused with the crashed price, and the mark stays at $0.05.",
+    id: "c11", why: "Before the fix, at 01a93dd3 (the commit used by this game) and dcb141e0, quoteOf refused a fresh price that scaled to 0. Since 2305864f (PR #527), a good feed under $0.01 counts as $0.01, however small its price is.", n: 11, scenario: "oracle", title: "Could the mark get stuck above $0.01 before the #519 fix?",
+    brief: "Before the fix (01a93dd3): the token crashes from $0.05 to $0.0000005 (Pyth raw 50, exponent -8). Crank with the crashed price, then compare with $0.005. This was reported by beautyofhelin in #519 and fixed by the maintainer in 2305864f (#527).",
+    goal: "Reproduce the behavior before the fix: the crank is refused with the crashed price, and the mark stays at $0.05.",
     kind: "reported",
     reported: 519,
     solved: (r) => {

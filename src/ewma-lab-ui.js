@@ -1,6 +1,8 @@
 import {
   PRESETS,
   LEAN_COMMIT,
+  FIXED_LEAN_COMMIT,
+  fixedCitation,
   leanUrl,
   runScenario,
   verifyLeanInvariants,
@@ -85,6 +87,8 @@ function parseHashState() {
     if (Number.isFinite(v) && v >= 0 && v <= 500) out.step = v;
   }
   if (sp.has("empty")) out.empty = sp.get("empty") === "1";
+  if (sp.has("version")) out.version = sp.get("version") === "after" ? "after" : "before";
+  else if (sp.has("preset")) out.version = "before";
   const params = {};
   for (const k of PARAM_KEYS) {
     if (sp.has(k)) {
@@ -99,6 +103,7 @@ function parseHashState() {
 function buildShareHash(state) {
   const sp = new URLSearchParams();
   sp.set("preset", state.presetId);
+  if (state.version === "after") sp.set("version", "after");
   if (state.selected > 0) sp.set("step", String(state.selected));
   if (state.emptyOverride) sp.set("empty", "1");
   const preset = PRESETS.find((p) => p.id === state.presetId) || PRESETS[0];
@@ -125,7 +130,9 @@ function shortCallout(step) {
   if (rc === "C1_REPEAT_GUARD") return "C-1 refused (drift == mark)";
   if (rc === "MAX_DRIFT_EXCEEDED") return "Refused (> maxDrift)";
   if (rc === "UNDER_A_PENNY") return "UnderAPenny #497 refused";
-  if (rc === "QUOTE_FLOOR_ZERO") return "quoteOf -> 0 (#519 refused)";
+  if (rc === "QUOTE_FLOOR_ZERO") return step.result?.trace?.quoteCheck?.seen?.fits && !step.result?.trace?.quoteCheck?.seen?.tiny && !step.result?.url?.includes(FIXED_LEAN_COMMIT)
+    ? "Before #519 fix: refused"
+    : "quoteOf refused";
   if (!step.ok) return `Refused (${step.result?.error?.name || "err"})`;
   if (step.mode === "drift") return `Drift -> ${fmtUsdSmart(step.mark)}`;
   if (step.result?.trace?.halfStep) return `Half-step -> ${fmtUsdSmart(step.mark)}`;
@@ -183,12 +190,14 @@ function renderChartSvg(run, selectedIdx) {
 
   // Optional $0.01 penny floor reference line when in view
   let pennyLine = "";
+  let pennyLabel = "";
   if (minY <= 0.01 && maxY >= 0.01 && maxY < 0.1) {
     const py = yOf(0.01);
-    pennyLine = `
-      <line class="el-penny-line" x1="${padL}" y1="${py.toFixed(1)}" x2="${W - padR}" y2="${py.toFixed(1)}" />
-      <text class="el-penny-label" x="${W - padR - 4}" y="${(py - 5).toFixed(1)}" text-anchor="end">$0.01 penny floor (BPS_DEN)</text>
-    `;
+    const nearRight = steps.filter((st, i) => i >= steps.length - 2 || xOf(i) > W - padR - 195);
+    const crossesAbove = nearRight.some((st) => Math.abs(yOf(Number(st.mark) / 1e6) - py) < 12);
+    const labelY = crossesAbove && py + 20 < H - padB ? py + 20 : py - 5;
+    pennyLine = `<line class="el-penny-line" x1="${padL}" y1="${py.toFixed(1)}" x2="${W - padR}" y2="${py.toFixed(1)}" />`;
+    pennyLabel = `<g pointer-events="none"><rect x="${W - padR - 188}" y="${(labelY - 12).toFixed(1)}" width="186" height="16" rx="3" fill="rgba(9, 16, 20, 0.92)" /><text class="el-penny-label" x="${W - padR - 4}" y="${labelY.toFixed(1)}" text-anchor="end">$0.01 penny floor (BPS_DEN)</text></g>`;
   }
 
   const topPts = steps.map((s, i) => `${xOf(i).toFixed(1)},${clampY(Number(s.bandHi) / 1e6).toFixed(1)}`);
@@ -265,6 +274,7 @@ function renderChartSvg(run, selectedIdx) {
       <polyline class="el-lastlive-line" points="${lastLivePts}" />
       <polyline class="el-mark-line" points="${markPts}" />
       ${guideLine}
+      ${pennyLabel}
       ${nodes.join("")}
       ${calloutSvg}
     </svg>
@@ -319,14 +329,14 @@ function renderInvariantsBar(inv, totalCranks) {
   `;
 }
 
-function renderTracePanel(step) {
+function renderTracePanel(step, after = false) {
   const badge = modeBadge(step);
   const res = step.result;
   const tr = res?.trace;
 
   const citeLink = res?.url
     ? `<a class="el-cite mono" href="${esc(res.url)}" target="_blank" rel="noopener">${esc(res.cite)}</a>`
-    : `<a class="el-cite mono" href="${esc(leanUrl("Percolator/Oracle/Impl/EwmaInitPlan.lean", 38, 56))}" target="_blank" rel="noopener">EwmaInitPlan.lean:38-56</a>`;
+    : `<a class="el-cite mono" href="${esc((after ? fixedCitation(leanUrl("Percolator/Oracle/Impl/EwmaInitPlan.lean", 38, 56)).url : leanUrl("Percolator/Oracle/Impl/EwmaInitPlan.lean", 38, 56)))}" target="_blank" rel="noopener">EwmaInitPlan.lean:38-56</a>`;
 
   const feedLabel = step.rawText
     ? `$${esc(step.rawText)} (raw)`
@@ -351,13 +361,18 @@ function renderTracePanel(step) {
     {
       k: "Confidence check",
       v: tr?.confLimit != null
-        ? `${tr.confOk ? "OK" : "TOO WIDE"} (limit ${tr.confLimit} E6)`
+        ? (tr.cheap && !tr.confLimitOk
+            ? `OK: price + conf = ${tr.feed.price + tr.feed.conf} E6 ≤ $0.01`
+            : `${tr.confOk ? "OK" : "TOO WIDE"} (limit ${tr.confLimit} E6)`)
         : "—",
     },
   ];
+  if (tr?.quoteCheck?.seen?.tiny) {
+    cells.splice(3, 0, { k: "quoteOf read", v: `tiny = true → ${formatE6(tr.quoteCheck.scaled)}` });
+  }
 
   const extraLink =
-    res?.reasonCode === "QUOTE_FLOOR_ZERO"
+    (res?.reasonCode === "QUOTE_FLOOR_ZERO" || tr?.quoteCheck?.seen?.tiny)
       ? ` <a class="el-inline-link" href="#below-floor">See real tokens under $0.000001 ↑</a>`
       : "";
 
@@ -473,6 +488,7 @@ export function initEwmaLab() {
 
   const state = {
     presetId: PRESETS[0].id,
+    version: "before",
     params: { ...PRESETS[0].params },
     selected: 1,
     emptyOverride: false,
@@ -494,6 +510,7 @@ export function initEwmaLab() {
         state.extraEvents = [];
       }
     }
+    if (h.version) state.version = h.version;
     if (h.params) state.params = { ...state.params, ...h.params };
     if (typeof h.empty === "boolean") state.emptyOverride = h.empty;
     if (typeof h.step === "number") state.selected = h.step;
@@ -515,8 +532,14 @@ export function initEwmaLab() {
 
   function render() {
     const preset = currentPreset();
+    const after = state.version === "after";
+    const source = (file, start, end) => {
+      const url = leanUrl(file, start, end);
+      return after ? fixedCitation(url).url : url;
+    };
     const run = runScenario(preset, state.params, state.extraEvents, {
       emptyOverride: state.emptyOverride,
+      version: state.version,
     });
     const inv = verifyLeanInvariants(run);
     if (state.selected >= run.steps.length) state.selected = run.steps.length - 1;
@@ -527,7 +550,7 @@ export function initEwmaLab() {
       (p) => `
       <button type="button" class="el-preset-btn${p.id === preset.id ? " is-active" : ""}" data-preset="${esc(p.id)}" aria-pressed="${p.id === preset.id}">
         <span class="el-preset-tag">${esc(p.tag)}</span>
-        <span class="el-preset-name">${esc(p.title)}</span>
+        <span class="el-preset-name">${esc(after && p.titleAfter ? p.titleAfter : p.title)}</span>
       </button>
     `
     ).join("");
@@ -535,10 +558,22 @@ export function initEwmaLab() {
     const defaultFeedVal = step.rawText || (Number(step.feedPrice) / 1e6).toString();
 
     stage.innerHTML = `
+      <div class="el-version" id="el-version">
+        <span class="el-version-label" id="el-version-label">Oracle version</span>
+        <div class="el-version-buttons" role="group" aria-labelledby="el-version-label">
+          <button type="button" class="el-preset-btn${after ? "" : " is-active"}" data-el-version="before" aria-pressed="${!after}">Before the fix (dcb141e0)</button>
+          <button type="button" class="el-preset-btn${after ? " is-active" : ""}" data-el-version="after" aria-pressed="${after}">After the fix (2305864f)</button>
+        </div>
+        <p class="el-version-note">${after
+          ? "Showing 2305864f: a good feed under $0.01 counts as $0.01, however small its price is. Confidence does not stop it while price plus confidence is at most $0.01. A fresh price of 0, a broken account and a fresh price above $1,000,000 are still refused."
+          : "Showing the older code at dcb141e0, where fresh prices above 0 and under $0.000001 were refused."}
+          Reported by beautyofhelin in <a href="https://github.com/aeyakovenko/percolator-lean/issues/519" target="_blank" rel="noopener">#519</a>, fixed by the maintainer in <a href="https://github.com/aeyakovenko/percolator-lean/pull/527" target="_blank" rel="noopener">#527</a>.</p>
+      </div>
+
       <div class="el-presets" role="group" aria-label="EWMA Oracle scenarios">${presetBtns}</div>
 
       <div class="el-summary-bar">
-        <p class="el-scenario-summary">${esc(preset.summary)}</p>
+        <p class="el-scenario-summary">${esc(after && preset.summaryAfter ? preset.summaryAfter : preset.summary)}</p>
         <div class="el-summary-stats mono">
           <span class="el-stat-pill">Accepted: <strong>${run.summary.acceptedCount}</strong></span>
           <span class="el-stat-pill is-drift">Drift: <strong>${run.summary.driftCount}</strong></span>
@@ -593,7 +628,7 @@ export function initEwmaLab() {
           </form>
         </div>
 
-        ${renderTracePanel(step)}
+        ${renderTracePanel(step, after)}
       </div>
 
       ${renderInvariantsBar(inv, run.summary.totalCranks)}
@@ -601,9 +636,9 @@ export function initEwmaLab() {
       ${renderInitPanel(run, state.params)}
 
       <p class="el-footnote">
-        <code class="mono">BigInt</code> simulator of <a href="${esc(leanUrl("Percolator/Oracle/Impl/Ewma.lean", 1, 246))}" target="_blank" rel="noopener">Ewma.lean</a>,
-        <a href="${esc(leanUrl("Percolator/Oracle/Impl/EwmaInitPlan.lean", 1, 56))}" target="_blank" rel="noopener">EwmaInitPlan.lean</a>, and
-        <a href="${esc(leanUrl("Percolator/Core/Impl/Funding.lean", 1, 40))}" target="_blank" rel="noopener">Funding.lean</a> at pinned commit <code class="mono">${LEAN_COMMIT.slice(0, 8)}</code> (browser model, not an on-chain or Lean prover run).
+        <code class="mono">BigInt</code> simulator of <a href="${esc(source("Percolator/Oracle/Impl/Ewma.lean", 1, 246))}" target="_blank" rel="noopener">Ewma.lean</a>,
+        <a href="${esc(source("Percolator/Oracle/Impl/EwmaInitPlan.lean", 1, 56))}" target="_blank" rel="noopener">EwmaInitPlan.lean</a>, and
+        <a href="${esc(source("Percolator/Core/Impl/Funding.lean", 1, 40))}" target="_blank" rel="noopener">Funding.lean</a> at commit <code class="mono">${(after ? FIXED_LEAN_COMMIT : LEAN_COMMIT).slice(0, 8)}</code> (browser model, not an on-chain or Lean prover run).
       </p>
     `;
 
@@ -623,6 +658,16 @@ export function initEwmaLab() {
         state.selected = 1;
         state.copyStatus = "";
         render();
+      });
+    });
+
+    stage.querySelectorAll("[data-el-version]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopPlay();
+        state.version = btn.dataset.elVersion === "after" ? "after" : "before";
+        state.copyStatus = "";
+        render();
+        stage.querySelector(`[data-el-version="${state.version}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -692,6 +737,7 @@ export function initEwmaLab() {
       state.timer = setInterval(() => {
         const cur = runScenario(currentPreset(), state.params, state.extraEvents, {
           emptyOverride: state.emptyOverride,
+          version: state.version,
         });
         if (state.selected >= cur.steps.length - 1) {
           stopPlay();
@@ -821,6 +867,7 @@ export function initEwmaLab() {
       });
       const updated = runScenario(currentPreset(), state.params, state.extraEvents, {
         emptyOverride: state.emptyOverride,
+        version: state.version,
       });
       state.selected = updated.steps.length - 1;
       state.copyStatus = "";

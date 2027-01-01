@@ -364,13 +364,13 @@
       <div id="rl-stage"><p class="rl-empty-note">Loading Reward Auction Lab…</p></div>
     </section>
 
-    <!-- BELOW THE FLOOR: REAL SOLANA PRICES AGAINST THE $0.000001 FLOOR IN EWMA ORACLE quoteOf -->
+    <!-- BELOW THE FLOOR: REAL SOLANA PRICES UNDER $0.000001, BEFORE AND AFTER THE #519 FIX -->
     <section id="below-floor" class="section bf-section" aria-labelledby="below-floor-title">
       <div class="section-head">
         <div>
           <p class="eyebrow">BELOW THE FLOOR</p>
           <h2 id="below-floor-title">How many traded tokens sit below $0.000001</h2>
-          <p class="bf-sub">Open issue <a href="https://github.com/aeyakovenko/percolator-lean/issues/519" target="_blank" rel="noopener">#519</a> reports that <code class="mono">EwmaOracle.quoteOf</code> refuses a fresh price under $0.000001, because scaling it to E6 rounds it down to 0. This page checks a snapshot of actively traded Solana tokens against that floor.</p>
+          <p class="bf-sub">Before the fix, at commit <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/tree/dcb141e039f59856d5ee39aa7a12546f18e4e0a9" target="_blank" rel="noopener">dcb141e0</a>, <code class="mono">EwmaOracle.quoteOf</code> refused a fresh price under $0.000001, because scaling it to E6 rounded it down to 0. This was reported by beautyofhelin in <a href="https://github.com/aeyakovenko/percolator-lean/issues/519" target="_blank" rel="noopener">#519</a> and fixed by the maintainer in <a href="https://github.com/aeyakovenko/percolator-lean/pull/527" target="_blank" rel="noopener">#527</a> (<a class="mono" href="https://github.com/aeyakovenko/percolator-lean/commit/2305864f4b006f2e0dd9ae018d363dc49bcdc5ed" target="_blank" rel="noopener">2305864f</a>): a good feed under $0.01 now counts as $0.01, however small its price is. This page shows which actively traded Solana tokens in a snapshot fall in the price range affected before the fix.</p>
         </div>
       </div>
       <div id="bf-stage"><p class="bf-muted">Loading the price snapshot…</p></div>
@@ -381,7 +381,7 @@
         <div>
           <p class="eyebrow">EWMA ORACLE LAB</p>
           <h2 id="ewma-lab-title">Step through the Lean EWMA Oracle</h2>
-          <p class="el-sub">Simulate <code class="mono">Ewma.lean</code> slot by slot: half-step clamps, outage premium drift, band ceilings, the <code class="mono">C-1</code> stale-repeat guard, the <code class="mono">#497</code> $0.01 wind-down trap, <code class="mono">#519</code> floor rejections, and the <code class="mono">EV ≤ 0</code> Init birth-check at commit <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/tree/dcb141e039f59856d5ee39aa7a12546f18e4e0a9" target="_blank" rel="noopener">dcb141e0</a>.</p>
+          <p class="el-sub">Simulate <code class="mono">Ewma.lean</code> slot by slot: half-step clamps, outage premium drift, band ceilings, the <code class="mono">C-1</code> stale-repeat guard, the <code class="mono">#497</code> $0.01 wind-down trap, the <code class="mono">#519</code> price floor before and after its fix, and the <code class="mono">EV ≤ 0</code> Init birth-check, starting from commit <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/tree/dcb141e039f59856d5ee39aa7a12546f18e4e0a9" target="_blank" rel="noopener">dcb141e0</a>.</p>
         </div>
       </div>
       <div id="el-stage"><p class="el-empty-note">Loading EWMA Oracle Lab…</p></div>

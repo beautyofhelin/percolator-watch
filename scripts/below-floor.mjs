@@ -1,5 +1,5 @@
 // Builds data/below-floor.json: a snapshot of actively traded Solana tokens and how many
-// of them trade below $0.000001, the price that EwmaOracle.quoteOf floors to 0.
+// of them trade below $0.000001. Before the #519 fix (2305864f), EwmaOracle.quoteOf refused fresh prices there.
 // Source: GeckoTerminal public API (no key). If too many requests fail, the previous
 // snapshot file is left untouched.
 
