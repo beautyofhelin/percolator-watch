@@ -3,7 +3,7 @@
   "cluster": "mainnet-beta",
   "round": 17,
   "vault": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
-  "checkedAtUtc": "2027-01-01T11:31:42.104Z",
+  "checkedAtUtc": "2027-01-01T19:01:27.283Z",
   "rpcSource": "https://api.mainnet-beta.solana.com",
   "snapshotAnchor": {
     "capturedAtUtc": "2026-12-30T21:38:40Z",
@@ -14,14 +14,14 @@
     "balanceUsd": "8959.984309",
     "eventCount": 317
   },
-  "liveSlot": 488577519,
-  "liveBalanceMicro": "8960049912",
-  "liveBalanceUsd": "8960.049912",
-  "netDeltaSinceSnapshotMicro": "65603",
-  "netDeltaSinceSnapshotUsd": "+0.065603",
+  "liveSlot": 488702334,
+  "liveBalanceMicro": "8959052639",
+  "liveBalanceUsd": "8959.052639",
+  "netDeltaSinceSnapshotMicro": "-931670",
+  "netDeltaSinceSnapshotUsd": "-0.931670",
   "reconciledToLive": true,
-  "lastScannedSignature": "4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc",
-  "totalPostSnapshotCount": 5,
+  "lastScannedSignature": "3m3a4jChCMDQk4SDhcGGkxQvMo71LRZ4h9GA8g8pga5zsxzBkzuxyPpCXv3fL7a81ULK2GsZALjHC4EuJWeFghGq",
+  "totalPostSnapshotCount": 6,
   "maxCasesRetained": 100,
   "stats": {
     "failedCount": 0,
@@ -342,6 +342,73 @@
       },
       "explorerUrl": "https://explorer.solana.com/tx/4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc",
       "solscanUrl": "https://solscan.io/tx/4q22qz8VdhqVqk9HK4zU56yhDCJCRDwmD71QYNH3dXYNXyzxqGxP5sp7Q6bLHdeJUQLN2NFWGp9jfzRrK4NXkCJc"
+    },
+    {
+      "caseNumber": 6,
+      "signature": "3m3a4jChCMDQk4SDhcGGkxQvMo71LRZ4h9GA8g8pga5zsxzBkzuxyPpCXv3fL7a81ULK2GsZALjHC4EuJWeFghGq",
+      "slot": 488613781,
+      "blockTime": 1798810930,
+      "utc": "2027-01-01T13:42:10.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8960049912",
+      "afterMicro": "8959052639",
+      "deltaMicro": "-997273",
+      "beforeUsd": "8960.049912",
+      "afterUsd": "8959.052639",
+      "deltaUsd": "-0.997273",
+      "prevBalanceMicro": "8960049912",
+      "prevBlockTime": 1798711583,
+      "prevSlot": 488154283,
+      "gapSec": 99347,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "997273",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($0.997273).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/3m3a4jChCMDQk4SDhcGGkxQvMo71LRZ4h9GA8g8pga5zsxzBkzuxyPpCXv3fL7a81ULK2GsZALjHC4EuJWeFghGq",
+      "solscanUrl": "https://solscan.io/tx/3m3a4jChCMDQk4SDhcGGkxQvMo71LRZ4h9GA8g8pga5zsxzBkzuxyPpCXv3fL7a81ULK2GsZALjHC4EuJWeFghGq"
     }
   ]
 }
