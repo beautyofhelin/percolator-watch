@@ -3634,7 +3634,11 @@ html { scrollbar-gutter: auto; }
 .px-back { display: none; appearance: none; font: inherit; color: var(--green); background: none; border: 1px solid var(--line-bright); border-radius: 8px; padding: 6px 10px; min-height: 40px; cursor: pointer; margin-bottom: 8px; }
 .px-crumb { color: var(--muted); font-size: 0.82rem; margin: 0; }
 .px-name { font-size: 0.8rem; margin: 0 0 10px; overflow-wrap: anywhere; }
-.px-loc { color: var(--dim); }
+.px-loc { color: var(--dim); overflow-wrap: anywhere; word-break: break-word; max-width: 100%; }
+.px-detail, .px-detail-wrap { min-width: 0; max-width: 100%; }
+.px-detail { overflow-wrap: anywhere; }
+.px-detail * { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; box-sizing: border-box; }
+.px-detail pre { white-space: pre-wrap; }
 .px-label { color: var(--green); font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; margin: 12px 0 4px; }
 .px-doc p { margin: 4px 0; overflow-wrap: anywhere; }
 .px-doc code, .px-thm-doc code { font-family: var(--mono); font-size: 0.86em; background: rgba(255, 255, 255, 0.06); padding: 0 4px; border-radius: 4px; overflow-wrap: anywhere; }

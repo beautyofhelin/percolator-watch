@@ -496,8 +496,24 @@ export function initProofExplorer() {
       readHash();
       render();
       if (location.hash.startsWith("#proofs")) {
-        const sec = document.getElementById("proofs");
-        sec?.scrollIntoView();
+        const scrollToTarget = () => {
+          if (!location.hash.startsWith("#proofs")) return;
+          const linked = /promise=([^&]+)/.test(location.hash) ? document.getElementById("px-detail") : null;
+          const phone = window.matchMedia("(max-width: 899px)").matches;
+          const target = phone && linked ? linked : document.getElementById("proofs");
+          target?.scrollIntoView({ block: "start", behavior: phone && linked ? "instant" : "auto" });
+        };
+        scrollToTarget();
+        if (/promise=([^&]+)/.test(location.hash) && window.matchMedia("(max-width: 899px)").matches) {
+          const initialHash = location.hash;
+          let touched = false;
+          const stop = () => { touched = true; };
+          for (const ev of ["wheel", "touchstart", "keydown", "pointerdown"]) window.addEventListener(ev, stop, { once: true, passive: true });
+          const again = () => { if (!touched && location.hash === initialHash) scrollToTarget(); };
+          requestAnimationFrame(() => requestAnimationFrame(again));
+          if (document.readyState !== "complete") window.addEventListener("load", again, { once: true });
+          document.fonts?.ready.then(again);
+        }
       }
     }).catch(() => {
       host.innerHTML = '<p class="px-empty">The proof index could not be loaded. The promise pages are on <a href="https://github.com/aeyakovenko/percolator-lean/blob/01a93dd3c529a0e342ade84b0f5f1d5e8ed68d4f/AUDIT.md" target="_blank" rel="noopener">AUDIT.md</a>.</p>';
@@ -514,7 +530,13 @@ export function initProofExplorer() {
   }
   window.addEventListener("hashchange", () => {
     if (!location.hash.startsWith("#proofs")) return;
-    load().then(() => { readHash(); render(); });
+    load().then(() => {
+      readHash();
+      render();
+      if (/promise=([^&]+)/.test(location.hash) && window.matchMedia("(max-width: 899px)").matches) {
+        document.getElementById("px-detail")?.scrollIntoView({ block: "start" });
+      }
+    });
   });
 }
 
