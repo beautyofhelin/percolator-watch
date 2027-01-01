@@ -5539,3 +5539,24 @@ html { scrollbar-gutter: auto; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Desktop header: brand and controls on the first row, every section link on the second. */
+@media (min-width: 1101px) and (min-height: 601px), (min-width: 1201px) {
+  .topbar .topbar-inner {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 6px 14px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  .topbar .brand { grid-row: 1; grid-column: 1; justify-self: start; }
+  .topbar .topbar-controls { grid-row: 1; grid-column: 2; justify-self: end; }
+  .topbar .nav {
+    grid-row: 2; grid-column: 1 / -1;
+    display: flex; flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .topbar .nav a { font-size: 0.8rem; }
+}
