@@ -1985,7 +1985,8 @@ function bindEvents() {
     if (!raw) return;
     const id = raw.split(/[&?]/)[0];
     jumpToTarget(id, false);
-    if (id === raw) keepHashTargetPlaced(id);
+    // EWMA Lab deep links only set the preset and step inside the same section.
+    if (id === raw || id === "ewma-lab") keepHashTargetPlaced(id);
   }
 
   if (location.hash && location.hash.length > 1) {

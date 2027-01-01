@@ -61,9 +61,9 @@
         <div class="hero-copy">
           <div class="eyebrow-row">
             <span class="eyebrow">Live public vault watch · read-only</span>
-            <span class="hero-stable-text alarm-pill" id="alarm-pill" data-severity="ok"><span class="hero-text-current">ALL CLEAR</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="LIVE · BALANCE UP SINCE SNAPSHOT"></span></span>
+            <span class="hero-stable-text alarm-pill" id="alarm-pill" data-severity="offline"><span class="hero-text-current">CHECKING</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="LIVE · BALANCE UP SINCE SNAPSHOT"></span></span>
           </div>
-          <h1 id="hero-title">You are the night guard of a $9,000 vault.</h1>
+          <h1 id="hero-title">You are the night guard of a public Solana vault.</h1>
           <p class="lead" id="hero-howto"><strong>How to play:</strong> open the clues for each delivery. If they match, tap <b class="v-normal">Normal</b>. If they differ, tap <b class="v-suspicious">Suspicious</b>. If something is missing, tap <b class="v-unknown">Unknown</b>. Finish 12 deliveries before Trust hits 0% (up to 2 mistakes allowed).</p>
 
           <div class="hero-balance-card">
@@ -98,7 +98,7 @@
         <div class="vault-frame">
           <canvas id="vault-canvas" class="vault-canvas" aria-label="Illuminated vault chamber showing the steel vault door, rotating combination wheel, security status beacon, and live USDC reserve level."></canvas>
           <div class="vault-caption">
-            <span id="vault-scene-caption" class="hero-stable-text"><span class="hero-text-current">Live 3D vault · All 5 vault locks sealed &amp; verified</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="Live 3D vault · All 5 vault locks sealed &amp; verified"></span></span>
+            <span id="vault-scene-caption" class="hero-stable-text"><span class="hero-text-current">3D vault · checking program locks…</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="Live 3D vault · All 5 vault locks sealed &amp; verified"></span></span>
             <span class="hero-stable-text mono" id="vault-scene-slot"><span class="hero-text-current">Verified snapshot</span><span class="hero-text-ghost" aria-hidden="true" data-reserve="Verified snapshot"></span></span>
           </div>
           <div class="vault-backing" id="vault-backing-check" title="Partial check: compares the USDC vault balance against the 5 tracked portfolios and 2 market pools (BTC &amp; ETH insurance + buffer). Untracked trader portfolios and fee pots are excluded.">
@@ -564,7 +564,7 @@
             <button class="btn btn-chip milestone-btn" type="button" data-milestone="round-start">2. Round 17 Start</button>
             <button class="btn btn-chip milestone-btn" type="button" data-milestone="dec26-topup">3. Dec 26 +$2,000 Insurance</button>
             <button class="btn btn-chip milestone-btn" type="button" data-milestone="reward">4. Reward Auction</button>
-            <button class="btn btn-chip milestone-btn" type="button" data-milestone="latest">5. Latest ($8,959.98)</button>
+            <button class="btn btn-chip milestone-btn" type="button" data-milestone="latest">5. Snapshot ($8,959.98)</button>
           </div>
         </div>
 
@@ -618,7 +618,7 @@
         </div>
       </div>
 
-      <div class="alarm-panel" id="alarm-panel" data-severity="ok">
+      <div class="alarm-panel" id="alarm-panel" data-severity="offline">
         <div class="alarm-fixture-banner" id="alarm-fixture-banner" hidden>
           <span><strong>SIMULATED TEST FIXTURE — NOT LIVE MAINNET.</strong> You are previewing how the alarm reacts to a test scenario.</span>
           <button class="btn btn-chip" id="alarm-reset-live" type="button">Return to live status</button>
@@ -626,8 +626,8 @@
         <div class="alarm-body">
           <div class="alarm-head-row">
             <span class="alarm-dot" id="alarm-dot" aria-hidden="true"></span>
-            <h3 id="alarm-heading">All movements explained</h3>
-            <span class="alarm-pill" id="alarm-state-tag" data-severity="ok">WATCH CLEAR</span>
+            <h3 id="alarm-heading">Checking vault status</h3>
+            <span class="alarm-pill" id="alarm-state-tag" data-severity="offline">CHECKING</span>
           </div>
           <p id="alarm-summary">—</p>
           <ul class="alarm-details" id="alarm-details"></ul>
