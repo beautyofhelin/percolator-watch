@@ -35,6 +35,7 @@
         <a href="#proofs">Proofs</a>
         <a href="#changes">Spec Changes</a>
         <a href="#reward-lab">Reward Lab</a>
+        <a href="#below-floor">Below the Floor</a>
         <a href="#break-vault">Break the Vault</a>
         <a href="#live-cases" class="nav-live-link">Live Cases <span class="nav-live-pill mono" id="nav-live-pill" hidden>0</span></a>
         <a href="#replay">Replay</a>
@@ -360,6 +361,18 @@
         </div>
       </div>
       <div id="rl-stage"><p class="rl-empty-note">Loading Reward Auction Lab…</p></div>
+    </section>
+
+    <!-- BELOW THE FLOOR: REAL SOLANA PRICES AGAINST THE $0.000001 FLOOR IN EWMA ORACLE quoteOf -->
+    <section id="below-floor" class="section bf-section" aria-labelledby="below-floor-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">BELOW THE FLOOR</p>
+          <h2 id="below-floor-title">How many traded tokens sit below $0.000001</h2>
+          <p class="bf-sub">Open issue <a href="https://github.com/aeyakovenko/percolator-lean/issues/519" target="_blank" rel="noopener">#519</a> reports that <code class="mono">EwmaOracle.quoteOf</code> refuses a fresh price under $0.000001, because scaling it to E6 rounds it down to 0. This page checks a snapshot of actively traded Solana tokens against that floor.</p>
+        </div>
+      </div>
+      <div id="bf-stage"><p class="bf-muted">Loading the price snapshot…</p></div>
     </section>
 
     <section id="last-pot" class="section lp-section" aria-labelledby="last-pot-title">
@@ -991,6 +1004,7 @@
   <script type="module" src="./src/proofs-ui.js"></script>
   <script type="module" src="./src/spec-changes-ui.js"></script>
   <script type="module" src="./src/reward-lab-ui.js"></script>
+  <script type="module" src="./src/below-floor-ui.js"></script>
   <dialog class="howto-dialog" id="howto-dialog" aria-labelledby="howto-title">
     <div class="howto-card">
       <p class="howto-kicker">Percolator Watch · Night Guard</p>

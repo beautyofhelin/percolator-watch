@@ -1,0 +1,52 @@
+name: Update below the floor snapshot
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: below-floor-feed
+  cancel-in-progress: false
+
+jobs:
+  sync-below-floor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Rebuild snapshot and commit if changed
+        run: |
+          git config user.name "beautyofhelin"
+          git config user.email "beautyofhelin@gmail.com"
+          for attempt in 1 2 3 4; do
+            node scripts/below-floor.mjs
+            if git diff --quiet -- data/below-floor.json; then
+              echo "Below the floor snapshot unchanged."
+              exit 0
+            fi
+            node --test test/below-floor.test.mjs
+            git add data/below-floor.json
+            git commit -m "Update below the floor snapshot"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push failed; refreshing from main before retrying."
+            sleep $((attempt * 3))
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          echo "Could not publish the below the floor snapshot."
+          exit 1
