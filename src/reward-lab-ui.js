@@ -1084,7 +1084,7 @@ export function mountRewardLab() {
         "</div>";
     }
     return '<div class="rl-hero" id="rl-hero">' +
-      '<p class="rl-hero-lead">Each epoch, the reward auction sells the trading fees in its vault: bidders pay with the project\'s token, every bid is burned, and the rate rises or falls with demand.</p>' +
+      '<p class="rl-hero-lead">Each epoch, the reward auction sells the trading fees in its vault: bidders pay with the target token, which in Round 17 is wrapped SOL, every bid is destroyed at settlement, and the rate rises or falls with demand.</p>' +
       (frame ? "" : '<button type="button" class="btn btn-primary rl-hero-run" data-action="demo-start">Run a demo auction</button>') +
       story +
       "</div>";
