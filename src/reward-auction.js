@@ -6,8 +6,7 @@ export const PINNED_SHORT = "dcb141e0";
 export const REPO_BLOB_BASE =
   "https://github.com/aeyakovenko/percolator-lean/blob/" + PINNED_COMMIT + "/";
 
-// Set to true once the one-atom pot issue is public to expose the repro preset in the UI.
-export const ONE_ATOM_PRESET_ENABLED = false;
+export const ONE_ATOM_PRESET_ENABLED = true;
 
 // Exact constants from Percolator/Reward/Impl/Layout.lean and InitReward.lean.
 export const RATE_SCALE = 1_000_000n;
@@ -26,8 +25,9 @@ export const ERR = Object.freeze({
   epochClosed: { code: "RErr.epochClosed", num: 409 },
   epochNotEnded: { code: "RErr.epochNotEnded", num: 410 },
   epochMismatch: { code: "RErr.epochMismatch", num: 411 },
-  overflow: { code: "Scalar.overflow", num: 500 },
-  underflow: { code: "Scalar.underflow", num: 501 },
+  // Not program error codes: the Lean scalar layer stops on u64 overflow or underflow.
+  overflow: { code: "u64 overflow", num: null },
+  underflow: { code: "u64 underflow", num: null },
 });
 
 export function leanUrl(path, lineStart, lineEnd) {
@@ -423,6 +423,8 @@ export function initReward(rawParams, options = {}) {
   const startSlot = toBigIntSafe(options.slot ?? 1_000n) ?? 1_000n;
 
   const state = {
+    setup: { epochSlots, minBatch, rate, minRate },
+    claims: [],
     config: {
       epochSlots,
       minBatch,
@@ -487,6 +489,8 @@ export function initReward(rawParams, options = {}) {
 
 function cloneState(state) {
   return {
+    setup: { ...state.setup },
+    claims: (state.claims || []).map((c) => ({ ...c })),
     config: { ...state.config },
     vault: { ...state.vault },
     market: { ...state.market },
@@ -629,6 +633,9 @@ export function startEpoch(state) {
     dust: p.dust,
     cap: p.cap,
     cappedByMaxVirt: p.cappedByMaxVirt,
+    overAtStart: next.market.over,
+    heldAtStart: next.vault.held,
+    pendingAtStart: next.config.pendingClaims,
     rateBefore: next.config.rate,
     rateAfter: null,
     rateBranch: null,
@@ -781,6 +788,8 @@ export function settleEpoch(state) {
   const active = getActiveEpoch(next);
   const p = res.plan;
   active.settled = true;
+  active.pendingBefore = next.config.pendingClaims;
+  active.pendingAfterSettle = next.config.pendingClaims + p.paid;
   active.quotePaid = p.paid;
   active.rateAfter = p.rate;
   active.rateBranch = p.rateInfo.branch;
@@ -835,10 +844,21 @@ export function claimQuote(state, { epochId: rawEpochId, bidder }) {
     return { ok: false, state: next, err: res.err, message: res.message, leanRef: res.leanRef };
   }
   const p = res.plan;
+  if (next.vault.held < p.pay) {
+    return { ok: false, state: next, err: ERR.underflow, message: "Quote vault holds less than the share." };
+  }
   receipt.claimed = true;
   receipt.paidAmount = p.pay;
+  receipt.pendingBefore = next.config.pendingClaims;
   next.config.pendingClaims = p.pending;
   next.vault.held -= p.pay;
+  next.claims.push({
+    epochId: ep.epochId,
+    bidder,
+    pay: p.pay,
+    pendingBefore: receipt.pendingBefore,
+    pendingAfter: p.pending,
+  });
   next.vault.totalClaimed += p.pay;
 
   next.lastStep = {
@@ -891,124 +911,270 @@ export function getEpochShareSummary(ep) {
   return { sumShares, openShares, claimedShares, roundingDust };
 }
 
-// Evaluate Percolator/Reward/Audit promises against the current state.
+// Share of one receipt, as Audit/ClaimQuote.lean defines Call.pay (lines 42-46).
+export function receiptShare(ep, receipt) {
+  if (ep.totalBids === 0n) return 0n;
+  return (ep.pot * receipt.amount) / (ep.totalBids + ep.virtBids);
+}
+
+// Audit/SettleEpoch.lean Call.newRate (lines 75-84), written from the Audit definition.
+export function auditNewRate({ pot, virtBids, total, rate, minRate }) {
+  const twice = 2n * rate < MAX_RATE_E6 ? 2n * rate : MAX_RATE_E6;
+  if (virtBids <= total && 0n < total && 0n < pot) {
+    const cleared = (total * RATE_SCALE) / pot;
+    const floored = minRate > cleared ? minRate : cleared;
+    return floored < twice ? floored : twice;
+  }
+  if (0n < total && (virtBids + 3n) / 4n <= total) {
+    if (rate < minRate) return minRate;
+    return rate < MAX_RATE_E6 ? rate : MAX_RATE_E6;
+  }
+  const half = rate / 2n;
+  return half > minRate ? half : minRate;
+}
+
+// Audit/StartEpoch.lean Call.pot and Call.virtBids (lines 63-75), written from the Audit definitions.
+export function auditStartValues({ held, pending, over, minBatch, rate }) {
+  const total = held - pending;
+  const dust = over && (total < minBatch || total === 1n);
+  const pot = dust || rate < 250000n ? total : (total < (MAX_VIRT_BIDS * RATE_SCALE) / rate ? total : (MAX_VIRT_BIDS * RATE_SCALE) / rate);
+  const virtBids = dust ? 0n : (pot * rate + 999999n) / RATE_SCALE;
+  return { total, dust, pot, virtBids };
+}
+
+// Evaluate Percolator/Reward/Audit definitions against the current state.
+// Each entry names a definition that exists verbatim at the pinned commit, and checks what it states.
 export function evaluateAuditPromises(state) {
   const active = getActiveEpoch(state);
-  const lastEpoch = state.epochs.length > 0 ? state.epochs[state.epochs.length - 1] : null;
   const cfg = state.config;
+  const setup = state.setup || { epochSlots: cfg.epochSlots, minBatch: cfg.minBatch, rate: cfg.initialRate, minRate: cfg.minRate };
+  const claims = state.claims || [];
 
+  // InitReward.LimitsOk (Audit/InitReward.lean#L77-L79): the four numbers given to InitReward.
   const limitsOk =
-    cfg.epochSlots >= MIN_EPOCH_SLOTS &&
-    cfg.epochSlots <= MAX_EPOCH_SLOTS &&
-    cfg.minBatch >= 1n &&
-    cfg.minBatch <= MAX_MIN_BATCH &&
-    cfg.minRate >= 1n &&
-    cfg.rate >= cfg.minRate &&
-    cfg.rate <= MAX_RATE_E6;
+    32n <= setup.epochSlots && setup.epochSlots <= 216000n &&
+    1n <= setup.minBatch && setup.minBatch <= 4611686018427n &&
+    1n <= setup.minRate && setup.minRate <= setup.rate && setup.rate <= 1000000000000n;
 
-  const vaultCoversDebts = state.vault.held >= cfg.activeQuote + cfg.pendingClaims;
-  const escrowHoldsBids = active ? state.vault.escrow === active.totalBids : state.vault.escrow === 0n;
+  // History.RewardFixed (#L61-L67): epoch length, smallest batch and lowest rate never change.
+  const rewardFixed =
+    cfg.epochSlots === setup.epochSlots && cfg.minBatch === setup.minBatch && cfg.minRate === setup.minRate;
 
-  const bidsCountedOk = state.epochs.every((ep) => {
-    const receiptSum = ep.receipts.reduce((acc, r) => acc + r.amount, 0n);
-    return receiptSum === ep.totalBids && ep.totalBids + ep.virtBids <= U64_MAX;
+  // History.RateStaysInBounds (#L203-L205): minRate <= rate <= 10^12.
+  const rateInBounds = cfg.minRate <= cfg.rate && cfg.rate <= MAX_RATE_E6;
+
+  // History.VaultCoversDebts (#L145-L148): pendingClaims + activeQuote <= vault.
+  const vaultCoversDebts = cfg.pendingClaims + cfg.activeQuote <= state.vault.held;
+
+  // StartEpoch.SellsOnlyWhatIsThere (#L112-L114): activeQuote = pot, pending + pot <= vault at start.
+  const started = state.epochs;
+  const sellsOnly = started.every((ep) => {
+    if (ep.heldAtStart === undefined) return true;
+    const a = auditStartValues({
+      held: ep.heldAtStart, pending: ep.pendingAtStart, over: ep.overAtStart,
+      minBatch: setup.minBatch, rate: ep.rateBefore,
+    });
+    return ep.pot === a.pot && ep.virtBids === a.virtBids && ep.pendingAtStart + ep.pot <= ep.heldAtStart;
   });
 
-  const noReserveOnlyWhenOver = state.epochs.every((ep) => ep.virtBids > 0n || ep.dust);
-
-  const potIsSharedOk = state.epochs.every((ep) => !ep.settled || ep.quotePaid <= ep.pot);
-
-  const rateBoundsOk = state.epochs.every((ep) => {
-    if (!ep.settled || ep.rateAfter === null) return true;
-    const within = ep.rateAfter >= cfg.minRate && ep.rateAfter <= MAX_RATE_E6;
-    const doubleCap = ep.rateAfter <= ep.rateBefore * 2n;
-    return within && doubleCap;
+  // StartEpoch.OpensTheNextEpoch (#L118-L123): epochId = previous + 1, endSlot = start + epochSlots, no bids yet at open.
+  const opensNext = started.every((ep, i) => {
+    if (ep.epochId !== BigInt(i + 1) || ep.endSlot !== ep.startSlot + cfg.epochSlots) return false;
+    if (ep.heldAtStart === undefined) return true;
+    const a = auditStartValues({
+      held: ep.heldAtStart, pending: ep.pendingAtStart, over: ep.overAtStart,
+      minBatch: setup.minBatch, rate: ep.rateBefore,
+    });
+    return ep.pot === a.pot && ep.virtBids === a.virtBids;
   });
 
-  const everyShareWithinPaid = state.epochs.every((ep) => {
-    if (!ep.settled) return true;
-    const { sumShares } = getEpochShareSummary(ep);
-    return sumShares <= ep.quotePaid;
+  // StartEpoch.NoReserveOnlyWhenOver (#L137-L138): rate > 0 and virtBids = 0 implies over.
+  const noReserve = started.every((ep) => !(ep.rateBefore > 0n && ep.virtBids === 0n) || ep.overAtStart === true);
+
+  // History.BidsCounted (#L78-L85): open receipts of an epoch never exceed its total; an unsettled epoch's
+  // receipts add up exactly and fit in 64 bits with the reserve bid.
+  const bidsCounted = started.every((ep) => {
+    const open = ep.receipts.filter((r) => !r.claimed).reduce((acc, r) => acc + r.amount, 0n);
+    const all = ep.receipts.reduce((acc, r) => acc + r.amount, 0n);
+    if (!ep.settled) return all === ep.totalBids && ep.totalBids + ep.virtBids < 2n ** 64n;
+    return open <= ep.totalBids;
   });
 
-  // Check for the subtle one-atom live pot edge case (pot == 1 && !dust && virtBids >= 1).
-  const hasZeroPayoutLivePot = state.epochs.some(
-    (ep) => ep.pot === 1n && !ep.dust && ep.virtBids >= 1n
-  );
+  // History.EscrowHoldsBids (#L152-L154): while an epoch is not settled, totalBids <= escrow.
+  const escrowHolds = !active || active.totalBids <= state.vault.escrow;
 
+  const settled = started.filter((ep) => ep.settled);
+
+  // SettleEpoch.PotIsShared (#L131-L134): quotePaid = paid, pending grows by paid, paid <= pot.
+  const potShared = settled.every((ep) => {
+    const paid = ep.totalBids === 0n ? 0n : (ep.pot * ep.totalBids) / (ep.totalBids + ep.virtBids);
+    const pendingGrew = ep.pendingBefore === undefined || ep.pendingAfterSettle === undefined
+      ? true
+      : ep.pendingAfterSettle === ep.pendingBefore + ep.quotePaid;
+    return ep.quotePaid === paid && ep.quotePaid <= ep.pot && pendingGrew;
+  });
+
+  // SettleEpoch.SettlesTheEpoch (#L153-L156): the epoch is settled and records quotePaid (checked with PotIsShared).
+  // SettleEpoch.SetsTheNextRate (#L160-L164): next rate = newRate, within [minRate, MAX], never more than double.
+  const setsRate = settled.every((ep) => {
+    const want = auditNewRate({ pot: ep.pot, virtBids: ep.virtBids, total: ep.totalBids, rate: ep.rateBefore, minRate: cfg.minRate });
+    const bounded = cfg.minRate <= ep.rateBefore && ep.rateBefore <= MAX_RATE_E6
+      ? cfg.minRate <= ep.rateAfter && ep.rateAfter <= MAX_RATE_E6 && ep.rateAfter <= 2n * ep.rateBefore
+      : true;
+    return ep.rateAfter === want && bounded;
+  });
+
+  // History.SharesCovered (#L88-L91): open receipts of settled epochs are owed no more than pendingClaims.
+  let openOwed = 0n;
+  for (const ep of settled) {
+    for (const r of ep.receipts) if (!r.claimed) openOwed += receiptShare(ep, r);
+  }
+  const sharesCovered = openOwed <= cfg.pendingClaims;
+
+  // History.ClaimsWithinPot (#L197-L200): claims of one epoch together pay at most that epoch's pot.
+  const claimsWithinPot = settled.every((ep) => {
+    const paidOut = ep.receipts.filter((r) => r.claimed).reduce((acc, r) => acc + (r.paidAmount ?? 0n), 0n);
+    return paidOut <= ep.pot;
+  });
+
+  // ClaimQuote.OwesLess (#L109-L112): pendingClaims falls by exactly what is paid.
+  const owesLess = claims.every((c) => c.pendingAfter === c.pendingBefore - c.pay);
+
+  // EveryBidderPaid.EveryShareIsPaid (#L136-L140): every open receipt of a settled epoch can be claimed and
+  // is paid exactly its share. Checked by claiming them all, in order, on a copy of the state.
+  let everyShare = true;
+  let claimNote = "No settled receipt is waiting.";
+  const waiting = settled.flatMap((ep) => ep.receipts.filter((r) => !r.claimed).map((r) => ({ ep, r })));
+  if (waiting.length > 0) {
+    let copy = state;
+    let paidCount = 0;
+    for (const { ep, r } of waiting) {
+      const want = receiptShare(ep, r);
+      const res = claimQuote(copy, { epochId: ep.epochId, bidder: r.bidder });
+      if (!res.ok || res.plan.pay !== want) { everyShare = false; break; }
+      copy = res.state;
+      paidCount += 1;
+    }
+    claimNote = everyShare
+      ? `${paidCount} waiting receipt${paidCount === 1 ? "" : "s"} claimed in a dry run, each paid exactly its share.`
+      : "A waiting receipt could not be claimed for exactly its share.";
+  } else if (claims.length > 0) {
+    everyShare = settled.every((ep) => ep.receipts.every((r) => !r.claimed || r.paidAmount === receiptShare(ep, r)));
+    claimNote = `${claims.length} claim${claims.length === 1 ? "" : "s"} made, each paid exactly its share.`;
+  }
+
+  const yn = (b) => (b ? "pass" : "fail");
   return [
     {
-      id: "LimitsOk",
-      step: "InitReward",
-      title: "InitReward.LimitsOk",
-      promise: "epochSlots in [32, 216,000], minBatch in [1, 4.61e12], and 1 <= minRate <= rate <= 10^12.",
-      status: limitsOk ? "pass" : "fail",
-      witness: `slots=${formatBigInt(cfg.epochSlots)}, minBatch=${formatBigInt(cfg.minBatch)}, rate=${formatBigInt(cfg.rate)}, minRate=${formatBigInt(cfg.minRate)}`,
+      id: "LimitsOk", step: "InitReward", title: "InitReward.LimitsOk",
+      promise: "32 <= epochSlots <= 216000, 1 <= minBatch <= 4611686018427, and 1 <= minRate <= rate <= 10^12.",
+      status: yn(limitsOk),
+      witness: `slots=${formatBigInt(setup.epochSlots)}, minBatch=${formatBigInt(setup.minBatch)}, rate=${formatBigInt(setup.rate)}, minRate=${formatBigInt(setup.minRate)}`,
       leanRef: { file: "Percolator/Reward/Audit/InitReward.lean", lineStart: 77, lineEnd: 79 },
     },
     {
-      id: "VaultCoversDebts",
-      step: "Global",
-      title: "History.VaultCoversDebts",
-      promise: "The quote vault always holds at least activeQuote + pendingClaims.",
-      status: vaultCoversDebts ? "pass" : "fail",
-      witness: `held (${formatBigInt(state.vault.held)}) >= active (${formatBigInt(cfg.activeQuote)}) + pending (${formatBigInt(cfg.pendingClaims)})`,
-      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 145, lineEnd: 149 },
+      id: "RewardFixed", step: "Global", title: "History.RewardFixed",
+      promise: "Of the reward's record only the current epoch, the rate, the open epoch's quote and the unpaid claims ever change, so the lowest rate never changes.",
+      status: yn(rewardFixed),
+      witness: `epochSlots=${formatBigInt(cfg.epochSlots)}, minBatch=${formatBigInt(cfg.minBatch)}, minRate=${formatBigInt(cfg.minRate)} (as set up)`,
+      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 61, lineEnd: 67 },
     },
     {
-      id: "NoReserveOnlyWhenOver",
-      step: "StartEpoch",
-      title: "StartEpoch.NoReserveOnlyWhenOver",
-      promise: "An epoch is sold without a reserve price (virtBids = 0) only when MarketRead.over holds (#499).",
-      status: noReserveOnlyWhenOver ? (hasZeroPayoutLivePot ? "note" : "pass") : "fail",
-      witness: lastEpoch
-        ? `Epoch #${formatBigInt(lastEpoch.epochId)}: pot=${formatBigInt(lastEpoch.pot)}, virtBids=${formatBigInt(lastEpoch.virtBids)}, dust=${lastEpoch.dust}`
+      id: "RateStaysInBounds", step: "Global", title: "History.RateStaysInBounds",
+      promise: "The reserve rate of every reward is always within the reward's own lowest rate and 10^12.",
+      status: yn(rateInBounds),
+      witness: `${formatBigInt(cfg.minRate)} <= ${formatBigInt(cfg.rate)} <= 1,000,000,000,000`,
+      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 203, lineEnd: 205 },
+    },
+    {
+      id: "VaultCoversDebts", step: "Global", title: "History.VaultCoversDebts",
+      promise: "The pot that is shown and all that is owed are really in the quote vault.",
+      status: yn(vaultCoversDebts),
+      witness: `pending ${formatBigInt(cfg.pendingClaims)} + active ${formatBigInt(cfg.activeQuote)} <= held ${formatBigInt(state.vault.held)}`,
+      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 145, lineEnd: 148 },
+    },
+    {
+      id: "SellsOnlyWhatIsThere", step: "StartEpoch", title: "StartEpoch.SellsOnlyWhatIsThere",
+      promise: "The new pot is what the vault holds and nobody is owed, or the largest part of it whose reserve bid stays within MAX_VIRT_BIDS.",
+      status: yn(sellsOnly),
+      witness: started.length ? `${started.length} epoch${started.length === 1 ? "" : "s"}: pot and virtBids match the Audit definition` : "No epoch started yet",
+      leanRef: { file: "Percolator/Reward/Audit/StartEpoch.lean", lineStart: 112, lineEnd: 114 },
+    },
+    {
+      id: "OpensTheNextEpoch", step: "StartEpoch", title: "StartEpoch.OpensTheNextEpoch",
+      promise: "The blank record becomes the next epoch, open from this slot for the reward's number of slots, with the pot, the reserve bid and no bids.",
+      status: yn(opensNext),
+      witness: started.length ? `epoch numbers 1..${started.length} in order, each ${formatBigInt(cfg.epochSlots)} slots long` : "No epoch started yet",
+      leanRef: { file: "Percolator/Reward/Audit/StartEpoch.lean", lineStart: 118, lineEnd: 123 },
+    },
+    {
+      id: "NoReserveOnlyWhenOver", step: "StartEpoch", title: "StartEpoch.NoReserveOnlyWhenOver",
+      promise: "A pot is sold without a reserve price only if the market is over.",
+      status: yn(noReserve),
+      witness: started.length
+        ? started.filter((ep) => ep.virtBids === 0n).length + " epoch(s) without a reserve price, all with the market over: " + String(noReserve)
         : "No epoch started yet",
-      leanRef: { file: "Percolator/Reward/Audit/StartEpoch.lean", lineStart: 135, lineEnd: 139 },
+      leanRef: { file: "Percolator/Reward/Audit/StartEpoch.lean", lineStart: 137, lineEnd: 138 },
     },
     {
-      id: "EscrowHoldsBids",
-      step: "SubmitBid",
-      title: "History.EscrowHoldsBids",
-      promise: "While an epoch is open, targetEscrow holds every target token bid; at settlement all bids are burned.",
-      status: escrowHoldsBids && bidsCountedOk ? "pass" : "fail",
+      id: "BidsCounted", step: "SubmitBid", title: "History.BidsCounted",
+      promise: "The open receipts of an epoch never say more than the epoch counted; an unsettled epoch's receipts add up exactly.",
+      status: yn(bidsCounted),
+      witness: active ? `open epoch #${formatBigInt(active.epochId)}: receipts sum to ${formatBigInt(active.totalBids)}` : `${started.length} epoch(s) checked`,
+      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 78, lineEnd: 85 },
+    },
+    {
+      id: "EscrowHoldsBids", step: "SubmitBid", title: "History.EscrowHoldsBids",
+      promise: "While an epoch is not settled, the escrow holds all the tokens bid in it.",
+      status: yn(escrowHolds),
       witness: active
-        ? `escrow (${formatBigInt(state.vault.escrow)}) == totalBids (${formatBigInt(active.totalBids)})`
-        : `No open epoch; escrow=0, totalBurned=${formatBigInt(state.vault.totalBurned)}`,
-      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 152, lineEnd: 158 },
+        ? `totalBids ${formatBigInt(active.totalBids)} <= escrow ${formatBigInt(state.vault.escrow)}`
+        : "No open epoch",
+      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 152, lineEnd: 154 },
     },
     {
-      id: "PotIsShared",
-      step: "SettleEpoch",
-      title: "SettleEpoch.PotIsShared",
-      promise: "Bidders are owed floor(pot * total / (total + virtBids)), never more than the pot.",
-      status: potIsSharedOk ? "pass" : "fail",
-      witness: lastEpoch && lastEpoch.settled
-        ? `Epoch #${formatBigInt(lastEpoch.epochId)}: paid=${formatBigInt(lastEpoch.quotePaid)} <= pot=${formatBigInt(lastEpoch.pot)}`
-        : "Settle an epoch to observe payout",
-      leanRef: { file: "Percolator/Reward/Audit/SettleEpoch.lean", lineStart: 130, lineEnd: 135 },
+      id: "PotIsShared", step: "SettleEpoch", title: "SettleEpoch.PotIsShared",
+      promise: "The bidders are owed their part of the pot, and no more than the pot.",
+      status: yn(potShared),
+      witness: settled.length ? `${settled.length} settled epoch(s): quotePaid = floor(pot * B / (B + V)) <= pot` : "Settle an epoch to check",
+      leanRef: { file: "Percolator/Reward/Audit/SettleEpoch.lean", lineStart: 131, lineEnd: 134 },
     },
     {
-      id: "SetsTheNextRate",
-      step: "SettleEpoch",
-      title: "SettleEpoch.SetsTheNextRate",
-      promise: "Next rate stays in [minRate, MAX_RATE_E6], never exceeds 2x old rate, and halves only below ceil(virtBids / 4).",
-      status: rateBoundsOk ? "pass" : "fail",
-      witness: lastEpoch && lastEpoch.settled
-        ? `${formatBigInt(lastEpoch.rateBefore)} -> ${formatBigInt(lastEpoch.rateAfter)} (minRate=${formatBigInt(cfg.minRate)})`
+      id: "SetsTheNextRate", step: "SettleEpoch", title: "SettleEpoch.SetsTheNextRate",
+      promise: "The next epoch's rate is the one defined above. From a rate within its bounds it stays within them, and it never more than doubles.",
+      status: yn(setsRate),
+      witness: settled.length
+        ? `last: ${formatBigInt(settled[settled.length - 1].rateBefore)} -> ${formatBigInt(settled[settled.length - 1].rateAfter)}`
         : `Current rate=${formatBigInt(cfg.rate)}`,
-      leanRef: { file: "Percolator/Reward/Audit/SettleEpoch.lean", lineStart: 158, lineEnd: 165 },
+      leanRef: { file: "Percolator/Reward/Audit/SettleEpoch.lean", lineStart: 160, lineEnd: 164 },
     },
     {
-      id: "EveryShareIsPaid",
-      step: "ClaimQuote",
-      title: "EveryBidderPaid.EveryShareIsPaid",
-      promise: "Sum of individual bidder floor-shares never exceeds epoch quotePaid, and pendingClaims covers every open receipt.",
-      status: everyShareWithinPaid ? "pass" : "fail",
-      witness: lastEpoch && lastEpoch.settled
-        ? `sum(shares)=${formatBigInt(getEpochShareSummary(lastEpoch).sumShares)} <= paid=${formatBigInt(lastEpoch.quotePaid)} (dust=${formatBigInt(getEpochShareSummary(lastEpoch).roundingDust)})`
-        : "Claim after settlement to observe",
-      leanRef: { file: "Percolator/Reward/Audit/EveryBidderPaid.lean", lineStart: 136, lineEnd: 145 },
+      id: "SharesCovered", step: "ClaimQuote", title: "History.SharesCovered",
+      promise: "All the open receipts of settled epochs of a reward together are owed no more than the reward records.",
+      status: yn(sharesCovered),
+      witness: `open shares ${formatBigInt(openOwed)} <= pendingClaims ${formatBigInt(cfg.pendingClaims)}`,
+      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 88, lineEnd: 91 },
+    },
+    {
+      id: "OwesLess", step: "ClaimQuote", title: "ClaimQuote.OwesLess",
+      promise: "What the reward still owes falls by exactly what is paid, and nothing else in the config changes.",
+      status: yn(owesLess),
+      witness: claims.length ? `${claims.length} claim(s): pendingClaims fell by exactly the amount paid` : "No claim yet",
+      leanRef: { file: "Percolator/Reward/Audit/ClaimQuote.lean", lineStart: 109, lineEnd: 112 },
+    },
+    {
+      id: "ClaimsWithinPot", step: "ClaimQuote", title: "History.ClaimsWithinPot",
+      promise: "All claims of one epoch together are paid at most that epoch's pot.",
+      status: yn(claimsWithinPot),
+      witness: settled.length ? `${settled.length} settled epoch(s) checked` : "No settled epoch yet",
+      leanRef: { file: "Percolator/Reward/Audit/History.lean", lineStart: 197, lineEnd: 200 },
+    },
+    {
+      id: "EveryShareIsPaid", step: "ClaimQuote", title: "EveryBidderPaid.EveryShareIsPaid",
+      promise: "Take any open receipts of settled epochs, in any order: every one of them succeeds, and each receipt gets its share, no more, no less.",
+      status: yn(everyShare),
+      witness: claimNote,
+      leanRef: { file: "Percolator/Reward/Audit/EveryBidderPaid.lean", lineStart: 136, lineEnd: 140 },
     },
   ];
 }
@@ -1075,8 +1241,9 @@ export const PRESETS = [
   },
   {
     id: "one-atom-pot",
-    label: "One-atom pot (reported issue)",
-    shortDesc: "Live market with minBatch=1 and 1 unallocated quote atom: pot=1, virtBids=1, paid=0, rate doubles.",
+    label: "One-atom pot (issue #484, item 3)",
+    shortDesc: "Known open issue, percolator-lean #484 item 3: a live market with minBatch=1 and 1 unallocated quote atom sells pot=1 with virtBids=1, so the bid is burned and paid=0.",
+    issueUrl: "https://github.com/aeyakovenko/percolator-lean/issues/484",
     params: { epochSlots: 64n, minBatch: 1n, rate: 10_000n, minRate: 10_000n },
     initialVault: 1n,
     over: false,

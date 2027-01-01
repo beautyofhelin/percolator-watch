@@ -244,12 +244,12 @@ test("SubmitBid and SettleEpoch reject out-of-window calls with exact Lean error
   assert.equal(lateBid.err, ERR.epochClosed);
 });
 
-test("One-atom pot preset is hidden behind ONE_ATOM_PRESET_ENABLED = false and reproduces the finding", () => {
-  assert.equal(ONE_ATOM_PRESET_ENABLED, false);
+test("One-atom pot preset is shown and reproduces issue #484 item 3", () => {
+  assert.equal(ONE_ATOM_PRESET_ENABLED, true);
   assert.equal(
     getVisiblePresets().some((p) => p.id === "one-atom-pot"),
-    false,
-    "one-atom-pot preset must be hidden while flag is false"
+    true,
+    "one-atom-pot preset must be visible"
   );
 
   const preset = getPresetById("one-atom-pot");

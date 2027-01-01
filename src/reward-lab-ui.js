@@ -92,6 +92,9 @@ export function mountRewardLab() {
     fundAmount: "10000",
     selectedEpochId: null,
     configOpen: false,
+    advancedOpen: false,
+    demoIndex: -1,
+    demoFrames: null,
     form: {
       epochSlots: initialPreset.params.epochSlots.toString(),
       minBatch: initialPreset.params.minBatch.toString(),
@@ -253,7 +256,7 @@ export function mountRewardLab() {
           <span class="rl-preset-label">Scenarios</span>
           <div class="pills rl-preset-pills">${buttons}</div>
         </div>
-        ${current ? `<p class="rl-preset-desc">${esc(current.shortDesc)}</p>` : ""}
+        ${current ? `<p class="rl-preset-desc">${esc(current.shortDesc)}${current.issueUrl ? ` <a href="${esc(current.issueUrl)}" target="_blank" rel="noopener">Issue #484</a>` : ""}</p>` : ""}
       </div>
     `;
   }
@@ -986,9 +989,114 @@ export function mountRewardLab() {
     render();
   }
 
+  // Guided 3-epoch story. Every frame is produced by the same port the console uses.
+  function buildDemoFrames() {
+    const frames = [];
+    let cur = initReward(
+      { epochSlots: 100n, minBatch: 1_000n, rate: 500_000n, minRate: 100_000n },
+      { initialVault: 10_000n, over: false, slot: 1_000n }
+    ).state;
+    const snap = (epoch, title, caption) => frames.push({ epoch, title, caption, state: cur });
+
+    snap(0, "The vault is funded", "The market's fees, 10,000 quote atoms, sit in the quote vault. The reserve rate starts at 0.5 target tokens per quote atom.");
+
+    cur = startEpoch(cur).state;
+    let ep = getActiveEpoch(cur);
+    snap(1, "Epoch 1 opens", "The auction puts the " + formatBigInt(ep.pot) + " quote in the vault up for sale. It also adds a reserve of " + formatBigInt(ep.virtBids) + " virtual bids, so a tiny bid cannot take the whole pot cheaply.");
+
+    cur = submitBid(cur, { bidder: "Alice", amount: 3_000n }).state;
+    cur = submitBid(cur, { bidder: "Bob", amount: 2_500n }).state;
+    cur = submitBid(cur, { bidder: "Carol", amount: 2_000n }).state;
+    ep = getActiveEpoch(cur);
+    snap(1, "Three bidders join", "Alice, Bob and Carol bid " + formatBigInt(ep.totalBids) + " target tokens together, more than the reserve of " + formatBigInt(ep.virtBids) + ". Their tokens wait in the escrow.");
+
+    cur = warpToEndSlot(cur).state;
+    cur = settleEpoch(cur).state;
+    let last = cur.epochs[cur.epochs.length - 1];
+    snap(1, "Epoch 1 settles", "Time is up. All " + formatBigInt(last.totalBids) + " bid tokens are burned. The bidders share " + formatBigInt(last.quotePaid) + " of the " + formatBigInt(last.pot) + " pot; the rest stays for later. Demand was strong, so the rate moves from " + formatBigInt(last.rateBefore) + " to " + formatBigInt(last.rateAfter) + ".");
+
+    cur = claimAllSettled(cur).state;
+    snap(1, "Bidders collect", "Each bidder claims their share of the quote. What rounding leaves behind stays in the vault and can be sold later.");
+
+    cur = fundVault(cur, 10_000n).state;
+    cur = startEpoch(cur).state;
+    ep = getActiveEpoch(cur);
+    snap(2, "Epoch 2 opens", "New fees arrive and Epoch 2 sells " + formatBigInt(ep.pot) + " quote, with a reserve of " + formatBigInt(ep.virtBids) + " virtual bids.");
+
+    cur = submitBid(cur, { bidder: "Dave", amount: ep.virtBids / 10n }).state;
+    ep = getActiveEpoch(cur);
+    snap(2, "Almost nobody bids", "Dave bids only " + formatBigInt(ep.totalBids) + ", less than a quarter of the reserve. The pot is mostly unwanted.");
+
+    cur = warpToEndSlot(cur).state;
+    cur = settleEpoch(cur).state;
+    cur = claimAllSettled(cur).state;
+    last = cur.epochs[cur.epochs.length - 1];
+    snap(2, "Epoch 2 settles: rate falls", "Dave's bid is burned and buys " + formatBigInt(last.quotePaid) + " quote. Because demand was weak, the rate halves from " + formatBigInt(last.rateBefore) + " to " + formatBigInt(last.rateAfter) + ", which makes the next epoch cheaper to win.");
+
+    cur = fundVault(cur, 10_000n).state;
+    cur = startEpoch(cur).state;
+    ep = getActiveEpoch(cur);
+    const mid = ep.virtBids / 2n;
+    cur = submitBid(cur, { bidder: "Alice", amount: mid }).state;
+    ep = getActiveEpoch(cur);
+    snap(3, "Epoch 3: some demand", "Epoch 3 sells " + formatBigInt(ep.pot) + " quote. Alice bids " + formatBigInt(ep.totalBids) + ", between a quarter of the reserve (" + formatBigInt(ep.virtBids) + ") and the full reserve.");
+
+    cur = warpToEndSlot(cur).state;
+    cur = settleEpoch(cur).state;
+    cur = claimAllSettled(cur).state;
+    last = cur.epochs[cur.epochs.length - 1];
+    snap(3, "Epoch 3 settles: rate holds", "Alice's bid is burned and buys " + formatBigInt(last.quotePaid) + " quote. Demand was middling, so the rate stays at " + formatBigInt(last.rateAfter) + ".");
+    return frames;
+  }
+
+  function renderHero() {
+    const frames = ui.demoFrames;
+    const idx = ui.demoIndex;
+    const frame = frames && idx >= 0 ? frames[idx] : null;
+    const running = frame && idx < frames.length - 1;
+    let story = "";
+    if (frame) {
+      const st = frame.state;
+      const chips = [1, 2, 3].map((n) => {
+        const e = st.epochs.find((x) => x.epochId === BigInt(n));
+        const cls = frame.epoch === n ? " is-current" : e ? " is-done" : "";
+        let line = "not started";
+        if (e && e.settled) line = "sold " + formatCompact(e.quotePaid) + " of " + formatCompact(e.pot);
+        else if (e) line = "pot " + formatCompact(e.pot) + " · bids " + formatCompact(e.totalBids);
+        return '<li class="rl-demo-epoch' + cls + '"><span class="rl-demo-epoch-n">Epoch ' + n + '</span><span class="mono">' + esc(line) + "</span></li>";
+      }).join("");
+      story =
+        '<div class="rl-demo" id="rl-demo" aria-live="polite">' +
+          '<div class="rl-demo-top">' +
+            '<span class="rl-demo-step mono">Step ' + (idx + 1) + " / " + frames.length + "</span>" +
+            '<span class="rl-demo-rate mono">Rate ' + formatBigInt(st.config.rate) + "</span>" +
+          "</div>" +
+          '<h3 class="rl-demo-title">' + esc(frame.title) + "</h3>" +
+          '<p class="rl-demo-caption">' + esc(frame.caption) + "</p>" +
+          '<ol class="rl-demo-epochs">' + chips + "</ol>" +
+          '<div class="rl-demo-controls">' +
+            '<button type="button" class="btn" data-action="demo-prev"' + (idx === 0 ? " disabled" : "") + ">Back</button>" +
+            (running
+              ? '<button type="button" class="btn btn-primary" data-action="demo-next">Next step</button>'
+              : '<button type="button" class="btn btn-primary" data-action="demo-start">Replay demo</button>') +
+            '<button type="button" class="btn btn-ghost" data-action="demo-open-console">Open the full console</button>' +
+          "</div>" +
+        "</div>";
+    }
+    return '<div class="rl-hero" id="rl-hero">' +
+      '<p class="rl-hero-lead">Each epoch, the reward auction sells the trading fees in its vault: bidders pay with the project\'s token, every bid is burned, and the rate rises or falls with demand.</p>' +
+      (frame ? "" : '<button type="button" class="btn btn-primary rl-hero-run" data-action="demo-start">Run a demo auction</button>') +
+      story +
+      "</div>";
+  }
+
   function render() {
     stage.innerHTML = `
       <div class="rl-shell">
+        ${renderHero()}
+        <details class="rl-advanced" id="rl-advanced" ${ui.advancedOpen ? "open" : ""}>
+          <summary class="rl-advanced-summary">Advanced console: set the rules, bid, settle and check every formula</summary>
+          <div class="rl-advanced-body">
         ${renderWalkthrough()}
         ${renderPresets()}
         ${renderTelemetry()}
@@ -1007,15 +1115,76 @@ export function mountRewardLab() {
           ${renderHistoryChart()}
           ${renderBidderLedger()}
           ${renderLog()}
-        </div>
+          </div>
+        </details>
       </div>
     `;
+  }
+
+  // On a short phone the story grows past the screen as steps are added, so the
+  // caption of the current step can slide under the sticky header. Bring the
+  // current step back under the header when that happens, and otherwise leave
+  // the scroll position alone.
+  function revealDemoStep() {
+    const step = stage.querySelector(".rl-demo");
+    if (!step) return;
+    const bar = document.querySelector(".topbar");
+    const barBottom = bar ? bar.getBoundingClientRect().bottom : 0;
+    const rect = step.getBoundingClientRect();
+    const controls = step.querySelector(".rl-demo-controls");
+    const controlsBottom = controls ? controls.getBoundingClientRect().bottom : rect.bottom;
+    const caption = step.querySelector(".rl-demo-caption") || step;
+    const captionTop = caption.getBoundingClientRect().top;
+    const hiddenAbove = rect.top < barBottom + 8;
+    const controlsBelow = controlsBottom > window.innerHeight - 8;
+    if (!hiddenAbove && !controlsBelow) return;
+    // Prefer keeping the caption on screen. Only follow the buttons down when
+    // the caption would still stay below the header.
+    if (controlsBelow && !hiddenAbove) {
+      const shift = controlsBottom - (window.innerHeight - 8);
+      if (captionTop - shift >= barBottom + 8) {
+        window.scrollBy({ top: shift, behavior: "instant" });
+        return;
+      }
+    }
+    step.scrollIntoView({ block: "start", behavior: "instant" });
   }
 
   stage.addEventListener("click", (ev) => {
     const target = ev.target.closest("[data-action], [data-preset], [data-wt-select], [data-wt-run], [data-bidder], [data-bid-quick], [data-fund-quick], [data-claim-epoch], [data-select-epoch], [data-promise-filter]");
     if (!target) return;
 
+    if (target.dataset.action === "demo-start") {
+      ui.demoFrames = buildDemoFrames();
+      ui.demoIndex = 0;
+      render();
+      revealDemoStep();
+      return;
+    }
+    if (target.dataset.action === "demo-next") {
+      if (ui.demoFrames && ui.demoIndex < ui.demoFrames.length - 1) ui.demoIndex += 1;
+      render();
+      revealDemoStep();
+      return;
+    }
+    if (target.dataset.action === "demo-prev") {
+      if (ui.demoIndex > 0) ui.demoIndex -= 1;
+      render();
+      revealDemoStep();
+      return;
+    }
+    if (target.dataset.action === "demo-open-console") {
+      ui.advancedOpen = true;
+      if (ui.demoFrames && ui.demoIndex >= 0) {
+        ui.state = ui.demoFrames[ui.demoIndex].state;
+        const eps = ui.state.epochs;
+        ui.selectedEpochId = eps.length ? eps[eps.length - 1].epochId.toString() : null;
+      }
+      render();
+      const adv = stage.querySelector("#rl-advanced");
+      if (adv) adv.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
     if (target.dataset.preset) {
       loadPreset(target.dataset.preset);
       return;
@@ -1141,6 +1310,11 @@ export function mountRewardLab() {
     }
   });
 
+  stage.addEventListener("toggle", (ev) => {
+    const t = ev.target;
+    if (t && t.id === "rl-advanced") ui.advancedOpen = t.open;
+  }, true);
+
   stage.addEventListener("change", (ev) => {
     const t = ev.target;
     if (t && t.id === "rl-over-toggle") {
@@ -1218,10 +1392,74 @@ export function mountRewardLab() {
   render();
 }
 
+// Deep links and the nav link scroll once, early. Proof Explorer and Spec Changes
+// above this section load later and grow, which pushes #reward-lab down after that
+// scroll has finished. Keep the section under the sticky header until the layout
+// stops moving, and stop as soon as the visitor scrolls or taps somewhere else.
+function keepRewardLabInView() {
+  const section = document.getElementById("reward-lab");
+  if (!section) return;
+  let active = false;
+  let timer = 0;
+  let lastHeight = -1;
+
+  const align = () => {
+    if (!active) return;
+    section.scrollIntoView({ block: "start", behavior: "instant" });
+  };
+  const stop = () => {
+    active = false;
+    if (timer) clearInterval(timer);
+    timer = 0;
+  };
+  const start = () => {
+    stop();
+    active = true;
+    lastHeight = document.documentElement.scrollHeight;
+    align();
+    requestAnimationFrame(() => requestAnimationFrame(align));
+    timer = setInterval(() => {
+      if (!active) return;
+      const h = document.documentElement.scrollHeight;
+      if (h !== lastHeight) {
+        lastHeight = h;
+        align();
+        return;
+      }
+      const bar = document.querySelector(".topbar");
+      const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+      const want = Math.max(margin, bar ? bar.getBoundingClientRect().height + 8 : 0);
+      const gap = section.getBoundingClientRect().top - (bar ? bar.getBoundingClientRect().bottom : 0);
+      if (gap < -1 || section.getBoundingClientRect().top > want + 24) align();
+      // Sections above can finish loading several seconds later, so a quiet
+      // stretch is not a reason to stop. The 8 s limit below ends the watch.
+    }, 120);
+    setTimeout(stop, 8000);
+  };
+
+  const isLabHash = () => location.hash === "#reward-lab";
+  if (isLabHash()) start();
+  window.addEventListener("hashchange", () => {
+    if (isLabHash()) start();
+    else stop();
+  });
+  document.addEventListener("click", (ev) => {
+    const a = ev.target && ev.target.closest ? ev.target.closest('a[href="#reward-lab"]') : null;
+    if (a) start();
+  }, true);
+  const userMoved = () => { if (active) stop(); };
+  for (const ev of ["wheel", "touchmove", "keydown"]) window.addEventListener(ev, userMoved, { passive: true });
+  window.addEventListener("pointerdown", (ev) => {
+    const a = ev.target && ev.target.closest ? ev.target.closest('a[href="#reward-lab"]') : null;
+    if (!a) userMoved();
+  }, { passive: true });
+}
+
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", mountRewardLab, { once: true });
+    document.addEventListener("DOMContentLoaded", () => { mountRewardLab(); keepRewardLabInView(); }, { once: true });
   } else {
     mountRewardLab();
+    keepRewardLabInView();
   }
 }
