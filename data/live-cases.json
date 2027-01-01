@@ -3,7 +3,7 @@
   "cluster": "mainnet-beta",
   "round": 17,
   "vault": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
-  "checkedAtUtc": "2026-12-31T22:54:48.918Z",
+  "checkedAtUtc": "2027-01-01T11:31:42.104Z",
   "rpcSource": "https://api.mainnet-beta.solana.com",
   "snapshotAnchor": {
     "capturedAtUtc": "2026-12-30T21:38:40Z",
@@ -14,7 +14,7 @@
     "balanceUsd": "8959.984309",
     "eventCount": 317
   },
-  "liveSlot": 488367363,
+  "liveSlot": 488577519,
   "liveBalanceMicro": "8960049912",
   "liveBalanceUsd": "8960.049912",
   "netDeltaSinceSnapshotMicro": "65603",
