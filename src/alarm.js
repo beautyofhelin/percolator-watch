@@ -124,8 +124,8 @@ export function evaluateAlarm({ mode, data, history }) {
           : "Live balance is higher than the reconciled snapshot",
         shortLabel: isOutflow ? "NEEDS REVIEW: OUTFLOW" : "LIVE · BALANCE UP SINCE SNAPSHOT",
         summary: isOutflow
-          ? `Live vault balance (${fmtMicroUsd(liveMicro)}) is ${signedDiff} below the last reconciled snapshot (${fmtMicroUsd(reconciledMicro)}). Post-snapshot transactions have not been classified yet — inspect recent vault signatures on Solana Explorer before assuming normal activity. This is not proof of theft.`
-          : `Live vault balance (${fmtMicroUsd(liveMicro)}) is ${signedDiff} above the last reconciled snapshot (${fmtMicroUsd(reconciledMicro)}). Post-snapshot movements have not been classified in the static replay yet.`,
+          ? `Live vault balance (${fmtMicroUsd(liveMicro)}) is ${signedDiff} below the last reconciled snapshot (${fmtMicroUsd(reconciledMicro)}). This alarm compares the live balance with the saved snapshot only. Live Vault Cases lists the moves recorded after the snapshot, and a newer move may not be listed yet. Check recent vault signatures on Solana Explorer before assuming normal activity. This is not proof of theft.`
+          : `Live vault balance (${fmtMicroUsd(liveMicro)}) is ${signedDiff} above the last reconciled snapshot (${fmtMicroUsd(reconciledMicro)}). This alarm compares the live balance with the saved snapshot only. Live Vault Cases lists the moves recorded after the snapshot.`,
         details: [
           `Live vault balance: ${fmtMicroUsd(liveMicro)} vs reconciled snapshot: ${fmtMicroUsd(reconciledMicro)} (${signedDiff}).`,
           "5/5 certified programs: upgrade keys burned and SHA-256 hashes match.",
