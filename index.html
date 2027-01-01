@@ -36,6 +36,7 @@
         <a href="#changes">Spec Changes</a>
         <a href="#reward-lab">Reward Lab</a>
         <a href="#below-floor">Below the Floor</a>
+        <a href="#ewma-lab">EWMA Lab</a>
         <a href="#break-vault">Break the Vault</a>
         <a href="#live-cases" class="nav-live-link">Live Cases <span class="nav-live-pill mono" id="nav-live-pill" hidden>0</span></a>
         <a href="#replay">Replay</a>
@@ -373,6 +374,17 @@
         </div>
       </div>
       <div id="bf-stage"><p class="bf-muted">Loading the price snapshot…</p></div>
+    </section>
+    <!-- EWMA ORACLE CRANK LAB: FAITHFUL SIMULATOR OF PERCOLATOR-LEAN EWMA ORACLE & INIT BIRTH-CHECK -->
+    <section id="ewma-lab" class="section el-section" aria-labelledby="ewma-lab-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">EWMA ORACLE LAB</p>
+          <h2 id="ewma-lab-title">Step through the Lean EWMA Oracle</h2>
+          <p class="el-sub">Simulate <code class="mono">Ewma.lean</code> slot by slot: half-step clamps, outage premium drift, band ceilings, the <code class="mono">C-1</code> stale-repeat guard, the <code class="mono">#497</code> $0.01 wind-down trap, <code class="mono">#519</code> floor rejections, and the <code class="mono">EV ≤ 0</code> Init birth-check at commit <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/tree/dcb141e039f59856d5ee39aa7a12546f18e4e0a9" target="_blank" rel="noopener">dcb141e0</a>.</p>
+        </div>
+      </div>
+      <div id="el-stage"><p class="el-empty-note">Loading EWMA Oracle Lab…</p></div>
     </section>
 
     <section id="last-pot" class="section lp-section" aria-labelledby="last-pot-title">
@@ -1005,6 +1017,7 @@
   <script type="module" src="./src/spec-changes-ui.js"></script>
   <script type="module" src="./src/reward-lab-ui.js"></script>
   <script type="module" src="./src/below-floor-ui.js"></script>
+  <script type="module" src="./src/ewma-lab-ui.js"></script>
   <dialog class="howto-dialog" id="howto-dialog" aria-labelledby="howto-title">
     <div class="howto-card">
       <p class="howto-kicker">Percolator Watch · Night Guard</p>
