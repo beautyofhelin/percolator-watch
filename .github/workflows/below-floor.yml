@@ -3,6 +3,12 @@ name: Update below the floor snapshot
 on:
   schedule:
     - cron: "41 */6 * * *"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "data/below-floor.json"
+      - "data/spec-changes.json"
+      - "data/live-cases.json"
   workflow_dispatch:
 
 permissions:
@@ -14,6 +20,9 @@ concurrency:
 
 jobs:
   sync-below-floor:
+    # Pushes made with the Actions token do not start workflows, and this also skips
+    # any push made by the Actions bot, so a data commit can never start this job again.
+    if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

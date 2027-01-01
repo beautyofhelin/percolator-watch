@@ -21,7 +21,7 @@ The page does the live check itself. On load, every 2 minutes while the tab is o
 
 One public RPC keeps only a short recent signature history and rejects lookups that start from an older signature. The scanner handles this by listing recent signatures and accepting them only when the oldest new move starts from the last recorded vault balance, so no move in between is skipped.
 
-The GitHub Action (`.github/workflows/live-cases.yml`) is a backup. It runs `scripts/live-cases.mjs`, which uses the same scanner, and updates `data/live-cases.json` (bounded to the latest 100 cases, committing only when the feed changes). It is scheduled every 15 minutes and also runs when `main` changes, but GitHub can delay or skip scheduled runs, so the published file can be several hours old. The page does not depend on it for freshness.
+The GitHub Action (`.github/workflows/live-cases.yml`) is a backup. It runs `scripts/live-cases.mjs`, which uses the same scanner, and updates `data/live-cases.json` (bounded to the latest 100 cases, committing only when the feed changes). It is scheduled every 15 minutes, but GitHub often runs scheduled jobs late or skips them, so the published file can be several hours old. It also runs when `main` changes, except for commits that only update the data files. The page does not depend on it for freshness.
 
 To refresh the feed locally:
 

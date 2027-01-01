@@ -1952,11 +1952,47 @@ function bindEvents() {
     });
   });
 
+  // Sections above the target (Proofs, Spec Changes, Reward Lab, Below the Floor, Last Pot)
+  // load their data after the first jump and grow, which pushes the target down.
+  // Keep the linked section in place while the layout settles, unless the visitor scrolls,
+  // taps or presses a key, or the link points at an item inside a section.
+  let settleTimer = null;
+  function keepHashTargetPlaced(id) {
+    if (settleTimer) { clearInterval(settleTimer); settleTimer = null; }
+    const el = document.getElementById(id);
+    if (!el || !el.classList.contains("section")) return;
+    const startHash = location.hash;
+    let stopped = false;
+    const stop = () => { stopped = true; };
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"];
+    for (const ev of events) window.addEventListener(ev, stop, { passive: true });
+    const started = Date.now();
+    const finish = () => {
+      clearInterval(settleTimer);
+      settleTimer = null;
+      for (const ev of events) window.removeEventListener(ev, stop);
+    };
+    settleTimer = setInterval(() => {
+      if (stopped || location.hash !== startHash || Date.now() - started > 8000) { finish(); return; }
+      const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      const top = el.getBoundingClientRect().top;
+      if (Math.abs(top - margin) > 4) el.scrollIntoView({ behavior: "instant", block: "start" });
+    }, 200);
+  }
+
+  function jumpToHash() {
+    const raw = location.hash.slice(1);
+    if (!raw) return;
+    const id = raw.split(/[&?]/)[0];
+    jumpToTarget(id, false);
+    if (id === raw) keepHashTargetPlaced(id);
+  }
+
   if (location.hash && location.hash.length > 1) {
-    jumpToTarget(location.hash.slice(1), false);
+    jumpToHash();
   }
   window.addEventListener("hashchange", () => {
-    if (location.hash && location.hash.length > 1) jumpToTarget(location.hash.slice(1), false);
+    if (location.hash && location.hash.length > 1) jumpToHash();
   });
 
   // Audit Proved/Assumed filter pills
