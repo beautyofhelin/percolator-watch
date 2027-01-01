@@ -1949,6 +1949,7 @@ function bindEvents() {
       if (!targetEl) return;
       e.preventDefault();
       jumpToTarget(targetId, isMapLink);
+      settleClickedTarget(targetEl);
     });
   });
 
@@ -1980,7 +1981,39 @@ function bindEvents() {
     }, 200);
   }
 
+  // A smooth scroll can stop early when sections above the target load along the way.
+  // Once the scroll has stopped, finish the jump unless the visitor took over.
+  let clickWatchStop = null;
+  function settleClickedTarget(el) {
+    if (clickWatchStop) clickWatchStop();
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"];
+    let lastY = window.scrollY;
+    let still = 0;
+    const started = Date.now();
+    const cleanup = () => {
+      clearInterval(timer);
+      for (const ev of events) window.removeEventListener(ev, cleanup);
+      if (clickWatchStop === cleanup) clickWatchStop = null;
+    };
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - started;
+      if (elapsed > 3000) { cleanup(); return; }
+      const y = window.scrollY;
+      still = Math.abs(y - lastY) < 1 ? still + 1 : 0;
+      lastY = y;
+      if (elapsed < 400 || still < 2) return;
+      const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      if (Math.abs(el.getBoundingClientRect().top - margin) > 4) {
+        el.scrollIntoView({ behavior: "instant", block: "start" });
+      }
+      cleanup();
+    }, 100);
+    clickWatchStop = cleanup;
+    for (const ev of events) window.addEventListener(ev, cleanup, { passive: true });
+  }
+
   function jumpToHash() {
+    if (clickWatchStop) clickWatchStop();
     const raw = location.hash.slice(1);
     if (!raw) return;
     const id = raw.split(/[&?]/)[0];
