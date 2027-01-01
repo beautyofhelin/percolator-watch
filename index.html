@@ -33,6 +33,7 @@
         <a href="#guard">Night Guard</a>
         <a href="#last-pot">Last Pot</a>
         <a href="#proofs">Proofs</a>
+        <a href="#changes">Spec Changes</a>
         <a href="#break-vault">Break the Vault</a>
         <a href="#live-cases" class="nav-live-link">Live Cases <span class="nav-live-pill mono" id="nav-live-pill" hidden>0</span></a>
         <a href="#replay">Replay</a>
@@ -334,6 +335,18 @@
         </div>
       </div>
       <div id="px-stage"><p class="px-note">Loading the proof index…</p></div>
+    </section>
+
+    <!-- SPEC CHANGES: TIMELINE OF AUDIT PROMISES, THEOREMS, PROOF LINKS, AND SORRY/AXIOM DELTAS -->
+    <section id="changes" class="section sc-section" aria-labelledby="changes-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">SPEC CHANGES</p>
+          <h2 id="changes-title">How the Lean spec changed</h2>
+          <p class="sc-sub">Every Audit promise added, removed, or reworded, every theorem rename, proof link shift, and sorry/axiom change in percolator-lean, built from real git history and linked to the exact commit and line.</p>
+        </div>
+      </div>
+      <div id="sc-stage"><p class="sc-note">Loading spec change history…</p></div>
     </section>
 
     <section id="last-pot" class="section lp-section" aria-labelledby="last-pot-title">
@@ -963,6 +976,7 @@
 
   <script type="module" src="./src/app.js"></script>
   <script type="module" src="./src/proofs-ui.js"></script>
+  <script type="module" src="./src/spec-changes-ui.js"></script>
   <dialog class="howto-dialog" id="howto-dialog" aria-labelledby="howto-title">
     <div class="howto-card">
       <p class="howto-kicker">Percolator Watch · Night Guard</p>

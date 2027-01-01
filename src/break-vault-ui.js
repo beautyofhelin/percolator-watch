@@ -5,6 +5,7 @@ import {
   SCENARIOS, INSTRUCTIONS, GROUPS, CHALLENGES, ISSUES, LEAN_COMMIT, LEAN_SHORT,
   instructionsFor, defaultParams, runAttack, checkChallenge, cite, ledger,
 } from "./attack-model.js";
+import { encodeAttack, decodeAttack, extractAttackToken } from "./attack-share.js";
 
 const SHORT = {
   c1: "Alice's portfolio",
@@ -103,12 +104,14 @@ export function initBreakVault() {
     '<div class="bv-keys" id="bv-keys" hidden></div>' +
     '<div class="bv-chalbar" id="bv-chalbar" role="list" aria-label="Challenges"></div>' +
     '<div class="bv-brief" id="bv-brief"></div>' +
+    '<div class="bv-share-banner" id="bv-share-banner" hidden role="status" aria-live="polite"></div>' +
     '<div class="bv-status" id="bv-status" aria-live="polite"></div>' +
     '<div class="bv-timeline" id="bv-timeline" aria-label="Run timeline"></div>' +
     '<div class="bv-grid">' +
     '<div class="bv-col bv-palette-col"><h4 class="bv-h">Instructions</h4><div class="bv-palette" id="bv-palette"></div></div>' +
     '<div class="bv-col bv-plan-col"><div class="bv-plan-head"><h4 class="bv-h">Your attack <span class="mono" id="bv-count"></span></h4>' +
-    '<div class="bv-plan-tools"><button type="button" class="bv-mini" id="bv-hint" title="Show a hint">Hint</button><button type="button" class="bv-mini" id="bv-load" title="Load a worked attempt" hidden>Show one solution</button><button type="button" class="bv-mini" id="bv-clear" title="Clear (C)">Clear</button></div></div>' +
+    '<div class="bv-plan-tools"><button type="button" class="bv-mini bv-copy-link" id="bv-copy-link" title="Copy a shareable link to this attack">Copy link</button><button type="button" class="bv-mini" id="bv-hint" title="Show a hint">Hint</button><button type="button" class="bv-mini" id="bv-load" title="Load a worked attempt" hidden>Show one solution</button><button type="button" class="bv-mini" id="bv-clear" title="Clear (C)">Clear</button></div></div>' +
+    '<div class="bv-copy-fallback" id="bv-copy-fallback" hidden></div>' +
     '<p class="bv-hint" id="bv-hintbox" hidden></p>' +
     '<ol class="bv-plan" id="bv-plan" aria-label="Attack steps"></ol>' +
     '<div class="bv-runbar">' +
@@ -149,6 +152,7 @@ export function initBreakVault() {
   }
 
   function setChallenge(i) {
+    const sb = $("bv-share-banner"); if (sb) sb.hidden = true;
     st.challenge = Math.max(0, Math.min(CHALLENGES.length - 1, i));
     st.mode = "challenge";
     st.scenario = challenge().scenario;
@@ -159,6 +163,7 @@ export function initBreakVault() {
   }
 
   function setSandbox(scn) {
+    const sb = $("bv-share-banner"); if (sb) sb.hidden = true;
     st.mode = "sandbox";
     st.sandboxScenario = scn || st.sandboxScenario;
     st.scenario = st.sandboxScenario;
@@ -865,7 +870,147 @@ export function initBreakVault() {
     onKey(e);
   });
 
-  setChallenge(0);
+
+  let copyTimer = null;
+
+  function showShareBanner(msg, isError) {
+    const el = $("bv-share-banner");
+    if (!el) return;
+    el.hidden = false;
+    el.className = "bv-share-banner" + (isError ? " is-error" : " is-ok");
+    el.innerHTML =
+      '<span class="bv-share-msg">' + esc(msg) + "</span>" +
+      '<button type="button" class="bv-mini bv-share-close" aria-label="Dismiss notice">Dismiss</button>';
+    el.querySelector(".bv-share-close").addEventListener("click", () => {
+      el.hidden = true;
+    });
+  }
+
+  function hideCopyFallback() {
+    const fb = $("bv-copy-fallback");
+    if (fb) {
+      fb.hidden = true;
+      fb.innerHTML = "";
+    }
+  }
+
+  function showCopyFallback(url) {
+    const fb = $("bv-copy-fallback");
+    if (!fb) return;
+    fb.hidden = false;
+    fb.innerHTML =
+      '<label class="bv-copy-fb-label" for="bv-copy-fb-input">Copy this attack link:</label>' +
+      '<div class="bv-copy-fb-row">' +
+      '<input id="bv-copy-fb-input" class="bv-copy-fb-input mono" type="text" readonly value="' + esc(url) + '">' +
+      '<button type="button" class="bv-mini" id="bv-copy-fb-close">Close</button>' +
+      "</div>";
+    const inp = fb.querySelector("#bv-copy-fb-input");
+    inp.focus();
+    inp.select();
+    fb.querySelector("#bv-copy-fb-close").addEventListener("click", hideCopyFallback);
+  }
+
+  async function copyTextWithFallback(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (ok) return true;
+    } catch {}
+    return false;
+  }
+
+  async function copyAttackLink() {
+    const btn = $("bv-copy-link");
+    if (!st.steps.length) {
+      showShareBanner("Add at least one instruction step before copying a shareable attack link.", true);
+      return;
+    }
+    hideCopyFallback();
+    const hash = encodeAttack({
+      mode: st.mode,
+      challengeId: st.mode === "challenge" ? challenge().id : undefined,
+      scenario: st.scenario,
+      steps: st.steps,
+    });
+    const baseUrl = location.origin && location.origin !== "null"
+      ? location.origin + location.pathname + location.search
+      : location.href.split("#")[0];
+    const fullUrl = baseUrl + hash;
+    try {
+      if (location.hash !== hash) history.replaceState(null, "", hash);
+    } catch {}
+    const copied = await copyTextWithFallback(fullUrl);
+    if (copied) {
+      if (copyTimer) clearTimeout(copyTimer);
+      btn.textContent = "Link copied!";
+      btn.classList.add("is-copied");
+      copyTimer = setTimeout(() => {
+        btn.textContent = "Copy link";
+        btn.classList.remove("is-copied");
+      }, 2200);
+    } else {
+      showCopyFallback(fullUrl);
+    }
+  }
+
+  function applyHashAttack(scrollIntoView) {
+    const token = extractAttackToken(location.hash);
+    if (token === null) return false;
+    const decoded = decodeAttack(location.hash);
+    if (!decoded.ok) {
+      setChallenge(0);
+      showShareBanner("Could not load shared attack link: " + decoded.error + " Showing Challenge 1 instead.", true);
+      if (scrollIntoView) root.scrollIntoView({ block: "start", behavior: "auto" });
+      return true;
+    }
+    if (decoded.mode === "challenge") {
+      st.mode = "challenge";
+      st.challenge = decoded.challengeIndex;
+      st.scenario = decoded.scenario;
+    } else {
+      st.mode = "sandbox";
+      st.sandboxScenario = decoded.scenario;
+      st.scenario = decoded.scenario;
+    }
+    st.steps = decoded.steps;
+    st.selected = decoded.steps.length ? 0 : -1;
+    resetRun();
+    renderAll();
+    const label = decoded.mode === "challenge"
+      ? "Challenge " + CHALLENGES[decoded.challengeIndex].n
+      : "Sandbox (" + SCENARIOS[decoded.scenario].name + ")";
+    const stepWord = decoded.steps.length === 1 ? "1 step" : decoded.steps.length + " steps";
+    showShareBanner("Loaded shared attack for " + label + " (" + stepWord + "). Press Run attack or Step to play it through.", false);
+    if (scrollIntoView) root.scrollIntoView({ block: "start", behavior: "auto" });
+    return true;
+  }
+
+  $("bv-copy-link").addEventListener("click", copyAttackLink);
+  window.addEventListener("hashchange", () => {
+    if (location.hash.startsWith("#break-vault") && extractAttackToken(location.hash) !== null) {
+      applyHashAttack(true);
+    }
+  });
+
+  if (!applyHashAttack(true)) {
+    setChallenge(0);
+  }
+
 
   // Debug hook for tests.
   root.__bv = st;

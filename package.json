@@ -13,7 +13,8 @@
     "snapshot": "node scripts/snapshot.mjs",
     "serve": "python3 -m http.server 8000",
     "history": "node scripts/history.mjs",
-    "live-cases": "node scripts/live-cases.mjs"
+    "live-cases": "node scripts/live-cases.mjs",
+    "spec-changes": "node scripts/spec-changes.mjs"
   },
   "keywords": [
     "solana",

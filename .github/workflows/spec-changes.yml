@@ -1,0 +1,52 @@
+name: Update spec changes timeline
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spec-changes-feed
+  cancel-in-progress: false
+
+jobs:
+  sync-spec-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Rebuild spec changes and commit if changed
+        run: |
+          git config user.name "beautyofhelin"
+          git config user.email "beautyofhelin@gmail.com"
+          for attempt in 1 2 3 4; do
+            node scripts/spec-changes.mjs
+            if git diff --quiet -- data/spec-changes.json; then
+              echo "Spec changes unchanged."
+              exit 0
+            fi
+            node --test test/spec-changes.test.mjs
+            git add data/spec-changes.json
+            git commit -m "Update spec changes timeline"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push failed; refreshing from main before retrying."
+            sleep $((attempt * 3))
+            git fetch origin main
+            git reset --hard origin/main
+          done
+          echo "Could not publish spec changes."
+          exit 1
