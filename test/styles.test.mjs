@@ -17,6 +17,14 @@ const INTENTIONAL_UNSTYLED_CLASSES = new Set([
   "milestone-btn",      // JS event hook on .btn.btn-sm replay milestone buttons
   "speed-btn",          // JS event hook on .btn.btn-sm replay speed buttons
   "station-tab",        // Styled via .station-tabs button and used as JS tab hook
+  "bv-all",              // Break the Vault ALL toggle, styled via .bv-mini
+  "bv-empty-cmd",        // Text inside the terminal empty state
+  "bv-g-",               // Prefix of ledger group classes (bv-g-vault etc.)
+  "bv-palette-col",      // Layout hook inside .bv-grid
+  "bv-plan-col",         // Layout hook inside .bv-grid
+  "bv-run",              // Break the Vault run button, styled via .btn.btn-primary
+  "bv-step",             // Break the Vault step button, styled via .btn
+  "is-",                 // Prefix of timeline state classes (is-ok, is-no, is-todo)
 ]);
 
 function extractCssClasses(css) {

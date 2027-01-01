@@ -29,6 +29,7 @@ import { sound } from "./sound.js";
 import { createRevealGuard } from "./reveal-guard.js";
 import { initLiveCases } from "./live-cases-ui.js";
 import { initLastPot } from "./last-pot-ui.js";
+import { initBreakVault } from "./break-vault-ui.js";
 import { isUsableFeed } from "./live-feed.js";
 import { createTimerPreference } from "./timer-pref.js";
 
@@ -2310,3 +2311,4 @@ boot().catch((err) => {
 });
 
 initLastPot();
+initBreakVault();
