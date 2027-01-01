@@ -688,8 +688,8 @@ export const PRESETS = [
     events: [
       { dt: 2, fresh: true, priceUsd: 0.0105, confBps: 10, note: "Normal market at $0.0105." },
       { dt: 2, fresh: true, rawText: "0.00000065", priceUsd: 0.00000065, confBps: 10, note: "Before the fix (dcb141e0): fresh price $0.00000065 -> quoteOf floors to 0 -> PErr.invalidParams.", noteAfter: "After the fix (2305864f): $0.00000065 sets tiny, so quoteOf reads $0.000001 and crankPlan targets $0.01." },
-      { dt: 2, fresh: true, rawText: "0.00000012", priceUsd: 0.00000012, confBps: 10, note: "Before the fix (dcb141e0): fresh price $0.00000012 -> rejected before crankPlan; mark stays unchanged.", noteAfter: "After the fix (2305864f): $0.00000012 is also read as $0.000001 and passed to crankPlan." },
-      { dt: 2, fresh: true, rawText: "0.000001", priceUsd: 0.000001, confBps: 10, note: "At exact $0.000001 (1 E6), quoteOf accepts it -> crankPlan clamps to $0.01.", noteAfter: "At exact $0.000001 (1 E6), quoteOf accepts the price and passes it to crankPlan." },
+      { dt: 2, fresh: true, rawText: "0.00000012", priceUsd: 0.00000012, confBps: 10, note: "Before the fix (dcb141e0): fresh price $0.00000012 -> rejected before crankPlan; mark stays unchanged.", noteAfter: "After the fix (2305864f): quoteOf reads $0.00000012 as $0.000001 and passes it to crankPlan. Once the mark is $0.01, the #497 wind-down rule can still refuse the crank." },
+      { dt: 2, fresh: true, rawText: "0.000001", priceUsd: 0.000001, confBps: 10, note: "At exact $0.000001 (1 E6), quoteOf accepts it -> crankPlan clamps to $0.01.", noteAfter: "At exact $0.000001 (1 E6), quoteOf accepts the price and passes it to crankPlan. Once the mark is $0.01, the #497 wind-down rule can still refuse the crank." },
       { dt: 2, fresh: true, priceUsd: 0.0102, confBps: 10, note: "Above $0.01: normal cranks continue." },
     ],
   },
@@ -846,6 +846,8 @@ export function runScenario(preset, paramOverrides = {}, extraEvents = [], opts 
       bandLo,
       bandHi,
       feedPrice,
+      // What quoteOf handed to crankPlan (tiny prices read as 1 E6 after the fix), for the chart.
+      feedRead: res.trace?.quoteCheck && res.trace.quoteCheck.status !== "refused" ? res.trace.quoteCheck.scaled : feedPrice,
       rawText: ev.rawText ?? null,
       fresh: Boolean(ev.fresh),
       confBps,

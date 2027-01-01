@@ -158,7 +158,7 @@ function renderChartSvg(run, selectedIdx) {
     const bHi = Number(s.bandHi) / 1e6;
     if (Math.abs(bHi - mUsd) <= Math.max(mUsd * 0.15, 0.005)) vals.push(bHi);
     if (Math.abs(bLo - mUsd) <= Math.max(mUsd * 0.15, 0.005)) vals.push(bLo);
-    const fUsd = Number(s.feedPrice) / 1e6;
+    const fUsd = Number(s.feedRead ?? s.feedPrice) / 1e6;
     if (fUsd > 0 || s.rawText) vals.push(fUsd);
   }
   let minY = Math.min(...vals);
@@ -206,7 +206,7 @@ function renderChartSvg(run, selectedIdx) {
     .reverse();
   const bandPoly = `<polygon class="el-band-area" points="${[...topPts, ...botPts].join(" ")}" />`;
 
-  const feedPts = steps.map((s, i) => `${xOf(i).toFixed(1)},${clampY(Number(s.feedPrice) / 1e6).toFixed(1)}`).join(" ");
+  const feedPts = steps.map((s, i) => `${xOf(i).toFixed(1)},${clampY(Number(s.feedRead ?? s.feedPrice) / 1e6).toFixed(1)}`).join(" ");
   const lastLivePts = steps.map((s, i) => `${xOf(i).toFixed(1)},${clampY(Number(s.lastLive) / 1e6).toFixed(1)}`).join(" ");
   const markPts = steps.map((s, i) => `${xOf(i).toFixed(1)},${clampY(Number(s.mark) / 1e6).toFixed(1)}`).join(" ");
 
@@ -231,7 +231,7 @@ function renderChartSvg(run, selectedIdx) {
   steps.forEach((s, i) => {
     const x = xOf(i);
     const yMark = clampY(Number(s.mark) / 1e6);
-    const yFeed = clampY(Number(s.feedPrice) / 1e6);
+    const yFeed = clampY(Number(s.feedRead ?? s.feedPrice) / 1e6);
     const isSel = i === selectedIdx;
 
     if (steps.length <= 14 || i % 2 === 0 || i === steps.length - 1 || isSel) {
