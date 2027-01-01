@@ -5560,3 +5560,28 @@ html { scrollbar-gutter: auto; }
   }
   .topbar .nav a { font-size: 0.8rem; }
 }
+
+/* Tablet header: keep two rows; the section links scroll sideways within the header. */
+@media (min-width: 721px) and (max-width: 1100px) and (min-height: 601px), (min-width: 721px) and (max-width: 1100px) and (orientation: portrait) {
+  .topbar .topbar-inner {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 6px 14px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  .topbar .brand { grid-row: 1; grid-column: 1; justify-self: start; }
+  .topbar .topbar-controls { grid-row: 1; grid-column: 2; justify-self: end; }
+  .topbar .nav {
+    grid-row: 2; grid-column: 1 / -1;
+    display: flex; flex-wrap: nowrap;
+    gap: 14px;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 4px 0 6px;
+    scrollbar-width: thin;
+    scrollbar-color: #2e4952 transparent;
+  }
+  .topbar .nav a { flex: 0 0 auto; white-space: nowrap; }
+}
