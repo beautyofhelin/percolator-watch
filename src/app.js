@@ -31,6 +31,7 @@ import { initLiveCases } from "./live-cases-ui.js";
 import { initLastPot } from "./last-pot-ui.js";
 import { initBreakVault } from "./break-vault-ui.js";
 import { isUsableFeed } from "./live-feed.js";
+import { scanLiveCases, createBrowserRpc, mergeBrowserScan } from "./live-scan.js";
 import { createTimerPreference } from "./timer-pref.js";
 
 const $ = (id) => document.getElementById(id);
@@ -2278,9 +2279,40 @@ async function boot() {
   renderAudit();
   renderAll();
   initReplay();
+  // Published feed from the repository, plus this page's own read-only check of the vault.
+  let publishedFeed = null;
+  let shownFeed = null;
+  let chainRpc = null;
+  let chainScanPending = null;
+  const checkChain = (base) => {
+    if (chainScanPending) return chainScanPending;
+    if (!chainRpc) chainRpc = createBrowserRpc();
+    chainScanPending = scanLiveCases({
+      round,
+      history,
+      existingFeed: base,
+      rpc: chainRpc,
+      maxNewTransactions: 40,
+      // publicnode answers getTokenAccountBalance with 403, which the browser logs as an error.
+      preferAccountInfo: true,
+    })
+      .then((scan) => mergeBrowserScan(base, scan))
+      .catch(() => ({ feed: base, addedSignatures: [], checked: false }))
+      .finally(() => { chainScanPending = null; });
+    return chainScanPending;
+  };
   const loadRoundFeed = async () => {
     const feed = await fetchLiveFeed();
-    return isUsableFeed(feed, round.vault) ? feed : null;
+    if (isUsableFeed(feed, round.vault)) publishedFeed = feed;
+    if (!publishedFeed) return shownFeed;
+    const merged = await checkChain(publishedFeed);
+    if (merged.checked) {
+      shownFeed = merged.feed;
+    } else if (!shownFeed || (shownFeed.publishedCheckedAtUtc || shownFeed.checkedAtUtc) !== publishedFeed.checkedAtUtc) {
+      // Keep cases found by an earlier live check of the same published feed; otherwise show the published feed.
+      shownFeed = publishedFeed;
+    }
+    return shownFeed;
   };
   state.liveCasesUi = initLiveCases({
     feed: null,
@@ -2289,8 +2321,19 @@ async function boot() {
     sound,
     onReloadFeed: loadRoundFeed,
   });
-  initialLiveFeed.then((feed) => {
-    state.liveCasesUi.setFeed(isUsableFeed(feed, round.vault) ? feed : null);
+  initialLiveFeed.then(async (feed) => {
+    const usable = isUsableFeed(feed, round.vault) ? feed : null;
+    publishedFeed = usable;
+    shownFeed = usable;
+    state.liveCasesUi.setFeed(usable);
+    if (!usable) return;
+    const merged = await checkChain(usable);
+    if (merged.checked) {
+      shownFeed = merged.feed;
+      state.liveCasesUi.setFeed(shownFeed);
+    } else {
+      state.liveCasesUi.setFeed({ ...usable, liveCheckUnavailable: true });
+    }
   });
   markStartButtonsReady();
 

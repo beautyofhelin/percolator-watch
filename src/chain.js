@@ -16,7 +16,8 @@ export class RpcError extends Error {
 /** A public RPC that does not answer within this time counts as failed, so the page never waits forever. */
 export const RPC_TIMEOUT_MS = 12000;
 
-async function call(url, method, params, fetchFn, timeoutMs = RPC_TIMEOUT_MS) {
+/** Low-level read-only JSON-RPC call with a timeout. Exported for the shared live-case scanner. */
+export async function call(url, method, params, fetchFn, timeoutMs = RPC_TIMEOUT_MS) {
   const ctrl = typeof AbortController === "function" ? new AbortController() : null;
   let timer = null;
   let timedOut = false;
@@ -61,7 +62,8 @@ async function call(url, method, params, fetchFn, timeoutMs = RPC_TIMEOUT_MS) {
 }
 
 /** Try each endpoint in order, with one short retry on transient 429/5xx/timeout when retries > 0. */
-async function withRpc(urls, fn, retries = 1) {
+/** Try each endpoint in order. Exported for the shared live-case scanner. */
+export async function withRpc(urls, fn, retries = 1) {
   let last;
   const failures = [];
   for (let pass = 0; pass <= retries; pass++) {
