@@ -32,6 +32,7 @@
       <nav class="nav" aria-label="Sections">
         <a href="#guard">Night Guard</a>
         <a href="#last-pot">Last Pot</a>
+        <a href="#proofs">Proofs</a>
         <a href="#break-vault">Break the Vault</a>
         <a href="#live-cases" class="nav-live-link">Live Cases <span class="nav-live-pill mono" id="nav-live-pill" hidden>0</span></a>
         <a href="#replay">Replay</a>
@@ -322,6 +323,19 @@
     </section>
 
     <!-- LAST POT DESK: TRAINING SLIPS FROM THE LEAN STARTEPOCH RULE -->
+
+    <!-- PROOF EXPLORER: PROMISES OF THE LEAN AUDIT PAGES AND THE THEOREMS THAT STATE THEM -->
+    <section id="proofs" class="section px-section" aria-labelledby="proofs-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">PROOF EXPLORER</p>
+          <h2 id="proofs-title">What is promised, and which theorem proves it</h2>
+          <p class="px-sub">Every promise on the Audit pages of percolator-lean, in the page's own words, with the theorems that state it. Search them, filter by program, and see which promise pages belong to the Break the Vault challenges.</p>
+        </div>
+      </div>
+      <div id="px-stage"><p class="px-note">Loading the proof index…</p></div>
+    </section>
+
     <section id="last-pot" class="section lp-section" aria-labelledby="last-pot-title">
       <div class="section-head lp-head">
         <div>
@@ -948,6 +962,7 @@
   </footer>
 
   <script type="module" src="./src/app.js"></script>
+  <script type="module" src="./src/proofs-ui.js"></script>
   <dialog class="howto-dialog" id="howto-dialog" aria-labelledby="howto-title">
     <div class="howto-card">
       <p class="howto-kicker">Percolator Watch · Night Guard</p>
