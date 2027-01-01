@@ -5510,3 +5510,24 @@ html { scrollbar-gutter: auto; }
   .el-preset-name { font-size: 0.8rem; }
   .el-section { scroll-margin-top: 84px; }
 }
+
+.el-form-error {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 92, 108, 0.45);
+  background: rgba(255, 92, 108, 0.12);
+  color: #ffb3bc;
+  font-size: 0.82rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-section *,
+  .el-section *::before,
+  .el-section *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

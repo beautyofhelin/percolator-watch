@@ -30,8 +30,8 @@ export const FEED_KINDS = Object.freeze({
 
 export const ERRORS = Object.freeze({
   INVALID_PARAMS: { name: "PErr.invalidParams", code: 103 },
-  FEED_STALE: { name: "OErr.feedStale", code: 702 },
-  BAD_FEED_FORMAT: { name: "OErr.badFeedFormat", code: 700 },
+  FEED_STALE: { name: "OErr.feedStale", code: 300 },
+  BAD_FEED_FORMAT: { name: "OErr.badFeedFormat", code: 304 },
   BAD_FEE_BUDGET: { name: "EErr.badFeeBudget", code: 704 },
 });
 
@@ -54,7 +54,7 @@ export function mulDiv(a, b, c) {
 
 /**
  * Exact integer EV <= 0 birth-check predicate.
- * Ewma.lean lines 45-50:
+ * Ewma.lean lines 46-51:
  *   2 * max(maxFundBps, maxMoveBps) * decaySlots * (markHorizonSlots + 72_000)
  *     <= irrecFeeBps * 72_000 * markHorizonSlots
  */
@@ -102,7 +102,7 @@ export function packFundingCfg(maxFundBps, decaySlots) {
 }
 
 /**
- * Port of Percolator/Oracle/Impl/EwmaInitPlan.lean lines 38-55.
+ * Port of Percolator/Oracle/Impl/EwmaInitPlan.lean lines 38-56.
  * Evaluates every Init requirement and returns both the exact Lean result and a full rule breakdown.
  */
 export function initPlan(args, mkt) {
@@ -198,8 +198,8 @@ export function initPlan(args, mkt) {
       ok: ev.ok,
       error: ERRORS.BAD_FEE_BUDGET,
       detail: `LHS ${ev.lhs.toLocaleString("en-US")} ${ev.ok ? "<=" : ">"} RHS ${ev.rhs.toLocaleString("en-US")} (${Number.isFinite(ev.ratioPct) ? ev.ratioPct.toFixed(1) + "%" : "∞"} of fee budget)`,
-      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 45, 50),
-      cite: "Ewma.lean:45-50",
+      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 46, 51),
+      cite: "Ewma.lean:46-51",
     },
   ];
 
@@ -265,7 +265,7 @@ export function premiumAt(speed, stored, sinceSlot, nowSlot) {
 
 /* ---------- Ewma.lean crank primitives ---------- */
 
-/** Ewma.lean lines 54-64. */
+/** Ewma.lean lines 55-65. */
 export function stepTowardU64(curMark, target, maxStep, isEmpty) {
   curMark = BigInt(curMark);
   target = BigInt(target);
@@ -370,8 +370,8 @@ export function crankPlan(input) {
       mode: "refused",
       reasonCode: "BAD_MKT_BOUNDS",
       reason: "Market mark or maxMove is outside the bounds accepted by crankPlan.",
-      cite: "Ewma.lean:128-129",
-      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 128, 129),
+      cite: "Ewma.lean:127-128",
+      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 127, 128),
       trace: { cfg, m, slot, feed, quoteCheck },
     };
   }
@@ -385,8 +385,8 @@ export function crankPlan(input) {
       mode: "refused",
       reasonCode: "FIRST_PRICE_INVALID",
       reason: "A market with mark = 0 must be empty and receive a first price of at least $0.01.",
-      cite: "Ewma.lean:131",
-      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 131, 131),
+      cite: "Ewma.lean:130-131",
+      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 130, 131),
       trace: { cfg, m, slot, feed, quoteCheck },
     };
   }
@@ -428,8 +428,8 @@ export function crankPlan(input) {
       reasonCode: "UNDER_A_PENNY",
       reason:
         "UnderAPenny (#497): at $0.01 with lastLive <= $0.01, only a usable feed >= $0.01 is accepted. The oracle goes stale so wind-down can start.",
-      cite: "Ewma.lean:141-142",
-      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 141, 142),
+      cite: "EwmaCrank.lean:292-294",
+      url: leanUrl("Percolator/Oracles/Audit/EwmaCrank.lean", 292, 294),
       trace: {
         cfg, m, slot, feed, quoteCheck,
         halfStep, stepBps, allowed, confLimit, confOk, usable, target, d, bandLo, bandHi,
@@ -445,9 +445,9 @@ export function crankPlan(input) {
   const since = slot - m.lastSlot;
   const dt = since < cfg.decay ? since : cfg.decay;
   const perHorizon = mulDiv(m.mark, prem, PREM_FULL);
-  const a = m.lastSlot % cfg.horizon;
-  const upTo = mulDiv(perHorizon, a + dt, cfg.horizon);
-  const before = mulDiv(perHorizon, a, cfg.horizon);
+  const a = cfg.horizon === 0n ? m.lastSlot : m.lastSlot % cfg.horizon;
+  const upTo = cfg.horizon === 0n ? 0n : mulDiv(perHorizon, a + dt, cfg.horizon);
+  const before = cfg.horizon === 0n ? 0n : mulDiv(perHorizon, a, cfg.horizon);
   const raw = upTo - before;
   const nudge = raw < allowed ? raw : allowed;
   const cand = up
@@ -458,8 +458,9 @@ export function crankPlan(input) {
       ? m.mark - nudge
       : BPS_DEN;
   const drift = clampToBand(m.mark, cand, cfg.lastLive, d, up);
-  const driftAge = slot - cfg.liveSlot;
-  const withinMaxDrift = driftAge <= cfg.maxDrift;
+  // Match Lean UInt64 subtraction: if slot < liveSlot it wraps to >= 2^64 - liveSlot (> maxDrift).
+  const driftAge = slot >= cfg.liveSlot ? slot - cfg.liveSlot : (1n << 64n) - (cfg.liveSlot - slot);
+  const withinMaxDrift = slot >= cfg.liveSlot && driftAge <= cfg.maxDrift;
 
   // Line 166-167: C-1 outage drift guard
   if (!(usable || (!m.empty && cfg.lastLive !== 0n && drift !== m.mark && withinMaxDrift))) {
@@ -486,8 +487,8 @@ export function crankPlan(input) {
       mode: "refused",
       reasonCode,
       reason,
-      cite: "Ewma.lean:166-167",
-      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 166, 167),
+      cite: "Ewma.lean:165-167",
+      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 165, 167),
       trace: {
         cfg, m, slot, feed, quoteCheck,
         halfStep, stepBps, allowed, confLimit, confOk, usable, target,
@@ -525,7 +526,7 @@ export function crankPlan(input) {
     mode,
     reasonCode: mode.toUpperCase(),
     reason,
-    cite: usable ? "Ewma.lean:168-174" : "Ewma.lean:144-168",
+    cite: usable ? "Ewma.lean:168-174" : "Ewma.lean:144-174",
     url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", usable ? 168 : 144, 174),
     trace: {
       cfg, m, slot, feed, quoteCheck,
@@ -563,7 +564,7 @@ export const PRESETS = [
     title: "Feed Outage & Band Clamp (C-1)",
     tag: "Drift + C-1",
     summary:
-      "Live Pyth feed goes stale while traders pay a +500 bps premium. Watch the mark drift up inside a tight after-hours band, hit C-1 refusal when drift stops moving, then recover without dragging lastLive.",
+      "Live Pyth feed goes stale while traders pay a +500 bps premium. Watch the mark drift up inside a tight after-hours band, hit C-1 refusal once the premium fades, then recover to $100.00 with lastLive anchored.",
     params: { ...DEFAULT_PARAMS, maxMove: 500, maxFund: 500, decay: 150, tradeFee: 25, horizon: 7000, band: 5, maxDrift: 180 },
     initial: { slot: 1000, markUsd: 100, empty: false, premBps: 500, premSlot: 1000 },
     events: [
@@ -572,11 +573,11 @@ export const PRESETS = [
       { dt: 25, fresh: false, priceUsd: 100.0, confBps: 10, note: "Premium decays linearly over 150 slots; mark keeps drifting upward." },
       { dt: 30, fresh: false, priceUsd: 100.0, confBps: 10, note: "Approaching upper after-hours band (+0.05% = $100.05)." },
       { dt: 30, fresh: false, priceUsd: 100.0, confBps: 10, note: "Still inside band; premium continues fading." },
-      { dt: 40, fresh: false, priceUsd: 100.0, confBps: 10, note: "Hits band ceiling or premium fades — C-1 refuses if drift == mark." },
-      { dt: 30, fresh: false, priceUsd: 100.0, confBps: 10, note: "Premium is 0 now: drift == mark, so C-1 refuses (OErr.feedStale)." },
-      { dt: 40, fresh: false, priceUsd: 100.0, confBps: 10, note: "Past maxDrift (180 slots): every outage crank is refused." },
-      { dt: 2, fresh: true, priceUsd: 99.92, confBps: 15, note: "Feed returns at $99.92. Mark steps down; lastLive moves only as far as 'near'." },
-      { dt: 2, fresh: true, priceUsd: 99.92, confBps: 15, note: "Mark settles at $99.92 and lastLive catches up." },
+      { dt: 40, fresh: false, priceUsd: 100.0, confBps: 10, note: "Premium is nearly gone (26.7 bps); mark makes its final small drift step up." },
+      { dt: 30, fresh: false, priceUsd: 100.0, confBps: 10, note: "Premium hits 0: drift == mark, so C-1 refuses (OErr.feedStale, 300)." },
+      { dt: 40, fresh: false, priceUsd: 100.0, confBps: 10, note: "Past maxDrift (180 slots): every outage crank is refused (OErr.feedStale, 300)." },
+      { dt: 2, fresh: true, priceUsd: 100.0, confBps: 15, note: "Feed returns at $100.00. Mark returns to $100.00 while lastLive stays anchored at $100.00." },
+      { dt: 2, fresh: true, priceUsd: 99.92, confBps: 15, note: "Spot ticks to $99.92: mark and lastLive both follow normally." },
     ],
   },
   {
@@ -643,7 +644,7 @@ export const PRESETS = [
     initial: { slot: 5000, markUsd: 50, empty: false, premBps: -450, premSlot: 5000 },
     events: [
       { dt: 2, fresh: true, priceUsd: 50.0, confBps: 20, note: "Tight confidence (20 bps <= 100 bps maxConf): usable live feed." },
-      { dt: 20, fresh: true, priceUsd: 48.0, confBps: 250, note: "Volatility spikes conf to 250 bps (> 100 bps)! Feed treated as down -> drifts with -450 bps premium." },
+      { dt: 20, fresh: true, priceUsd: 48.0, confBps: 250, note: "Volatility spikes conf to 250 bps (> 100 bps)! Feed treated as down -> drifts with decaying negative premium." },
       { dt: 25, fresh: true, priceUsd: 46.5, confBps: 180, note: "Still too wide (180 bps): mark drifts down slowly inside band." },
       { dt: 25, fresh: true, priceUsd: 47.0, confBps: 110, note: "110 bps is still above 100 bps maxConf -> still drifting." },
       { dt: 2, fresh: true, priceUsd: 47.2, confBps: 45, note: "Confidence tightens to 45 bps <= 100 bps -> live stepping resumes!" },
@@ -875,24 +876,24 @@ export function verifyLeanInvariants(run) {
       name: "GoesTo / Half-step cap",
       ok: halfStepOk,
       detail: "Live non-empty cranks never move mark more than allowed (maxMove/2 on dt=1).",
-      cite: "EwmaCrank.lean:72-80",
-      url: leanUrl("Percolator/Oracles/Audit/EwmaCrank.lean", 72, 80),
+      cite: "EwmaCrank.lean:69-77",
+      url: leanUrl("Percolator/Oracles/Audit/EwmaCrank.lean", 69, 77),
     },
     {
       id: "band-bounds",
       name: "Drift stays inside band",
       ok: bandOk,
       detail: "Outage drift stays within [lastLive - band, lastLive + band] and [$0.01, $1M].",
-      cite: "EwmaCrank.lean:101-109",
-      url: leanUrl("Percolator/Oracles/Audit/EwmaCrank.lean", 101, 109),
+      cite: "EwmaCrank.lean:101-107",
+      url: leanUrl("Percolator/Oracles/Audit/EwmaCrank.lean", 101, 107),
     },
     {
       id: "c1-no-repeat",
       name: "C-1 no stale repeat",
       ok: c1Ok,
       detail: "Every accepted outage drift strictly moves mark and stays within maxDrift slots.",
-      cite: "Ewma.lean:166-167",
-      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 166, 167),
+      cite: "Ewma.lean:165-167",
+      url: leanUrl("Percolator/Oracle/Impl/Ewma.lean", 165, 167),
     },
     {
       id: "near-anchor",

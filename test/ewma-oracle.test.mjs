@@ -18,10 +18,11 @@ import {
   crankPlan,
   runScenario,
   usdToE6,
+  ERRORS,
   verifyLeanInvariants,
 } from "../src/ewma-oracle.js";
 
-test("evBudgetOkU64 matches Ewma.lean:45-50 exact integer inequality", () => {
+test("evBudgetOkU64 matches Ewma.lean:46-51 integer inequality", () => {
   // Default params: maxMove=500, maxFund=600, decay=60, tradeFee=10, horizon=150
   // effRate = 600
   // lhs = 2 * 600 * 60 * (150 + 72000) = 72000 * 72150 = 5_194_800_000
@@ -179,4 +180,46 @@ test("verifyLeanInvariants passes 6/6 on every built-in preset (both open and em
       assert.equal(inv.passedCount, 6);
     }
   }
+});
+
+test("Error codes match Percolator Lean definitions (Layout.lean, Formats.lean, Ewma.lean)", () => {
+  assert.equal(ERRORS.INVALID_PARAMS.code, 103);
+  assert.equal(ERRORS.FEED_STALE.code, 300);
+  assert.equal(ERRORS.BAD_FEED_FORMAT.code, 304);
+  assert.equal(ERRORS.BAD_FEE_BUDGET.code, 704);
+});
+
+test("crankPlan matches Lean UInt64 wrap when slot < liveSlot during outage drift", () => {
+  const res = crankPlan({
+    cfg: { lastLive: 100_000_000n, liveSlot: 2000n, maxDrift: 180n, decay: 150n, horizon: 7000n, maxConf: 100n, maxAge: 60n, band: 500n },
+    mkt: { mark: 100_000_000n, lastSlot: 1000n, maxMove: 500n, empty: false, premium: premFromBps(500) },
+    slot: 1010n,
+    feed: { fresh: false, price: 100_000_000n, conf: 0n },
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.error.name, "OErr.feedStale");
+  assert.equal(res.error.code, 300);
+  assert.equal(res.reasonCode, "MAX_DRIFT_EXCEEDED");
+});
+
+test("crankPlan and initPlan match Lean 4 #eval differential vectors", () => {
+  // Outage drift exact value verified via lake env lean on Ewma.lean
+  const r0 = crankPlan({
+    cfg: { lastLive: 100_000_000n, liveSlot: 1000n, maxDrift: 180n, decay: 150n, horizon: 7000n, maxConf: 100n, maxAge: 60n, band: 5n },
+    mkt: { mark: 100_000_000n, lastSlot: 1002n, maxMove: 500n, empty: false, premium: PREM_ZERO + 45_000_000_000n },
+    slot: 1017n,
+    feed: { fresh: false, price: 100_000_000n, conf: 100_000n },
+  });
+  assert.equal(r0.ok, true);
+  assert.equal(r0.out.mark, 100_009_643n);
+  assert.equal(r0.out.lastLive, 100_000_000n);
+  assert.equal(r0.out.liveSlot, 1000n);
+
+  // Bad feed kind returns OErr.badFeedFormat (304)
+  const badKind = initPlan(
+    { feedKind: 4, band: 400, maxAge: 60, maxConf: 100, horizon: 5000, maxDrift: 200 },
+    { mark: 100_000_000n, maxMove: 500, imBps: 1000, mmBps: 500, tradeFee: 25, maxFund: 500, decay: 100 }
+  );
+  assert.equal(badKind.ok, false);
+  assert.equal(badKind.error.code, 304);
 });

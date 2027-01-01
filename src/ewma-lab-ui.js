@@ -56,6 +56,19 @@ function fmtAxisPrice(val) {
   return "$" + val.toFixed(2);
 }
 
+const PARAM_SPEC_MAP = Object.fromEntries(PARAM_SPECS.map((s) => [s.key, s]));
+
+function sanitizeParam(key, raw) {
+  const spec = PARAM_SPEC_MAP[key];
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  const rounded = Math.round(n);
+  if (!spec) return Math.max(0, Math.min(10_000_000, rounded));
+  const lo = key === "horizon" || key === "maxMove" || key === "decay" ? Math.max(1, spec.min) : Math.max(0, spec.min);
+  const hi = Math.max(spec.max, key === "horizon" ? 10_000_000 : spec.max);
+  return Math.max(lo, Math.min(hi, rounded));
+}
+
 function parseHashState() {
   const h = window.location.hash || "";
   if (!h.startsWith("#ewma-lab")) return null;
@@ -63,17 +76,20 @@ function parseHashState() {
   if (qIdx < 0) return {};
   const sp = new URLSearchParams(h.slice(qIdx + 1));
   const out = {};
-  if (sp.has("preset")) out.presetId = sp.get("preset");
+  if (sp.has("preset")) {
+    const pid = sp.get("preset");
+    if (PRESETS.some((p) => p.id === pid)) out.presetId = pid;
+  }
   if (sp.has("step")) {
     const v = parseInt(sp.get("step"), 10);
-    if (Number.isFinite(v) && v >= 0) out.step = v;
+    if (Number.isFinite(v) && v >= 0 && v <= 500) out.step = v;
   }
   if (sp.has("empty")) out.empty = sp.get("empty") === "1";
   const params = {};
   for (const k of PARAM_KEYS) {
     if (sp.has(k)) {
-      const n = Number(sp.get(k));
-      if (Number.isFinite(n) && n >= 0) params[k] = n;
+      const clean = sanitizeParam(k, sp.get(k));
+      if (clean != null) params[k] = clean;
     }
   }
   if (Object.keys(params).length) out.params = params;
@@ -278,8 +294,8 @@ function renderInvariantsBar(inv, totalCranks) {
   return `
     <details class="el-inv-fold">
       <summary class="el-inv-summary">
-        <span class="el-badge ${inv.allPassed ? "el-badge-live" : "el-badge-refused"}">${inv.passedCount}/${inv.totalCount} LEAN INVARIANTS HELD</span>
-        <span class="el-inv-hint">Verified across all ${totalCranks} cranks against <code class="mono">EwmaCrank.lean</code></span>
+        <span class="el-badge ${inv.allPassed ? "el-badge-live" : "el-badge-refused"}">${inv.passedCount}/${inv.totalCount} LEAN CHECKS HELD</span>
+        <span class="el-inv-hint">Checked across all ${totalCranks} cranks against <code class="mono">Ewma.lean</code> &amp; <code class="mono">EwmaCrank.lean</code></span>
       </summary>
       <ul class="el-checks-list">
         ${inv.items
@@ -310,7 +326,7 @@ function renderTracePanel(step) {
 
   const citeLink = res?.url
     ? `<a class="el-cite mono" href="${esc(res.url)}" target="_blank" rel="noopener">${esc(res.cite)}</a>`
-    : `<a class="el-cite mono" href="${esc(leanUrl("Percolator/Oracle/Impl/EwmaInitPlan.lean", 38, 55))}" target="_blank" rel="noopener">EwmaInitPlan.lean:38-55</a>`;
+    : `<a class="el-cite mono" href="${esc(leanUrl("Percolator/Oracle/Impl/EwmaInitPlan.lean", 38, 56))}" target="_blank" rel="noopener">EwmaInitPlan.lean:38-56</a>`;
 
   const feedLabel = step.rawText
     ? `$${esc(step.rawText)} (raw)`
@@ -464,6 +480,7 @@ export function initEwmaLab() {
     playing: false,
     timer: null,
     copyStatus: "",
+    formError: "",
   };
 
   function applyHash() {
@@ -563,15 +580,16 @@ export function initEwmaLab() {
             </div>
           </div>
 
-          <form class="el-custom-form" id="el-custom-form">
+          <form class="el-custom-form" id="el-custom-form" novalidate>
             <span class="el-custom-title">Append custom crank:</span>
             <label class="el-field"><span>Δ slots</span><input class="el-input mono" type="number" name="dt" min="0" max="500" value="2" /></label>
-            <label class="el-field"><span>Feed ($)</span><input class="el-input mono" type="text" name="price" value="${esc(defaultFeedVal)}" /></label>
+            <label class="el-field"><span>Feed ($)</span><input class="el-input mono" type="text" name="price" inputmode="decimal" value="${esc(defaultFeedVal)}" /></label>
             <label class="el-field"><span>Conf (bps)</span><input class="el-input mono" type="number" name="confBps" min="0" max="10000" value="15" /></label>
             <label class="el-field"><span>Prem (bps)</span><input class="el-input mono" type="number" name="premBps" min="-1000" max="1000" placeholder="keep" /></label>
             <label class="el-toggle el-fresh-toggle"><input type="checkbox" name="fresh" checked /><span>Fresh</span></label>
             <button type="submit" class="btn el-btn btn-primary">Run crank</button>
             ${state.extraEvents.length ? `<button type="button" class="btn el-btn btn-ghost" id="el-clear-custom">Clear (+${state.extraEvents.length})</button>` : ""}
+            ${state.formError ? `<p class="el-form-error" role="alert">${esc(state.formError)}</p>` : ""}
           </form>
         </div>
 
@@ -583,9 +601,9 @@ export function initEwmaLab() {
       ${renderInitPanel(run, state.params)}
 
       <p class="el-footnote">
-        Exact <code class="mono">BigInt</code> port of <a href="${esc(leanUrl("Percolator/Oracle/Impl/Ewma.lean", 1, 246))}" target="_blank" rel="noopener">Ewma.lean</a>,
+        <code class="mono">BigInt</code> simulator of <a href="${esc(leanUrl("Percolator/Oracle/Impl/Ewma.lean", 1, 246))}" target="_blank" rel="noopener">Ewma.lean</a>,
         <a href="${esc(leanUrl("Percolator/Oracle/Impl/EwmaInitPlan.lean", 1, 56))}" target="_blank" rel="noopener">EwmaInitPlan.lean</a>, and
-        <a href="${esc(leanUrl("Percolator/Core/Impl/Funding.lean", 1, 40))}" target="_blank" rel="noopener">Funding.lean</a> at pinned commit <code class="mono">${LEAN_COMMIT.slice(0, 8)}</code>.
+        <a href="${esc(leanUrl("Percolator/Core/Impl/Funding.lean", 1, 40))}" target="_blank" rel="noopener">Funding.lean</a> at pinned commit <code class="mono">${LEAN_COMMIT.slice(0, 8)}</code> (browser model, not an on-chain or Lean prover run).
       </p>
     `;
 
@@ -698,3 +716,175 @@ export function initEwmaLab() {
 
     stage.querySelector("#el-empty-toggle")?.addEventListener("change", (e) => {
       stopPlay();
+      state.emptyOverride = Boolean(e.target.checked);
+      state.copyStatus = "";
+      render();
+    });
+
+    stage.querySelector("#el-copy-link")?.addEventListener("click", async () => {
+      const hash = buildShareHash(state);
+      const url = `${window.location.origin}${window.location.pathname}${hash}`;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+        }
+        window.history.replaceState(null, "", hash);
+        state.copyStatus = "Copied link";
+      } catch {
+        window.history.replaceState(null, "", hash);
+        state.copyStatus = "Updated URL";
+      }
+      render();
+    });
+
+    stage.querySelector("#el-clear-custom")?.addEventListener("click", () => {
+      stopPlay();
+      state.extraEvents = [];
+      state.formError = "";
+      state.selected = Math.min(state.selected, currentPreset().events.length);
+      render();
+    });
+
+    stage.querySelector("#el-custom-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      stopPlay();
+      const fd = new FormData(e.currentTarget);
+      const rawDt = String(fd.get("dt") ?? "").trim();
+      const rawPrice = String(fd.get("price") ?? "").trim().replace(/^\$/, "");
+      const rawConf = String(fd.get("confBps") ?? "").trim();
+      const rawPrem = String(fd.get("premBps") ?? "").trim();
+      const fresh = fd.get("fresh") != null;
+
+      if (!rawPrice) {
+        state.formError = "Enter a feed price in USD (for example 100 or 0.0000005).";
+        render();
+        return;
+      }
+      if (!/^[0-9]+(\.[0-9]+)?$/.test(rawPrice)) {
+        state.formError = "Feed price must be a non-negative plain decimal number (no letters, signs, or scientific notation).";
+        render();
+        return;
+      }
+      const priceNum = Number(rawPrice);
+      if (!Number.isFinite(priceNum) || priceNum < 0) {
+        state.formError = "Feed price must be a finite non-negative number.";
+        render();
+        return;
+      }
+      if (priceNum > 1_000_000) {
+        state.formError = "Feed price exceeds MAX_PRICE ($1,000,000).";
+        render();
+        return;
+      }
+
+      const dtNum = rawDt === "" ? 2 : Number(rawDt);
+      if (!Number.isFinite(dtNum) || !Number.isInteger(dtNum) || dtNum < 0 || dtNum > 5000) {
+        state.formError = "Δ slots must be a whole number between 0 and 5000.";
+        render();
+        return;
+      }
+
+      const confNum = rawConf === "" ? 0 : Number(rawConf);
+      if (!Number.isFinite(confNum) || confNum < 0 || confNum > 10000) {
+        state.formError = "Confidence must be between 0 and 10000 bps.";
+        render();
+        return;
+      }
+
+      let premBps;
+      if (rawPrem !== "") {
+        const pNum = Number(rawPrem);
+        if (!Number.isFinite(pNum) || pNum < -1000 || pNum > 1000) {
+          state.formError = "Premium override must be between -1000 and +1000 bps.";
+          render();
+          return;
+        }
+        premBps = Math.round(pNum);
+      }
+
+      if (state.extraEvents.length >= 25) {
+        state.formError = "Maximum 25 custom cranks reached. Clear custom cranks to add more.";
+        render();
+        return;
+      }
+
+      state.formError = "";
+      state.extraEvents.push({
+        dt: dtNum,
+        fresh,
+        priceUsd: priceNum,
+        rawText: rawPrice,
+        confBps: Math.round(confNum),
+        ...(premBps != null ? { premBps } : {}),
+        isCustom: true,
+        note: `Custom crank: feed $${rawPrice} (${fresh ? "fresh" : "stale"}, conf ${Math.round(confNum)} bps, Δ${dtNum} slots).`,
+      });
+      const updated = runScenario(currentPreset(), state.params, state.extraEvents, {
+        emptyOverride: state.emptyOverride,
+      });
+      state.selected = updated.steps.length - 1;
+      state.copyStatus = "";
+      render();
+    });
+
+    const updateParam = (key, rawVal) => {
+      const clean = sanitizeParam(key, rawVal);
+      if (clean == null) return;
+      stopPlay();
+      state.params = { ...state.params, [key]: clean };
+      state.copyStatus = "";
+      render();
+    };
+
+    stage.querySelectorAll("[data-param]").forEach((el) => {
+      el.addEventListener("input", (e) => {
+        const key = e.target.dataset.param;
+        updateParam(key, e.target.value);
+      });
+    });
+
+    stage.querySelectorAll("[data-param-num]").forEach((el) => {
+      el.addEventListener("change", (e) => {
+        const key = e.target.dataset.paramNum;
+        updateParam(key, e.target.value);
+      });
+    });
+
+    stage.querySelector("#el-stress-valid")?.addEventListener("click", () => {
+      stopPlay();
+      state.params = { ...currentPreset().params };
+      state.copyStatus = "";
+      render();
+    });
+
+    stage.querySelector("#el-stress-ev")?.addEventListener("click", () => {
+      stopPlay();
+      state.params = { ...state.params, decay: 600, tradeFee: 5, horizon: 500 };
+      state.copyStatus = "";
+      render();
+    });
+
+    stage.querySelector("#el-stress-band")?.addEventListener("click", () => {
+      stopPlay();
+      state.params = { ...state.params, imBps: 1000, mmBps: 500, band: 600 };
+      state.copyStatus = "";
+      render();
+    });
+  }
+
+  window.addEventListener("hashchange", () => {
+    const h = parseHashState();
+    if (!h) return;
+    stopPlay();
+    applyHash();
+    render();
+  });
+
+  render();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initEwmaLab, { once: true });
+} else {
+  initEwmaLab();
+}
