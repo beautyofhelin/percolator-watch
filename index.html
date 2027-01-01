@@ -34,6 +34,7 @@
         <a href="#last-pot">Last Pot</a>
         <a href="#proofs">Proofs</a>
         <a href="#changes">Spec Changes</a>
+        <a href="#reward-lab">Reward Lab</a>
         <a href="#break-vault">Break the Vault</a>
         <a href="#live-cases" class="nav-live-link">Live Cases <span class="nav-live-pill mono" id="nav-live-pill" hidden>0</span></a>
         <a href="#replay">Replay</a>
@@ -347,6 +348,18 @@
         </div>
       </div>
       <div id="sc-stage"><p class="sc-note">Loading spec change history…</p></div>
+    </section>
+
+    <!-- REWARD AUCTION LAB: FAITHFUL SIMULATOR OF PERCOLATOR-LEAN REWARD AUCTION -->
+    <section id="reward-lab" class="section rl-section" aria-labelledby="reward-lab-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">REWARD AUCTION LAB</p>
+          <h2 id="reward-lab-title">Simulate the Lean Reward Auction</h2>
+          <p class="rl-sub">Set <code class="mono">InitReward</code> rules, fund the quote vault, open epochs, bid target tokens, settle, and claim quote. Every number comes from a BigInt port of <code class="mono">percolator-lean</code> at commit <a class="mono" href="https://github.com/aeyakovenko/percolator-lean/tree/dcb141e039f59856d5ee39aa7a12546f18e4e0a9" target="_blank" rel="noopener">dcb141e0</a>, with live Audit promise checks.</p>
+        </div>
+      </div>
+      <div id="rl-stage"><p class="rl-empty-note">Loading Reward Auction Lab…</p></div>
     </section>
 
     <section id="last-pot" class="section lp-section" aria-labelledby="last-pot-title">
@@ -977,6 +990,7 @@
   <script type="module" src="./src/app.js"></script>
   <script type="module" src="./src/proofs-ui.js"></script>
   <script type="module" src="./src/spec-changes-ui.js"></script>
+  <script type="module" src="./src/reward-lab-ui.js"></script>
   <dialog class="howto-dialog" id="howto-dialog" aria-labelledby="howto-title">
     <div class="howto-card">
       <p class="howto-kicker">Percolator Watch · Night Guard</p>
