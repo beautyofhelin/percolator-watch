@@ -92,13 +92,15 @@ test("diffSpecIndexes detects added, removed, reworded promises, theorem renames
   assert.equal(diff.promisesReworded.length, 1);
   assert.equal(diff.promisesReworded[0].short, "KeepMe");
   assert.equal(diff.promisesReworded[0].kind, "both");
-  assert.equal(diff.theoremsRenamed.length, 1);
-  assert.equal(diff.theoremsRenamed[0].fromShort, "old_name");
-  assert.equal(diff.theoremsRenamed[0].toShort, "new_name");
+  const renamedTheorems = diff.theoremsMoved.filter((m) => m.kind === "renamed");
+  assert.equal(renamedTheorems.length, 1);
+  assert.equal(renamedTheorems[0].from.short, "old_name");
+  assert.equal(renamedTheorems[0].to.short, "new_name");
   assert.deepEqual(diff.theoremsAdded.map((t) => t.short), ["brand_new_thm"]);
   assert.deepEqual(diff.theoremsRemoved.map((t) => t.short), ["drop_thm"]);
-  assert.equal(diff.proofLinksGained.length, 1);
-  assert.equal(diff.proofLinksLost.length, 1);
+  // old_name was renamed to new_name, so the proof link is the same link under a new theorem name.
+  assert.equal(diff.proofLinksGained.length, 0);
+  assert.equal(diff.proofLinksLost.length, 0);
   assert.equal(diff.sorry.before, 1);
   assert.equal(diff.sorry.after, 0);
   assert.equal(diff.sorry.delta, -1);
@@ -126,4 +128,34 @@ test("data/spec-changes.json is valid, non-empty, and uses real git hashes", () 
     assert.ok(typeof c.summary === "string" && c.summary.length > 0);
     assert.ok(Array.isArray(c.programs) && c.programs.length > 0);
   }
+});
+
+test("a renamed promise with the same statement is moved/renamed, not added and removed", () => {
+  const prev = [
+    "namespace Percolator.Core.Audit.Demo",
+    "/-- 1. The buffer stays. -/",
+    "def BufferStays : Prop := True",
+    "end Percolator.Core.Audit.Demo",
+  ].join("\n");
+  const next = [
+    "namespace Percolator.Core.Audit.Demo",
+    "/-- 1. The buffer stays. -/",
+    "def BankruptcyBufferStays : Prop := True",
+    "end Percolator.Core.Audit.Demo",
+  ].join("\n");
+  const diff = diffSpecIndexes(
+    buildSpecIndex(new Map([["Percolator/Core/Audit/Demo.lean", parseLeanFile("Percolator/Core/Audit/Demo.lean", prev)]])),
+    buildSpecIndex(new Map([["Percolator/Core/Audit/Demo.lean", parseLeanFile("Percolator/Core/Audit/Demo.lean", next)]]))
+  );
+  assert.equal(diff.promisesAdded.length, 0);
+  assert.equal(diff.promisesRemoved.length, 0);
+  assert.equal(diff.promisesMoved.length, 1);
+  assert.equal(diff.promisesMoved[0].kind, "renamed");
+  assert.equal(diff.promisesMoved[0].from.short, "BufferStays");
+  assert.equal(diff.promisesMoved[0].to.short, "BankruptcyBufferStays");
+});
+
+test("programOf names the old Insurance and Vault folders", () => {
+  assert.equal(programOf("Percolator/Insurance/Audit/ShareValue.lean"), "Insurance");
+  assert.equal(programOf("Percolator/Vault/Audit/Vault.lean"), "Vault");
 });

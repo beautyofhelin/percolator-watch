@@ -89,6 +89,8 @@ export function initSpecChanges() {
     q: "",
     selectedId: null,
     limit: PAGE_SIZE,
+    phoneDetail: false,
+    listScroll: 0,
   };
 
   function load() {
@@ -131,6 +133,7 @@ export function initSpecChanges() {
     const ct = c.counts || {};
     if (kind === "all") return true;
     if (kind === "promises") return (ct.pa || 0) > 0 || (ct.pr || 0) > 0;
+    if (kind === "moved") return (ct.pm || 0) > 0 || (ct.tm || 0) > 0 || (ct.tn || 0) > 0;
     if (kind === "reworded") return (ct.pw || 0) > 0;
     if (kind === "links") return (ct.lg || 0) > 0 || (ct.ll || 0) > 0;
     if (kind === "sorry") return (ct.sd || 0) !== 0 || (ct.ad || 0) !== 0;
@@ -144,11 +147,13 @@ export function initSpecChanges() {
     if ((c.subject || "").toLowerCase().includes(needle)) return true;
     if ((c.summary || "").toLowerCase().includes(needle)) return true;
     if ((c.programs || []).some((p) => p.toLowerCase().includes(needle))) return true;
-    for (const key of ["pa", "pr", "pw", "ta", "tr", "lg", "ll"]) {
+    for (const key of ["pa", "pr", "pw", "pm", "tm", "ta", "tr", "lg", "ll"]) {
       const arr = c[key];
       if (!arr) continue;
       for (const item of arr) {
         if ((item.s || "").toLowerCase().includes(needle)) return true;
+        if ((item.fs || "").toLowerCase().includes(needle)) return true;
+        if ((item.ts || "").toLowerCase().includes(needle)) return true;
         if ((item.f || "").toLowerCase().includes(needle)) return true;
       }
     }
@@ -195,6 +200,7 @@ export function initSpecChanges() {
     if (!matchesQuery(hit, state.q)) state.q = "";
     const idx = data.changes.indexOf(hit);
     if (idx >= state.limit) state.limit = idx + 10;
+    if (window.matchMedia("(max-width: 899px)").matches) state.phoneDetail = true;
     return true;
   }
 
@@ -215,10 +221,17 @@ export function initSpecChanges() {
     const out = [];
     if (ct.pa) out.push('<span class="sc-badge is-add">+' + ct.pa + " promise" + (ct.pa === 1 ? "" : "s") + "</span>");
     if (ct.pr) out.push('<span class="sc-badge is-rem">-' + ct.pr + " promise" + (ct.pr === 1 ? "" : "s") + "</span>");
-    if (ct.pw) out.push('<span class="sc-badge is-mod">~' + ct.pw + " reworded</span>");
+    const renameOnly = ct.pwn || 0;
+    const realReword = Math.max(0, (ct.pw || 0) - renameOnly);
+    if (realReword) out.push('<span class="sc-badge is-mod">~' + realReword + " reworded</span>");
+    if (renameOnly) out.push('<span class="sc-badge is-move">' + renameOnly + " renamed in wording</span>");
+    if (ct.pmv) out.push('<span class="sc-badge is-move">' + ct.pmv + " promise" + (ct.pmv === 1 ? "" : "s") + " moved</span>");
+    if (ct.prn) out.push('<span class="sc-badge is-move">' + ct.prn + " promise" + (ct.prn === 1 ? "" : "s") + " renamed</span>");
+    if (!ct.pmv && !ct.prn && ct.pm) out.push('<span class="sc-badge is-move">moved/renamed ' + ct.pm + "</span>");
     if (ct.lg) out.push('<span class="sc-badge is-link">+' + ct.lg + " proof link" + (ct.lg === 1 ? "" : "s") + "</span>");
     if (ct.ll) out.push('<span class="sc-badge is-warn">-' + ct.ll + " proof link" + (ct.ll === 1 ? "" : "s") + "</span>");
-    if (ct.tn) out.push('<span class="sc-badge is-thm">' + ct.tn + " renamed</span>");
+    if (ct.tm) out.push('<span class="sc-badge is-thm">' + ct.tm + " theorems moved</span>");
+    if (ct.tn) out.push('<span class="sc-badge is-thm">' + ct.tn + " theorems renamed</span>");
     if (ct.ta) out.push('<span class="sc-badge is-thm">+' + ct.ta + " thm</span>");
     if (ct.tr) out.push('<span class="sc-badge is-thm">-' + ct.tr + " thm</span>");
     if (ct.sd) {
@@ -327,6 +340,46 @@ export function initSpecChanges() {
         "</div>";
     }
 
+
+    if (c.pm && c.pm.length) {
+      const movedN = ct.pmv || 0;
+      const renamedN = ct.prn || 0;
+      const more = (ct.pm || 0) - c.pm.length;
+      sections +=
+        '<div class="sc-block">' +
+        '<h4>Promises moved or renamed <span class="mono">(moved ' + movedN + ", renamed " + renamedN + ")</span></h4>" +
+        '<p class="sc-note-inline">Same promise, in another file or under another name. Not counted as added or removed.</p>' +
+        '<ul class="sc-item-list">' +
+        c.pm.map((m) =>
+          '<li><div class="sc-item-head"><span class="sc-delta-mark is-mod">' + (m.k === "renamed" ? "↪" : "→") + "</span>" +
+          '<a class="sc-item-name mono" href="' + esc(blobUrl(src, c.parent || c.hash, m.ff, m.fl)) + '" target="_blank" rel="noopener">' + esc(m.fs) + "</a>" +
+          '<span class="sc-move-arrow">→</span>' +
+          '<a class="sc-item-name mono" href="' + esc(blobUrl(src, c.hash, m.tf, m.tl)) + '" target="_blank" rel="noopener">' + esc(m.ts) + "</a>" +
+          '<span class="sc-kind-pill">' + esc(m.k === "renamed" ? "renamed" : "moved") + "</span></div>" +
+          '<p class="sc-file mono">' + esc(shortFile(m.ff)) + ":" + m.fl + " → " + esc(shortFile(m.tf)) + ":" + m.tl + "</p></li>"
+        ).join("") +
+        "</ul>" +
+        (more > 0 ? '<p class="sc-more">+ ' + more + ' more in <a href="' + esc(commitUrl(src, c.hash)) + '" target="_blank" rel="noopener">this commit</a>.</p>' : "") +
+        "</div>";
+    }
+
+    if (c.tm && c.tm.length) {
+      const more = ((ct.tm || 0) + (ct.tn || 0)) - c.tm.length;
+      sections +=
+        '<div class="sc-block">' +
+        '<h4>Theorems moved or renamed <span class="mono">(moved ' + (ct.tm || 0) + ", renamed " + (ct.tn || 0) + ")</span></h4>" +
+        '<ul class="sc-item-list sc-item-compact">' +
+        c.tm.map((m) =>
+          '<li><div class="sc-item-head"><span class="sc-delta-mark is-mod">→</span>' +
+          '<span class="sc-item-name mono">' + esc(m.fs) + " → " + esc(m.ts) + "</span>" +
+          '<span class="sc-kind-pill">' + esc(m.k === "renamed" ? "renamed" : "moved") + "</span>" +
+          '<a class="sc-file mono" href="' + esc(blobUrl(src, c.hash, m.tf, m.tl)) + '" target="_blank" rel="noopener">' + esc(shortFile(m.tf)) + ":" + m.tl + "</a></div></li>"
+        ).join("") +
+        "</ul>" +
+        (more > 0 ? '<p class="sc-more">+ ' + more + ' more in <a href="' + esc(commitUrl(src, c.hash)) + '" target="_blank" rel="noopener">this commit</a>.</p>' : "") +
+        "</div>";
+    }
+
     if (c.pw && c.pw.length) {
       const more = ct.pw - c.pw.length;
       const kindLabel = { doc: "Wording", statement: "Lean statement", both: "Wording + statement" };
@@ -355,7 +408,7 @@ export function initSpecChanges() {
               '<li><div class="sc-item-head"><span class="sc-delta-mark is-mod">~</span>' +
               '<a class="sc-item-name mono" href="' + esc(blobUrl(src, c.hash, p.f, p.l)) + '" target="_blank" rel="noopener">' +
               esc(p.s) + "</a>" +
-              '<span class="sc-kind-pill">' + esc(kindLabel[p.k] || p.k) + "</span>" +
+              '<span class="sc-kind-pill">' + esc(p.ro ? "Name change only" : (kindLabel[p.k] || p.k)) + "</span>" +
               '<span class="sc-file mono">' + esc(shortFile(p.f)) + ":" + p.l + "</span></div>" +
               diffHtml +
               "</li>"
@@ -460,6 +513,63 @@ export function initSpecChanges() {
     );
   }
 
+
+  function changeBits(ct) {
+    const bits = [];
+    if (ct.pa) bits.push("+" + ct.pa + " added");
+    if (ct.pr) bits.push("-" + ct.pr + " removed");
+    const real = Math.max(0, (ct.pw || 0) - (ct.pwn || 0));
+    if (real) bits.push(real + " reworded");
+    if (ct.pwn) bits.push(ct.pwn + " wording renames");
+    const moved = (ct.pmv || 0) + (ct.prn || 0);
+    if (moved) bits.push("moved/renamed " + moved);
+    if (ct.lg) bits.push("+" + ct.lg + " proof links");
+    if (ct.ll) bits.push("-" + ct.ll + " proof links");
+    return bits.join(" · ");
+  }
+
+  function renderWeekSummary() {
+    const rec = data.recent;
+    if (!rec) return "";
+    const t = rec.totals || {};
+    const real = Math.max(0, (t.pw || 0) - (t.pwn || 0));
+    const moved = (t.pmv || 0) + (t.prn || 0);
+    const biggest = (rec.biggest || []).map((b) =>
+      '<li><button type="button" class="sc-week-item" data-commit="' + esc(b.id) + '">' +
+      '<span class="sc-week-id mono">' + esc(b.id) + "</span>" +
+      '<span class="sc-week-subject">' + esc(b.subject) + "</span>" +
+      '<span class="sc-week-bits">' + esc(changeBits(b.counts || {})) + "</span>" +
+      "</button></li>"
+    ).join("");
+    const programs = (rec.programs || []).slice(0, 6).map((p) =>
+      '<li><button type="button" class="sc-week-prog" data-prog="' + esc(p.name) + '">' +
+      '<span>' + esc(p.name) + '</span><strong class="mono">' + fmtNum(p.changes) + "</strong></button></li>"
+    ).join("");
+    return (
+      '<section class="sc-week" aria-labelledby="sc-week-title">' +
+      '<p class="sc-week-kicker mono">LAST 7 DAYS IN THE SPEC</p>' +
+      '<h3 id="sc-week-title">What changed in the last 7 days</h3>' +
+      '<p class="sc-week-lead">' + fmtNum(t.commits) + " commits changed the spec. " +
+      fmtNum(t.pa) + " Audit promises were added, " + fmtNum(t.pr) + " removed, and " + fmtNum(real) + " reworded. " +
+      (t.pwn ? fmtNum(t.pwn) + " more were reworded only because a name changed. " : "") +
+      (moved ? "Moved or renamed, not added or removed: " + fmtNum(moved) + " promises." : "") +
+      "</p>" +
+      '<div class="sc-week-stats">' +
+      '<div><span>Promises added</span><strong class="mono">' + fmtNum(t.pa) + "</strong></div>" +
+      '<div><span>Promises removed</span><strong class="mono">' + fmtNum(t.pr) + "</strong></div>" +
+      '<div><span>Reworded</span><strong class="mono">' + fmtNum(real) + "</strong></div>" +
+      '<div><span>Moved / renamed</span><strong class="mono">' + fmtNum(moved) + "</strong></div>" +
+      "</div>" +
+      '<div class="sc-week-cols">' +
+      '<div><h4>Biggest changes</h4><p class="sc-note-inline">Ranked by promises added, removed, reworded, and proof-link changes. Moves and renames do not count.</p>' +
+      (biggest ? '<ol class="sc-week-list">' + biggest + "</ol>" : "<p>No promise changes in these 7 days.</p>") +
+      "</div>" +
+      '<div><h4>Programs changed most</h4><p class="sc-note-inline">Promise additions, removals, rewordings, and proof-link changes.</p>' +
+      (programs ? '<ul class="sc-week-progs">' + programs + "</ul>" : "<p>No program changes.</p>") +
+      "</div></div></section>"
+    );
+  }
+
   function render() {
     if (!data) return;
     const list = filteredChanges();
@@ -472,6 +582,7 @@ export function initSpecChanges() {
     const progCounts = new Map();
     for (const c of data.changes) {
       for (const p of c.programs || []) {
+        if (!p) continue;
         progCounts.set(p, (progCounts.get(p) || 0) + 1);
       }
     }
@@ -563,24 +674,26 @@ export function initSpecChanges() {
     const kindDefs = [
       ["all", "All changes"],
       ["promises", "Promises +/−"],
+      ["moved", "Moved / renamed"],
       ["reworded", "Reworded"],
       ["links", "Proof links"],
       ["sorry", "Sorry / Axiom"],
     ];
 
     host.innerHTML =
-      '<div class="sc-shell">' +
+      '<div class="sc-shell' + (state.phoneDetail ? " is-phone-detail" : "") + '">' +
       '<div class="sc-head-bar">' +
       '<div class="sc-head-meta">' +
       '<span class="mono">Tracked repo: <a href="' + esc(data.source) + '" target="_blank" rel="noopener">aeyakovenko/percolator-lean</a></span>' +
       '<span class="mono">HEAD: <a href="' + esc(commitUrl(data.source, data.headCommit)) + '" target="_blank" rel="noopener">' + esc(data.headShort) + "</a> (" + esc(fmtDateTime(data.headDate)) + ")</span>" +
-      '<span class="mono">Window: ' + data.windowDays + " days · " + fmtNum(data.commitsScanned) + " commits scanned</span>" +
+      '<span class="mono">Window: ' + data.windowDays + " days · " + fmtNum(data.commitsScanned) + " first-parent commits</span>" +
       "</div>" +
       "</div>" +
+      renderWeekSummary() +
       sinceHtml +
       '<div class="sc-kpis">' +
-      '<div class="sc-kpi"><span class="sc-kpi-label">Audit promises (HEAD)</span><strong class="mono">' + fmtNum(ct.auditPromises) + '</strong><span class="sc-kpi-sub mono">+' + fmtNum(wt.promisesAdded) + " / -" + fmtNum(wt.promisesRemoved) + " / ~" + fmtNum(wt.promisesReworded) + " (30d)</span></div>" +
-      '<div class="sc-kpi"><span class="sc-kpi-label">Theorems (HEAD)</span><strong class="mono">' + fmtNum(ct.theorems) + '</strong><span class="sc-kpi-sub mono">' + fmtNum(wt.theoremsRenamed) + " renamed in 30d</span></div>" +
+      '<div class="sc-kpi"><span class="sc-kpi-label">Audit promises now</span><strong class="mono">' + fmtNum(ct.auditPromises) + '</strong><span class="sc-kpi-sub">Same rule as Proof Explorer. At ' + esc(data.pinnedShort) + ": " + fmtNum((data.pinnedTotals || {}).auditPromises) + '.</span><span class="sc-kpi-sub mono">30 days: +' + fmtNum(wt.promisesAdded) + " added / -" + fmtNum(wt.promisesRemoved) + " removed / moved or renamed " + fmtNum((wt.promisesMoved || 0) + (wt.promisesRenamed || 0)) + "</span></div>" +
+      '<div class="sc-kpi"><span class="sc-kpi-label">Theorem declarations in source</span><strong class="mono">' + fmtNum(ct.theorems) + '</strong><span class="sc-kpi-sub">theorem and lemma lines in Percolator/*.lean. Proof Explorer counts theorems in the compiled Lean environment, a larger set.</span><span class="sc-kpi-sub mono">30 days: moved ' + fmtNum(wt.theoremsMoved) + " / renamed " + fmtNum(wt.theoremsRenamed) + "</span></div>" +
       '<div class="sc-kpi"><span class="sc-kpi-label">Proof links (30d)</span><strong class="mono">+' + fmtNum(wt.proofLinksGained) + " / -" + fmtNum(wt.proofLinksLost) + '</strong><span class="sc-kpi-sub mono">' + fmtNum(wt.auditChangingCommits) + " audit commits</span></div>" +
       '<button type="button" class="sc-kpi sc-kpi-btn' + (state.kind === "sorry" ? " is-on" : "") + '" id="sc-kpi-sorry" title="Filter timeline to sorry and axiom changes"><span class="sc-kpi-label">Sorry &amp; Axiom (HEAD)</span><strong class="mono">' + ct.sorryCount + " sorry · " + ct.axiomCount + ' axiom</strong><span class="sc-kpi-sub mono">' + fmtNum(wt.sorryChanges) + " sorry changes in 30d ↗</span></button>" +
       "</div>" +
@@ -616,9 +729,11 @@ export function initSpecChanges() {
       "</div>" +
       '<div class="sc-result-meta mono">Showing ' + shown.length + " of " + list.length + " matching spec commits" + (state.day ? " on " + esc(state.day) : "") + "</div>" +
       "</div>" +
-      '<div class="sc-grid">' +
+      '<div class="sc-grid' + (state.phoneDetail ? " is-phone-detail" : "") + '">' +
       '<div class="sc-timeline" id="sc-timeline" aria-label="Spec change timeline">' + timelineHtml + "</div>" +
-      '<aside class="sc-detail" id="sc-detail" aria-label="Selected commit details">' + renderDetail(selected) + "</aside>" +
+      '<aside class="sc-detail" id="sc-detail" aria-label="Selected commit details">' +
+      '<button type="button" class="sc-back" id="sc-back">Back to list</button>' +
+      renderDetail(selected) + "</aside>" +
       "</div>" +
       "</div>";
 
@@ -681,10 +796,15 @@ export function initSpecChanges() {
       b.addEventListener("click", () => {
         state.selectedId = b.dataset.commit;
         writeHash(state.selectedId);
+        if (window.matchMedia("(max-width: 899px)").matches) {
+          state.listScroll = window.scrollY;
+          state.phoneDetail = true;
+        }
         render();
         if (window.matchMedia("(max-width: 899px)").matches) {
           const det = host.querySelector("#sc-detail");
-          det?.scrollIntoView({ block: "start", behavior: "smooth" });
+          det?.scrollIntoView({ block: "start", behavior: "instant" });
+          host.querySelector("#sc-back")?.focus({ preventScroll: true });
         }
       });
       b.addEventListener("keydown", (e) => {
@@ -700,6 +820,33 @@ export function initSpecChanges() {
         focusRow?.focus({ preventScroll: false });
       });
     });
+
+    host.querySelectorAll(".sc-week-item").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.selectedId = b.dataset.commit;
+        writeHash(state.selectedId);
+        if (window.matchMedia("(max-width: 899px)").matches) {
+          state.listScroll = window.scrollY;
+          state.phoneDetail = true;
+        }
+        render();
+        const det = host.querySelector("#sc-detail");
+        det?.scrollIntoView({ block: "start", behavior: "instant" });
+      });
+    });
+    const backBtn = host.querySelector("#sc-back");
+    if (backBtn) {
+      backBtn.addEventListener("click", () => {
+        state.phoneDetail = false;
+        const id = state.selectedId;
+        render();
+        const row = id ? host.querySelector('.sc-row[data-commit="' + id + '"]') : null;
+        if (row) row.scrollIntoView({ block: "center" });
+        else window.scrollTo(0, state.listScroll || 0);
+        row?.focus({ preventScroll: true });
+      });
+    }
+
     const moreBtn = host.querySelector("#sc-load-more");
     if (moreBtn) {
       moreBtn.addEventListener("click", () => {
@@ -764,6 +911,7 @@ export function initSpecChanges() {
     if (!location.hash.startsWith("#changes")) return;
     load().then(() => {
       const linked = readHash();
+      if (!linked) state.phoneDetail = false;
       render();
       if (linked && window.matchMedia("(max-width: 899px)").matches) {
         document.getElementById("sc-detail")?.scrollIntoView({ block: "start" });
