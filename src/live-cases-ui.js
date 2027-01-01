@@ -2,6 +2,7 @@
 // judge whether each move matches reconciled history & Percolator Lean invariants, then see the real proof.
 import {
   evaluateFeedStatus,
+  formatRelativeAge,
   fmtMicroUsd,
   fmtSignedUsd,
 } from "./live-feed.js";
@@ -72,6 +73,26 @@ function fmtUtcShort(iso) {
   if (!iso) return "—";
   const clean = String(iso).replace("T", " ").replace(/\.[0-9]+Z$/, "").replace(/Z$/, "");
   return clean + " UTC";
+}
+
+/** Honest freshness line: says when this page checked Solana, or when the published feed was last updated. */
+export function freshnessText(feed, feedStatus) {
+  if (!feed) return "Last checked: unavailable";
+  const publishedUtc = feed.publishedCheckedAtUtc || feed.checkedAtUtc;
+  if (feed.liveCheckedAtUtc) {
+    const liveMs = Date.parse(feed.liveCheckedAtUtc);
+    const age = formatRelativeAge(Math.max(0, Date.now() - liveMs));
+    const added = Number(feed.browserAddedCount) || 0;
+    const extra = added > 0
+      ? ` · ${added} newer ${added === 1 ? "move" : "moves"} found by this check`
+      : "";
+    const published = publishedUtc ? ` · Published feed updated ${fmtUtcShort(publishedUtc)}` : "";
+    return `Checked live from Solana ${age} (${fmtUtcShort(feed.liveCheckedAtUtc)})${extra}${published}`;
+  }
+  if (!publishedUtc) return "Last checked: unavailable";
+  const pubMs = Date.parse(publishedUtc);
+  const age = Number.isFinite(pubMs) ? formatRelativeAge(Math.max(0, Date.now() - pubMs)) : feedStatus?.ageLabel || "";
+  return `Published feed updated ${age} (${fmtUtcShort(publishedUtc)}) · live Solana check unavailable right now`;
 }
 
 function fmtGap(sec) {
@@ -798,13 +819,15 @@ export function initLiveCases({
         stale: "FEED STALE",
         error: "FEED UNAVAILABLE",
       };
-      statusLabel.textContent = labelMap[feedStatus.state] || "LIVE FEED";
+      statusLabel.textContent = state.feed?.liveCheckedAtUtc && feedStatus.state !== "error"
+        ? "CHECKED LIVE FROM SOLANA"
+        : state.feed && feedStatus.state !== "error" && feedStatus.state !== "stale"
+          ? "PUBLISHED FEED"
+          : (labelMap[feedStatus.state] || "LIVE FEED");
     }
 
     if (lastCheckedEl) {
-      lastCheckedEl.textContent = feedStatus.lastCheckedUtc
-        ? `Feed published ${feedStatus.ageLabel} (${fmtUtcShort(feedStatus.lastCheckedUtc)})`
-        : "Last checked: unavailable";
+      lastCheckedEl.textContent = freshnessText(state.feed, feedStatus);
     }
 
     const stats = countStats();
@@ -829,7 +852,7 @@ export function initLiveCases({
     } else if (feedStatus.isStale) {
       alerts.push({
         kind: "stale",
-        text: `Feed staleness warning: the published feed was last updated ${feedStatus.ageLabel}. Existing cases below are still real Solana transactions, and you can verify the latest vault state directly on Solana Explorer.`,
+        text: `The published feed was last updated ${feedStatus.ageLabel}. Existing cases below are still real Solana transactions, and you can verify the latest vault state directly on Solana Explorer.`,
       });
     }
     if (
@@ -840,7 +863,7 @@ export function initLiveCases({
       const rpcUsd = fmtUsdGrouped(fmtMicroUsd(state.liveRpcBalanceMicro));
       alerts.push({
         kind: "info",
-        text: `New on-chain move detected by live RPC (${rpcUsd} USDC vs feed ${fmtUsdGrouped(state.feed.liveBalanceUsd)} USDC). It will appear as a playable live case on the next 15-minute sync.`,
+        text: `The live vault balance read by this page (${rpcUsd} USDC) differs from the balance in this feed (${fmtUsdGrouped(state.feed.liveBalanceUsd)} USDC). A newer move may not be listed yet; Refresh feed checks Solana again.`,
       });
     }
     if (state.feed && state.feed.reconciledToLive === false && feedStatus.state !== "error") {
@@ -929,7 +952,7 @@ export function initLiveCases({
           <button type="button" class="lc-queue-item ${isSelected ? "is-selected" : ""}" data-idx="${idx}" aria-current="${isSelected ? "true" : "false"}">
             <div class="lc-q-top">
               <span class="mono lc-q-num">Case #${esc(c.caseNumber)}</span>
-              <span class="lc-q-badge ${badgeCls}">${badgeTxt}</span>
+              <span class="lc-q-badge ${badgeCls}">${badgeTxt}</span>${c.foundInBrowser ? '<span class="lc-q-badge lc-q-live" title="Found by the live Solana check on this page, not yet in the published feed">LIVE CHECK</span>' : ""}
             </div>
             <div class="lc-q-mid">
               <strong class="lc-q-type">${esc(c.type)}</strong>
@@ -1323,8 +1346,8 @@ export function initLiveCases({
       render();
       return;
     }
-    if ($("lc-last-checked") && feedStatus.lastCheckedUtc) {
-      $("lc-last-checked").textContent = "Feed published " + feedStatus.ageLabel + " (" + fmtUtcShort(feedStatus.lastCheckedUtc) + ")";
+    if ($("lc-last-checked") && state.feed) {
+      $("lc-last-checked").textContent = freshnessText(state.feed, feedStatus);
     }
   }
 

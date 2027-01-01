@@ -5026,3 +5026,12 @@ html { scrollbar-gutter: auto; }
 }
 .bf-calc, .bf-cross, .bf-hero-main, .bf-liq, .bf-oracle, .bf-scale-note { min-width: 0; }
 .bf-sup { font-size: 0.72em; }
+
+/* Live Cases: moves found by the page's own Solana check */
+.lc-q-live {
+  background: rgba(88, 166, 255, 0.14);
+  color: #79b8ff;
+  border: 1px solid rgba(88, 166, 255, 0.4);
+  white-space: nowrap;
+}
+.lc-q-top { flex-wrap: wrap; }
