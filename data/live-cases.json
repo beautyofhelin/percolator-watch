@@ -3,7 +3,7 @@
   "cluster": "mainnet-beta",
   "round": 17,
   "vault": "5fiD8HZDYPCJAzj3uZ4Hqnt4GDV2fGYn4m52GQCj23zz",
-  "checkedAtUtc": "2027-01-02T00:40:00.305Z",
+  "checkedAtUtc": "2027-01-02T07:05:50.646Z",
   "rpcSource": "https://api.mainnet-beta.solana.com",
   "snapshotAnchor": {
     "capturedAtUtc": "2026-12-30T21:38:40Z",
@@ -14,18 +14,18 @@
     "balanceUsd": "8959.984309",
     "eventCount": 317
   },
-  "liveSlot": 488796343,
-  "liveBalanceMicro": "8959474327",
-  "liveBalanceUsd": "8959.474327",
-  "netDeltaSinceSnapshotMicro": "-509982",
-  "netDeltaSinceSnapshotUsd": "-0.509982",
+  "liveSlot": 488903786,
+  "liveBalanceMicro": "8990292940",
+  "liveBalanceUsd": "8990.292940",
+  "netDeltaSinceSnapshotMicro": "30308631",
+  "netDeltaSinceSnapshotUsd": "+30.308631",
   "reconciledToLive": true,
-  "lastScannedSignature": "5zmRfczCTvF8SeK8FbDz7sRCqqPfJ7HHug3f83jKECTieikUkNLUBDtJADHmH6C1NAwuj9ZdMXC6AwtPiGEumwXf",
-  "totalPostSnapshotCount": 16,
+  "lastScannedSignature": "35XGNN9wgspLrpfJone6tbRK3zxxFJRXkHfsnedsvR2kpegG4pdRtxbmhYJ6trEPvgJoHvuoH7EX4NKXMCm9iHH5",
+  "totalPostSnapshotCount": 59,
   "maxCasesRetained": 100,
   "stats": {
     "failedCount": 0,
-    "zeroDeltaCount": 0,
+    "zeroDeltaCount": 1,
     "noVaultBalanceCount": 0,
     "missingTxCount": 0
   },
@@ -1037,7 +1037,2781 @@
       },
       "explorerUrl": "https://explorer.solana.com/tx/5zmRfczCTvF8SeK8FbDz7sRCqqPfJ7HHug3f83jKECTieikUkNLUBDtJADHmH6C1NAwuj9ZdMXC6AwtPiGEumwXf",
       "solscanUrl": "https://solscan.io/tx/5zmRfczCTvF8SeK8FbDz7sRCqqPfJ7HHug3f83jKECTieikUkNLUBDtJADHmH6C1NAwuj9ZdMXC6AwtPiGEumwXf"
+    },
+    {
+      "caseNumber": 17,
+      "signature": "2XgoeXJ6G8CX7te6kMaaMspzHm5Eg9Y94hZh861JSVEBdUt9YWTCqgqtjdNanoXanGgMiWvVs876DUWWss72GNiY",
+      "slot": 488797367,
+      "blockTime": 1798850641,
+      "utc": "2027-01-02T00:44:01.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8959474327",
+      "afterMicro": "8960375372",
+      "deltaMicro": "901045",
+      "beforeUsd": "8959.474327",
+      "afterUsd": "8960.375372",
+      "deltaUsd": "+0.901045",
+      "prevBalanceMicro": "8959474327",
+      "prevBlockTime": 1798844818,
+      "prevSlot": 488770446,
+      "gapSec": 5823,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "901045",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.901045).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2XgoeXJ6G8CX7te6kMaaMspzHm5Eg9Y94hZh861JSVEBdUt9YWTCqgqtjdNanoXanGgMiWvVs876DUWWss72GNiY",
+      "solscanUrl": "https://solscan.io/tx/2XgoeXJ6G8CX7te6kMaaMspzHm5Eg9Y94hZh861JSVEBdUt9YWTCqgqtjdNanoXanGgMiWvVs876DUWWss72GNiY"
+    },
+    {
+      "caseNumber": 18,
+      "signature": "2jbSiDLrFnbki5YDYXphqFo7UxzYouu41rtoS2sf1h3NmsCMZjWFvhZDu7ADFeRg5p9QXbFSXbvbshSGXNbg9UPH",
+      "slot": 488797380,
+      "blockTime": 1798850643,
+      "utc": "2027-01-02T00:44:03.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8960375372",
+      "afterMicro": "8961087360",
+      "deltaMicro": "711988",
+      "beforeUsd": "8960.375372",
+      "afterUsd": "8961.087360",
+      "deltaUsd": "+0.711988",
+      "prevBalanceMicro": "8960375372",
+      "prevBlockTime": 1798850641,
+      "prevSlot": 488797367,
+      "gapSec": 2,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "711988",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.711988).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2jbSiDLrFnbki5YDYXphqFo7UxzYouu41rtoS2sf1h3NmsCMZjWFvhZDu7ADFeRg5p9QXbFSXbvbshSGXNbg9UPH",
+      "solscanUrl": "https://solscan.io/tx/2jbSiDLrFnbki5YDYXphqFo7UxzYouu41rtoS2sf1h3NmsCMZjWFvhZDu7ADFeRg5p9QXbFSXbvbshSGXNbg9UPH"
+    },
+    {
+      "caseNumber": 19,
+      "signature": "2dY31ndBie4uH7FrsFwVR6zcZTSoQfC29RnQPGxpM4j3rNjaqj3raG9aSK5LXwxPNyprjXQrvtjNAvyZsVtWtobm",
+      "slot": 488797399,
+      "blockTime": 1798850647,
+      "utc": "2027-01-02T00:44:07.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8961087360",
+      "afterMicro": "8962516150",
+      "deltaMicro": "1428790",
+      "beforeUsd": "8961.087360",
+      "afterUsd": "8962.516150",
+      "deltaUsd": "+1.428790",
+      "prevBalanceMicro": "8961087360",
+      "prevBlockTime": 1798850643,
+      "prevSlot": 488797380,
+      "gapSec": 4,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1428790",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.428790).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2dY31ndBie4uH7FrsFwVR6zcZTSoQfC29RnQPGxpM4j3rNjaqj3raG9aSK5LXwxPNyprjXQrvtjNAvyZsVtWtobm",
+      "solscanUrl": "https://solscan.io/tx/2dY31ndBie4uH7FrsFwVR6zcZTSoQfC29RnQPGxpM4j3rNjaqj3raG9aSK5LXwxPNyprjXQrvtjNAvyZsVtWtobm"
+    },
+    {
+      "caseNumber": 20,
+      "signature": "3TH4xo36vZjyaQVsMS9rQKejYDb1C3wGg1zVdVoa4BgZhjcRFfYrdJqhGSVeB7UwtcGeCAUGsg5nGrszRUCxW9Uo",
+      "slot": 488797519,
+      "blockTime": 1798850673,
+      "utc": "2027-01-02T00:44:33.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8962516150",
+      "afterMicro": "8975777105",
+      "deltaMicro": "13260955",
+      "beforeUsd": "8962.516150",
+      "afterUsd": "8975.777105",
+      "deltaUsd": "+13.260955",
+      "prevBalanceMicro": "8962516150",
+      "prevBlockTime": 1798850647,
+      "prevSlot": 488797399,
+      "gapSec": 26,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "13260955",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($13.260955).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/3TH4xo36vZjyaQVsMS9rQKejYDb1C3wGg1zVdVoa4BgZhjcRFfYrdJqhGSVeB7UwtcGeCAUGsg5nGrszRUCxW9Uo",
+      "solscanUrl": "https://solscan.io/tx/3TH4xo36vZjyaQVsMS9rQKejYDb1C3wGg1zVdVoa4BgZhjcRFfYrdJqhGSVeB7UwtcGeCAUGsg5nGrszRUCxW9Uo"
+    },
+    {
+      "caseNumber": 21,
+      "signature": "4wUYgJ5AXP6R1CNb1kn9L5aUaEom97NYZkuFpQKufL3ZVgdtpFi8ZQqHNXEqFyaPirM8mCCG7CxKR5fZjroNegoG",
+      "slot": 488797531,
+      "blockTime": 1798850676,
+      "utc": "2027-01-02T00:44:36.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8975777105",
+      "afterMicro": "9003939105",
+      "deltaMicro": "28162000",
+      "beforeUsd": "8975.777105",
+      "afterUsd": "9003.939105",
+      "deltaUsd": "+28.162000",
+      "prevBalanceMicro": "8975777105",
+      "prevBlockTime": 1798850673,
+      "prevSlot": 488797519,
+      "gapSec": 3,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "28162000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($28.162000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4wUYgJ5AXP6R1CNb1kn9L5aUaEom97NYZkuFpQKufL3ZVgdtpFi8ZQqHNXEqFyaPirM8mCCG7CxKR5fZjroNegoG",
+      "solscanUrl": "https://solscan.io/tx/4wUYgJ5AXP6R1CNb1kn9L5aUaEom97NYZkuFpQKufL3ZVgdtpFi8ZQqHNXEqFyaPirM8mCCG7CxKR5fZjroNegoG"
+    },
+    {
+      "caseNumber": 22,
+      "signature": "2iPKdpDkNmCzPBAEGckauLH8mkkX5fJeot1BorHUgYC35eujvn1tDUcErwDYyvAJkVaD1Y7EnNwPx5by93kjARYz",
+      "slot": 488843014,
+      "blockTime": 1798860511,
+      "utc": "2027-01-02T03:28:31.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Portfolio collateral withdrawal",
+      "code": "0x7",
+      "beforeMicro": "9003939105",
+      "afterMicro": "8992737149",
+      "deltaMicro": "-11201956",
+      "beforeUsd": "9003.939105",
+      "afterUsd": "8992.737149",
+      "deltaUsd": "-11.201956",
+      "prevBalanceMicro": "9003939105",
+      "prevBlockTime": 1798850676,
+      "prevSlot": 488797531,
+      "gapSec": 9835,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x7"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "11201956",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($11.201956).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2iPKdpDkNmCzPBAEGckauLH8mkkX5fJeot1BorHUgYC35eujvn1tDUcErwDYyvAJkVaD1Y7EnNwPx5by93kjARYz",
+      "solscanUrl": "https://solscan.io/tx/2iPKdpDkNmCzPBAEGckauLH8mkkX5fJeot1BorHUgYC35eujvn1tDUcErwDYyvAJkVaD1Y7EnNwPx5by93kjARYz"
+    },
+    {
+      "caseNumber": 23,
+      "signature": "2uzp9xVRH55kZsCMLGfpCbwMiuiJSeXtRt1od6MWcxaRtQhn1uSZQ7yJ3B4S8TeBJg814bZawNRvrRUGkGX6syTe",
+      "slot": 488843032,
+      "blockTime": 1798860515,
+      "utc": "2027-01-02T03:28:35.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Portfolio collateral withdrawal",
+      "code": "0x7",
+      "beforeMicro": "8992737149",
+      "afterMicro": "8970481611",
+      "deltaMicro": "-22255538",
+      "beforeUsd": "8992.737149",
+      "afterUsd": "8970.481611",
+      "deltaUsd": "-22.255538",
+      "prevBalanceMicro": "8992737149",
+      "prevBlockTime": 1798860511,
+      "prevSlot": 488843014,
+      "gapSec": 4,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "22255538",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($22.255538).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2uzp9xVRH55kZsCMLGfpCbwMiuiJSeXtRt1od6MWcxaRtQhn1uSZQ7yJ3B4S8TeBJg814bZawNRvrRUGkGX6syTe",
+      "solscanUrl": "https://solscan.io/tx/2uzp9xVRH55kZsCMLGfpCbwMiuiJSeXtRt1od6MWcxaRtQhn1uSZQ7yJ3B4S8TeBJg814bZawNRvrRUGkGX6syTe"
+    },
+    {
+      "caseNumber": 24,
+      "signature": "4RF6AcgFQE5GXbaJz17LcSo51RfbfQxPu748WqtntPt46QabP5kML1vSrCGkQU6S8jnjpJz3iL8eZUZD1dDwx4hH",
+      "slot": 488845089,
+      "blockTime": 1798860960,
+      "utc": "2027-01-02T03:36:00.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8970481611",
+      "afterMicro": "8979804609",
+      "deltaMicro": "9322998",
+      "beforeUsd": "8970.481611",
+      "afterUsd": "8979.804609",
+      "deltaUsd": "+9.322998",
+      "prevBalanceMicro": "8970481611",
+      "prevBlockTime": 1798860515,
+      "prevSlot": 488843032,
+      "gapSec": 445,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "9322998",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($9.322998).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4RF6AcgFQE5GXbaJz17LcSo51RfbfQxPu748WqtntPt46QabP5kML1vSrCGkQU6S8jnjpJz3iL8eZUZD1dDwx4hH",
+      "solscanUrl": "https://solscan.io/tx/4RF6AcgFQE5GXbaJz17LcSo51RfbfQxPu748WqtntPt46QabP5kML1vSrCGkQU6S8jnjpJz3iL8eZUZD1dDwx4hH"
+    },
+    {
+      "caseNumber": 25,
+      "signature": "5UfuZkncgkrpWPwwGBJpsx1UtwBi3FotK5cN8DG8uj37Ja8stKNPtK7TKeUYDKBtTFcEbsjaGMeY7LE94dfuZfmu",
+      "slot": 488845107,
+      "blockTime": 1798860964,
+      "utc": "2027-01-02T03:36:04.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8979804609",
+      "afterMicro": "8989588021",
+      "deltaMicro": "9783412",
+      "beforeUsd": "8979.804609",
+      "afterUsd": "8989.588021",
+      "deltaUsd": "+9.783412",
+      "prevBalanceMicro": "8979804609",
+      "prevBlockTime": 1798860960,
+      "prevSlot": 488845089,
+      "gapSec": 4,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "9783412",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($9.783412).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5UfuZkncgkrpWPwwGBJpsx1UtwBi3FotK5cN8DG8uj37Ja8stKNPtK7TKeUYDKBtTFcEbsjaGMeY7LE94dfuZfmu",
+      "solscanUrl": "https://solscan.io/tx/5UfuZkncgkrpWPwwGBJpsx1UtwBi3FotK5cN8DG8uj37Ja8stKNPtK7TKeUYDKBtTFcEbsjaGMeY7LE94dfuZfmu"
+    },
+    {
+      "caseNumber": 26,
+      "signature": "4Ce4gqaGArrGLuK8rXMjAozQDbziAxtfLnhfraYHnuT2bWmwQy3MpKQss8ZVVw3zVJwXCbCMTTxqPbUv1bJ3vvEM",
+      "slot": 488848404,
+      "blockTime": 1798861673,
+      "utc": "2027-01-02T03:47:53.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989588021",
+      "afterMicro": "8990788021",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.588021",
+      "afterUsd": "8990.788021",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989588021",
+      "prevBlockTime": 1798860964,
+      "prevSlot": 488845107,
+      "gapSec": 709,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4Ce4gqaGArrGLuK8rXMjAozQDbziAxtfLnhfraYHnuT2bWmwQy3MpKQss8ZVVw3zVJwXCbCMTTxqPbUv1bJ3vvEM",
+      "solscanUrl": "https://solscan.io/tx/4Ce4gqaGArrGLuK8rXMjAozQDbziAxtfLnhfraYHnuT2bWmwQy3MpKQss8ZVVw3zVJwXCbCMTTxqPbUv1bJ3vvEM"
+    },
+    {
+      "caseNumber": 27,
+      "signature": "3FeZxsz7RN5Jwr9s2bLBCm6Ly1efNHdqzosJ4i1wTdme2HAhetwcBrWsQgSSfN9pTiJJaANRVo4m73owfEZp9Szg",
+      "slot": 488849518,
+      "blockTime": 1798861914,
+      "utc": "2027-01-02T03:51:54.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990788021",
+      "afterMicro": "8989587739",
+      "deltaMicro": "-1200282",
+      "beforeUsd": "8990.788021",
+      "afterUsd": "8989.587739",
+      "deltaUsd": "-1.200282",
+      "prevBalanceMicro": "8990788021",
+      "prevBlockTime": 1798861673,
+      "prevSlot": 488848404,
+      "gapSec": 241,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1200282",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.200282).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/3FeZxsz7RN5Jwr9s2bLBCm6Ly1efNHdqzosJ4i1wTdme2HAhetwcBrWsQgSSfN9pTiJJaANRVo4m73owfEZp9Szg",
+      "solscanUrl": "https://solscan.io/tx/3FeZxsz7RN5Jwr9s2bLBCm6Ly1efNHdqzosJ4i1wTdme2HAhetwcBrWsQgSSfN9pTiJJaANRVo4m73owfEZp9Szg"
+    },
+    {
+      "caseNumber": 28,
+      "signature": "5TyiabKH3o1wfkMy5dkMS5ZbYRB1VbhuNGEsE8XKRqoqHwMYKkNo8RjqFPHi9o9hNwC8mzW8zv9ZQnqF478td5hw",
+      "slot": 488849777,
+      "blockTime": 1798861970,
+      "utc": "2027-01-02T03:52:50.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989587739",
+      "afterMicro": "8990787739",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.587739",
+      "afterUsd": "8990.787739",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989587739",
+      "prevBlockTime": 1798861914,
+      "prevSlot": 488849518,
+      "gapSec": 56,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5TyiabKH3o1wfkMy5dkMS5ZbYRB1VbhuNGEsE8XKRqoqHwMYKkNo8RjqFPHi9o9hNwC8mzW8zv9ZQnqF478td5hw",
+      "solscanUrl": "https://solscan.io/tx/5TyiabKH3o1wfkMy5dkMS5ZbYRB1VbhuNGEsE8XKRqoqHwMYKkNo8RjqFPHi9o9hNwC8mzW8zv9ZQnqF478td5hw"
+    },
+    {
+      "caseNumber": 29,
+      "signature": "QZvDYpDHKgV1ush4AEVfsPBiDJni7zSqKGJmnyv2ir3gUx1VenXRYEL3dLJHKzFmBujmquw316F9XbxyhGZmfwo",
+      "slot": 488849908,
+      "blockTime": 1798861998,
+      "utc": "2027-01-02T03:53:18.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990787739",
+      "afterMicro": "8989587456",
+      "deltaMicro": "-1200283",
+      "beforeUsd": "8990.787739",
+      "afterUsd": "8989.587456",
+      "deltaUsd": "-1.200283",
+      "prevBalanceMicro": "8990787739",
+      "prevBlockTime": 1798861970,
+      "prevSlot": 488849777,
+      "gapSec": 28,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1200283",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.200283).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/QZvDYpDHKgV1ush4AEVfsPBiDJni7zSqKGJmnyv2ir3gUx1VenXRYEL3dLJHKzFmBujmquw316F9XbxyhGZmfwo",
+      "solscanUrl": "https://solscan.io/tx/QZvDYpDHKgV1ush4AEVfsPBiDJni7zSqKGJmnyv2ir3gUx1VenXRYEL3dLJHKzFmBujmquw316F9XbxyhGZmfwo"
+    },
+    {
+      "caseNumber": 30,
+      "signature": "2N6uXCf5T41HdZ2bVbDfJKAEthzs3wXAeLjngt2AC5XTJ7Q2ZmeqDt9zA4mdEiD5pmjBWe7Q9M3U8fCorLX188E8",
+      "slot": 488850007,
+      "blockTime": 1798862020,
+      "utc": "2027-01-02T03:53:40.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989587456",
+      "afterMicro": "8990787456",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.587456",
+      "afterUsd": "8990.787456",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989587456",
+      "prevBlockTime": 1798861998,
+      "prevSlot": 488849908,
+      "gapSec": 22,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2N6uXCf5T41HdZ2bVbDfJKAEthzs3wXAeLjngt2AC5XTJ7Q2ZmeqDt9zA4mdEiD5pmjBWe7Q9M3U8fCorLX188E8",
+      "solscanUrl": "https://solscan.io/tx/2N6uXCf5T41HdZ2bVbDfJKAEthzs3wXAeLjngt2AC5XTJ7Q2ZmeqDt9zA4mdEiD5pmjBWe7Q9M3U8fCorLX188E8"
+    },
+    {
+      "caseNumber": 31,
+      "signature": "2KMRotQeir4aaPNhqhUfpHZzeyR7QEc2KUFQNKXf3thfQvTCrgrUxgd8yo3D1X74CTjwHf8iKJLfj1BeFfGdJJJ5",
+      "slot": 488850256,
+      "blockTime": 1798862073,
+      "utc": "2027-01-02T03:54:33.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990787456",
+      "afterMicro": "8989587499",
+      "deltaMicro": "-1199957",
+      "beforeUsd": "8990.787456",
+      "afterUsd": "8989.587499",
+      "deltaUsd": "-1.199957",
+      "prevBalanceMicro": "8990787456",
+      "prevBlockTime": 1798862020,
+      "prevSlot": 488850007,
+      "gapSec": 53,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199957",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199957).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2KMRotQeir4aaPNhqhUfpHZzeyR7QEc2KUFQNKXf3thfQvTCrgrUxgd8yo3D1X74CTjwHf8iKJLfj1BeFfGdJJJ5",
+      "solscanUrl": "https://solscan.io/tx/2KMRotQeir4aaPNhqhUfpHZzeyR7QEc2KUFQNKXf3thfQvTCrgrUxgd8yo3D1X74CTjwHf8iKJLfj1BeFfGdJJJ5"
+    },
+    {
+      "caseNumber": 32,
+      "signature": "8ugf8UiHX6EFBbHkQMktMC2U6txS6X3LynucRFRhcy4JTZsERbN3ucGnmqEbKN2iQFMTePvo8rUdYmbEEG82Phc",
+      "slot": 488850360,
+      "blockTime": 1798862096,
+      "utc": "2027-01-02T03:54:56.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989587499",
+      "afterMicro": "8990787499",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.587499",
+      "afterUsd": "8990.787499",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989587499",
+      "prevBlockTime": 1798862073,
+      "prevSlot": 488850256,
+      "gapSec": 23,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/8ugf8UiHX6EFBbHkQMktMC2U6txS6X3LynucRFRhcy4JTZsERbN3ucGnmqEbKN2iQFMTePvo8rUdYmbEEG82Phc",
+      "solscanUrl": "https://solscan.io/tx/8ugf8UiHX6EFBbHkQMktMC2U6txS6X3LynucRFRhcy4JTZsERbN3ucGnmqEbKN2iQFMTePvo8rUdYmbEEG82Phc"
+    },
+    {
+      "caseNumber": 33,
+      "signature": "5KVdLeB6Jovrq3QQPwkyu3mEcxwBRd3ANJ1FUjmBt7yn7HzQQyBEuPzqyoLdbguVb2u4QCLBxWHBRsSRRnFsdoNK",
+      "slot": 488850575,
+      "blockTime": 1798862143,
+      "utc": "2027-01-02T03:55:43.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990787499",
+      "afterMicro": "8989587692",
+      "deltaMicro": "-1199807",
+      "beforeUsd": "8990.787499",
+      "afterUsd": "8989.587692",
+      "deltaUsd": "-1.199807",
+      "prevBalanceMicro": "8990787499",
+      "prevBlockTime": 1798862096,
+      "prevSlot": 488850360,
+      "gapSec": 47,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199807",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199807).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5KVdLeB6Jovrq3QQPwkyu3mEcxwBRd3ANJ1FUjmBt7yn7HzQQyBEuPzqyoLdbguVb2u4QCLBxWHBRsSRRnFsdoNK",
+      "solscanUrl": "https://solscan.io/tx/5KVdLeB6Jovrq3QQPwkyu3mEcxwBRd3ANJ1FUjmBt7yn7HzQQyBEuPzqyoLdbguVb2u4QCLBxWHBRsSRRnFsdoNK"
+    },
+    {
+      "caseNumber": 34,
+      "signature": "5SF42A5gBEjv3wqe1kRXYFpNoQWEVtP3tB6FS3pYbY4CmrKTeNuY924GZYaW77JrzSjJFoxmGz8Ma1uXfjRavUD",
+      "slot": 488851545,
+      "blockTime": 1798862351,
+      "utc": "2027-01-02T03:59:11.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989587692",
+      "afterMicro": "8990787692",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.587692",
+      "afterUsd": "8990.787692",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989587692",
+      "prevBlockTime": 1798862143,
+      "prevSlot": 488850575,
+      "gapSec": 208,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5SF42A5gBEjv3wqe1kRXYFpNoQWEVtP3tB6FS3pYbY4CmrKTeNuY924GZYaW77JrzSjJFoxmGz8Ma1uXfjRavUD",
+      "solscanUrl": "https://solscan.io/tx/5SF42A5gBEjv3wqe1kRXYFpNoQWEVtP3tB6FS3pYbY4CmrKTeNuY924GZYaW77JrzSjJFoxmGz8Ma1uXfjRavUD"
+    },
+    {
+      "caseNumber": 35,
+      "signature": "4Kde3iCRrDanpkDhDV38Km5PXxXHVBmBhnq3SVz7AX2ryZiRCA6K5oti2apEFyzEmyfC3FVHdLwiNeFm8Ksee2Vy",
+      "slot": 488852140,
+      "blockTime": 1798862481,
+      "utc": "2027-01-02T04:01:21.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8990787692",
+      "afterMicro": "8990787693",
+      "deltaMicro": "1",
+      "beforeUsd": "8990.787692",
+      "afterUsd": "8990.787693",
+      "deltaUsd": "+0.000001",
+      "prevBalanceMicro": "8990787692",
+      "prevBlockTime": 1798862351,
+      "prevSlot": 488851545,
+      "gapSec": 130,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.000001).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4Kde3iCRrDanpkDhDV38Km5PXxXHVBmBhnq3SVz7AX2ryZiRCA6K5oti2apEFyzEmyfC3FVHdLwiNeFm8Ksee2Vy",
+      "solscanUrl": "https://solscan.io/tx/4Kde3iCRrDanpkDhDV38Km5PXxXHVBmBhnq3SVz7AX2ryZiRCA6K5oti2apEFyzEmyfC3FVHdLwiNeFm8Ksee2Vy"
+    },
+    {
+      "caseNumber": 36,
+      "signature": "2pUUQf6KfwcprEQsf7dijTWJTXo4ZkAmG21YYWFh37tyZXbBbgB9SxLC7vJFsPtxSvLbdb2z6pDG2W2259B823qF",
+      "slot": 488852676,
+      "blockTime": 1798862598,
+      "utc": "2027-01-02T04:03:18.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990787693",
+      "afterMicro": "8989587857",
+      "deltaMicro": "-1199836",
+      "beforeUsd": "8990.787693",
+      "afterUsd": "8989.587857",
+      "deltaUsd": "-1.199836",
+      "prevBalanceMicro": "8990787693",
+      "prevBlockTime": 1798862481,
+      "prevSlot": 488852140,
+      "gapSec": 117,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199836",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199836).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2pUUQf6KfwcprEQsf7dijTWJTXo4ZkAmG21YYWFh37tyZXbBbgB9SxLC7vJFsPtxSvLbdb2z6pDG2W2259B823qF",
+      "solscanUrl": "https://solscan.io/tx/2pUUQf6KfwcprEQsf7dijTWJTXo4ZkAmG21YYWFh37tyZXbBbgB9SxLC7vJFsPtxSvLbdb2z6pDG2W2259B823qF"
+    },
+    {
+      "caseNumber": 37,
+      "signature": "cBThz87XW33EvZM58wosVLxSstaR3eN2yLXJP1iuPXv4DT8AVsnppQRBYweTEVdSV1g1pfeT7Sc2WxFcN69qP1P",
+      "slot": 488852891,
+      "blockTime": 1798862644,
+      "utc": "2027-01-02T04:04:04.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989587857",
+      "afterMicro": "8990787857",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.587857",
+      "afterUsd": "8990.787857",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989587857",
+      "prevBlockTime": 1798862598,
+      "prevSlot": 488852676,
+      "gapSec": 46,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/cBThz87XW33EvZM58wosVLxSstaR3eN2yLXJP1iuPXv4DT8AVsnppQRBYweTEVdSV1g1pfeT7Sc2WxFcN69qP1P",
+      "solscanUrl": "https://solscan.io/tx/cBThz87XW33EvZM58wosVLxSstaR3eN2yLXJP1iuPXv4DT8AVsnppQRBYweTEVdSV1g1pfeT7Sc2WxFcN69qP1P"
+    },
+    {
+      "caseNumber": 38,
+      "signature": "5jUsespKUt379y42Hkcu7iuwLdWzSecGNyWN3rnNPZUNNhMbU3EugEajSMVBGe1mAcNonrPFRJjMXRSUJ1kjJK4o",
+      "slot": 488852994,
+      "blockTime": 1798862667,
+      "utc": "2027-01-02T04:04:27.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990787857",
+      "afterMicro": "8989588519",
+      "deltaMicro": "-1199338",
+      "beforeUsd": "8990.787857",
+      "afterUsd": "8989.588519",
+      "deltaUsd": "-1.199338",
+      "prevBalanceMicro": "8990787857",
+      "prevBlockTime": 1798862644,
+      "prevSlot": 488852891,
+      "gapSec": 23,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199338",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199338).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5jUsespKUt379y42Hkcu7iuwLdWzSecGNyWN3rnNPZUNNhMbU3EugEajSMVBGe1mAcNonrPFRJjMXRSUJ1kjJK4o",
+      "solscanUrl": "https://solscan.io/tx/5jUsespKUt379y42Hkcu7iuwLdWzSecGNyWN3rnNPZUNNhMbU3EugEajSMVBGe1mAcNonrPFRJjMXRSUJ1kjJK4o"
+    },
+    {
+      "caseNumber": 39,
+      "signature": "4ZotQnUWJx9dnWa13peyMKdxPRGe2YLcnfRaTE8GdvPPmLQ5gGMVFPsH83f4j1NvCLSzWufjr8hwXsTGc5j7ADfn",
+      "slot": 488853078,
+      "blockTime": 1798862685,
+      "utc": "2027-01-02T04:04:45.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989588519",
+      "afterMicro": "8990788519",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.588519",
+      "afterUsd": "8990.788519",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989588519",
+      "prevBlockTime": 1798862667,
+      "prevSlot": 488852994,
+      "gapSec": 18,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4ZotQnUWJx9dnWa13peyMKdxPRGe2YLcnfRaTE8GdvPPmLQ5gGMVFPsH83f4j1NvCLSzWufjr8hwXsTGc5j7ADfn",
+      "solscanUrl": "https://solscan.io/tx/4ZotQnUWJx9dnWa13peyMKdxPRGe2YLcnfRaTE8GdvPPmLQ5gGMVFPsH83f4j1NvCLSzWufjr8hwXsTGc5j7ADfn"
+    },
+    {
+      "caseNumber": 40,
+      "signature": "4mKz9iec1h39ZGvAiQfedkAySR3oNWTXFsXh1AWmhoYs7ja6MoHME3nfGVR9vrpVxoi3twqBQu9TKWgZNtsp33P6",
+      "slot": 488853130,
+      "blockTime": 1798862696,
+      "utc": "2027-01-02T04:04:56.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990788519",
+      "afterMicro": "8989589181",
+      "deltaMicro": "-1199338",
+      "beforeUsd": "8990.788519",
+      "afterUsd": "8989.589181",
+      "deltaUsd": "-1.199338",
+      "prevBalanceMicro": "8990788519",
+      "prevBlockTime": 1798862685,
+      "prevSlot": 488853078,
+      "gapSec": 11,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199338",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199338).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4mKz9iec1h39ZGvAiQfedkAySR3oNWTXFsXh1AWmhoYs7ja6MoHME3nfGVR9vrpVxoi3twqBQu9TKWgZNtsp33P6",
+      "solscanUrl": "https://solscan.io/tx/4mKz9iec1h39ZGvAiQfedkAySR3oNWTXFsXh1AWmhoYs7ja6MoHME3nfGVR9vrpVxoi3twqBQu9TKWgZNtsp33P6"
+    },
+    {
+      "caseNumber": 41,
+      "signature": "5NK5RFRHjaWaPbpWFKaCb9FUHiFnWfGwqxp6MZFdk1rvCvzhndFiay976EcWGEK8fpX5m8rhVJjvHRyAGSAeVUAW",
+      "slot": 488853217,
+      "blockTime": 1798862715,
+      "utc": "2027-01-02T04:05:15.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989589181",
+      "afterMicro": "8990789181",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.589181",
+      "afterUsd": "8990.789181",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989589181",
+      "prevBlockTime": 1798862696,
+      "prevSlot": 488853130,
+      "gapSec": 19,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5NK5RFRHjaWaPbpWFKaCb9FUHiFnWfGwqxp6MZFdk1rvCvzhndFiay976EcWGEK8fpX5m8rhVJjvHRyAGSAeVUAW",
+      "solscanUrl": "https://solscan.io/tx/5NK5RFRHjaWaPbpWFKaCb9FUHiFnWfGwqxp6MZFdk1rvCvzhndFiay976EcWGEK8fpX5m8rhVJjvHRyAGSAeVUAW"
+    },
+    {
+      "caseNumber": 42,
+      "signature": "66rgDwD4jUHQ4j6Y48utm2BBSxNrcFoeaVGJqm1Bnhf94MxD9rfBDLMheGktLmZHhLABWL6Quwi2m2nUF5YwW5Yg",
+      "slot": 488853273,
+      "blockTime": 1798862728,
+      "utc": "2027-01-02T04:05:28.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990789181",
+      "afterMicro": "8989589842",
+      "deltaMicro": "-1199339",
+      "beforeUsd": "8990.789181",
+      "afterUsd": "8989.589842",
+      "deltaUsd": "-1.199339",
+      "prevBalanceMicro": "8990789181",
+      "prevBlockTime": 1798862715,
+      "prevSlot": 488853217,
+      "gapSec": 13,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199339",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199339).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/66rgDwD4jUHQ4j6Y48utm2BBSxNrcFoeaVGJqm1Bnhf94MxD9rfBDLMheGktLmZHhLABWL6Quwi2m2nUF5YwW5Yg",
+      "solscanUrl": "https://solscan.io/tx/66rgDwD4jUHQ4j6Y48utm2BBSxNrcFoeaVGJqm1Bnhf94MxD9rfBDLMheGktLmZHhLABWL6Quwi2m2nUF5YwW5Yg"
+    },
+    {
+      "caseNumber": 43,
+      "signature": "2F8wYae8pkw9fgrKfx3hH2bidGbWnKQtXz8rrjaFHd9TtYCwB2kvg3GtuLVYgniDVD7rnayzsEZ2L4udiNqzHiQw",
+      "slot": 488854095,
+      "blockTime": 1798862905,
+      "utc": "2027-01-02T04:08:25.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8989589842",
+      "afterMicro": "8989689842",
+      "deltaMicro": "100000",
+      "beforeUsd": "8989.589842",
+      "afterUsd": "8989.689842",
+      "deltaUsd": "+0.100000",
+      "prevBalanceMicro": "8989589842",
+      "prevBlockTime": 1798862728,
+      "prevSlot": 488853273,
+      "gapSec": 177,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "100000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.100000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2F8wYae8pkw9fgrKfx3hH2bidGbWnKQtXz8rrjaFHd9TtYCwB2kvg3GtuLVYgniDVD7rnayzsEZ2L4udiNqzHiQw",
+      "solscanUrl": "https://solscan.io/tx/2F8wYae8pkw9fgrKfx3hH2bidGbWnKQtXz8rrjaFHd9TtYCwB2kvg3GtuLVYgniDVD7rnayzsEZ2L4udiNqzHiQw"
+    },
+    {
+      "caseNumber": 44,
+      "signature": "zyLLEhRZdWWaMf6m6u7HFTiukM4Do3jGvWUNVq65yWVeqrsChLAR2oCwN86EfkbdhgDUKroiymdTGMytJcAWuv6",
+      "slot": 488854163,
+      "blockTime": 1798862920,
+      "utc": "2027-01-02T04:08:40.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989689842",
+      "afterMicro": "8990889842",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.689842",
+      "afterUsd": "8990.889842",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989689842",
+      "prevBlockTime": 1798862905,
+      "prevSlot": 488854095,
+      "gapSec": 15,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/zyLLEhRZdWWaMf6m6u7HFTiukM4Do3jGvWUNVq65yWVeqrsChLAR2oCwN86EfkbdhgDUKroiymdTGMytJcAWuv6",
+      "solscanUrl": "https://solscan.io/tx/zyLLEhRZdWWaMf6m6u7HFTiukM4Do3jGvWUNVq65yWVeqrsChLAR2oCwN86EfkbdhgDUKroiymdTGMytJcAWuv6"
+    },
+    {
+      "caseNumber": 45,
+      "signature": "4DYLFjAdLsRM4Q7j6ARFRJu1S9ho234F2tHwFe3rEzTCvibsBHYQTU2ZdkeegYYKN1Lx7y8sH65eoF4aY7WRNUiF",
+      "slot": 488854442,
+      "blockTime": 1798862981,
+      "utc": "2027-01-02T04:09:41.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990889842",
+      "afterMicro": "8989690503",
+      "deltaMicro": "-1199339",
+      "beforeUsd": "8990.889842",
+      "afterUsd": "8989.690503",
+      "deltaUsd": "-1.199339",
+      "prevBalanceMicro": "8990889842",
+      "prevBlockTime": 1798862920,
+      "prevSlot": 488854163,
+      "gapSec": 61,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199339",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199339).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4DYLFjAdLsRM4Q7j6ARFRJu1S9ho234F2tHwFe3rEzTCvibsBHYQTU2ZdkeegYYKN1Lx7y8sH65eoF4aY7WRNUiF",
+      "solscanUrl": "https://solscan.io/tx/4DYLFjAdLsRM4Q7j6ARFRJu1S9ho234F2tHwFe3rEzTCvibsBHYQTU2ZdkeegYYKN1Lx7y8sH65eoF4aY7WRNUiF"
+    },
+    {
+      "caseNumber": 46,
+      "signature": "3TdJkiDzZo3FzVPWqQXETCV1mQGYBvoqQePWPaiEFEGSeCSHVavW5SBKsb43M2M25cAzocDfBMRkb41ZYbe6yzSh",
+      "slot": 488854741,
+      "blockTime": 1798863046,
+      "utc": "2027-01-02T04:10:46.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989690503",
+      "afterMicro": "8990890503",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.690503",
+      "afterUsd": "8990.890503",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989690503",
+      "prevBlockTime": 1798862981,
+      "prevSlot": 488854442,
+      "gapSec": 65,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/3TdJkiDzZo3FzVPWqQXETCV1mQGYBvoqQePWPaiEFEGSeCSHVavW5SBKsb43M2M25cAzocDfBMRkb41ZYbe6yzSh",
+      "solscanUrl": "https://solscan.io/tx/3TdJkiDzZo3FzVPWqQXETCV1mQGYBvoqQePWPaiEFEGSeCSHVavW5SBKsb43M2M25cAzocDfBMRkb41ZYbe6yzSh"
+    },
+    {
+      "caseNumber": 47,
+      "signature": "4Lh6BHxcwpAqu1SKai2CfoYF71YGimR46KuoMiBBVkQxtA2MqCCpfgYghnvwbyo5V19pGYyrgqw9oi47Cs4ccVaH",
+      "slot": 488855539,
+      "blockTime": 1798863219,
+      "utc": "2027-01-02T04:13:39.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8990890503",
+      "afterMicro": "8992090503",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8990.890503",
+      "afterUsd": "8992.090503",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8990890503",
+      "prevBlockTime": 1798863046,
+      "prevSlot": 488854741,
+      "gapSec": 173,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4Lh6BHxcwpAqu1SKai2CfoYF71YGimR46KuoMiBBVkQxtA2MqCCpfgYghnvwbyo5V19pGYyrgqw9oi47Cs4ccVaH",
+      "solscanUrl": "https://solscan.io/tx/4Lh6BHxcwpAqu1SKai2CfoYF71YGimR46KuoMiBBVkQxtA2MqCCpfgYghnvwbyo5V19pGYyrgqw9oi47Cs4ccVaH"
+    },
+    {
+      "caseNumber": 48,
+      "signature": "5VtBaLDMsnAmSzAjR1FhWvHVpg7BFPMrCaz4JHDH9YS5xfR6YbkcMrBCD1RGxeDqJnp5fBB3szxTu3QqcY76YMTo",
+      "slot": 488856608,
+      "blockTime": 1798863450,
+      "utc": "2027-01-02T04:17:30.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8992090503",
+      "afterMicro": "8990890769",
+      "deltaMicro": "-1199734",
+      "beforeUsd": "8992.090503",
+      "afterUsd": "8990.890769",
+      "deltaUsd": "-1.199734",
+      "prevBalanceMicro": "8992090503",
+      "prevBlockTime": 1798863219,
+      "prevSlot": 488855539,
+      "gapSec": 231,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199734",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199734).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5VtBaLDMsnAmSzAjR1FhWvHVpg7BFPMrCaz4JHDH9YS5xfR6YbkcMrBCD1RGxeDqJnp5fBB3szxTu3QqcY76YMTo",
+      "solscanUrl": "https://solscan.io/tx/5VtBaLDMsnAmSzAjR1FhWvHVpg7BFPMrCaz4JHDH9YS5xfR6YbkcMrBCD1RGxeDqJnp5fBB3szxTu3QqcY76YMTo"
+    },
+    {
+      "caseNumber": 49,
+      "signature": "4qh91DuwGTqEAMVYcjrcWLbEAs7mnxYo9fUkMDbB3HovZJSFE8JPxGb4Rtq4SSgwtQibsnny794PPD5hJtormq2a",
+      "slot": 488856631,
+      "blockTime": 1798863455,
+      "utc": "2027-01-02T04:17:35.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990890769",
+      "afterMicro": "8989690684",
+      "deltaMicro": "-1200085",
+      "beforeUsd": "8990.890769",
+      "afterUsd": "8989.690684",
+      "deltaUsd": "-1.200085",
+      "prevBalanceMicro": "8990890769",
+      "prevBlockTime": 1798863450,
+      "prevSlot": 488856608,
+      "gapSec": 5,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1200085",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.200085).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4qh91DuwGTqEAMVYcjrcWLbEAs7mnxYo9fUkMDbB3HovZJSFE8JPxGb4Rtq4SSgwtQibsnny794PPD5hJtormq2a",
+      "solscanUrl": "https://solscan.io/tx/4qh91DuwGTqEAMVYcjrcWLbEAs7mnxYo9fUkMDbB3HovZJSFE8JPxGb4Rtq4SSgwtQibsnny794PPD5hJtormq2a"
+    },
+    {
+      "caseNumber": 50,
+      "signature": "4G9vFLhS8m13VXy5DUhCF4pfgjfJs5KvQB1fDjz4Zy1nx6zHhsFry9fKSUn4hBdTTDCTKrv5BHmwTZzffzuTZsRw",
+      "slot": 488859200,
+      "blockTime": 1798864012,
+      "utc": "2027-01-02T04:26:52.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989690684",
+      "afterMicro": "8990890684",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.690684",
+      "afterUsd": "8990.890684",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989690684",
+      "prevBlockTime": 1798863455,
+      "prevSlot": 488856631,
+      "gapSec": 557,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/4G9vFLhS8m13VXy5DUhCF4pfgjfJs5KvQB1fDjz4Zy1nx6zHhsFry9fKSUn4hBdTTDCTKrv5BHmwTZzffzuTZsRw",
+      "solscanUrl": "https://solscan.io/tx/4G9vFLhS8m13VXy5DUhCF4pfgjfJs5KvQB1fDjz4Zy1nx6zHhsFry9fKSUn4hBdTTDCTKrv5BHmwTZzffzuTZsRw"
+    },
+    {
+      "caseNumber": 51,
+      "signature": "5sMPkHrran3uGcroyCCFYBSNL8CG2aozRwMQugTKGCoErLvF2sWMZSyW5WnkkyUr1Ddrviv4CvkccqUySLmtF9fn",
+      "slot": 488859328,
+      "blockTime": 1798864039,
+      "utc": "2027-01-02T04:27:19.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8990890684",
+      "afterMicro": "8992090684",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8990.890684",
+      "afterUsd": "8992.090684",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8990890684",
+      "prevBlockTime": 1798864012,
+      "prevSlot": 488859200,
+      "gapSec": 27,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5sMPkHrran3uGcroyCCFYBSNL8CG2aozRwMQugTKGCoErLvF2sWMZSyW5WnkkyUr1Ddrviv4CvkccqUySLmtF9fn",
+      "solscanUrl": "https://solscan.io/tx/5sMPkHrran3uGcroyCCFYBSNL8CG2aozRwMQugTKGCoErLvF2sWMZSyW5WnkkyUr1Ddrviv4CvkccqUySLmtF9fn"
+    },
+    {
+      "caseNumber": 52,
+      "signature": "3GB6kNDimVHpPZTX8VppSFxG2b2mZPqJpdEM8AFxc66iYzFBG7B4WuMkYMpkPGMvqUh1kBCzxaJ11ehrJ88A15rm",
+      "slot": 488860582,
+      "blockTime": 1798864310,
+      "utc": "2027-01-02T04:31:50.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8992090684",
+      "afterMicro": "8990890997",
+      "deltaMicro": "-1199687",
+      "beforeUsd": "8992.090684",
+      "afterUsd": "8990.890997",
+      "deltaUsd": "-1.199687",
+      "prevBalanceMicro": "8992090684",
+      "prevBlockTime": 1798864039,
+      "prevSlot": 488859328,
+      "gapSec": 271,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199687",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199687).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/3GB6kNDimVHpPZTX8VppSFxG2b2mZPqJpdEM8AFxc66iYzFBG7B4WuMkYMpkPGMvqUh1kBCzxaJ11ehrJ88A15rm",
+      "solscanUrl": "https://solscan.io/tx/3GB6kNDimVHpPZTX8VppSFxG2b2mZPqJpdEM8AFxc66iYzFBG7B4WuMkYMpkPGMvqUh1kBCzxaJ11ehrJ88A15rm"
+    },
+    {
+      "caseNumber": 53,
+      "signature": "41gNenFKMgdSxdU2G8rwzYB66ArPzBj7H1SVp5ZKFS2TFhVH1BKqHtQq9MXJRdGQutW1cNtJxg22kTr6USC2Hfsp",
+      "slot": 488860600,
+      "blockTime": 1798864314,
+      "utc": "2027-01-02T04:31:54.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8990890997",
+      "afterMicro": "8989691146",
+      "deltaMicro": "-1199851",
+      "beforeUsd": "8990.890997",
+      "afterUsd": "8989.691146",
+      "deltaUsd": "-1.199851",
+      "prevBalanceMicro": "8990890997",
+      "prevBlockTime": 1798864310,
+      "prevSlot": 488860582,
+      "gapSec": 4,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199851",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199851).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/41gNenFKMgdSxdU2G8rwzYB66ArPzBj7H1SVp5ZKFS2TFhVH1BKqHtQq9MXJRdGQutW1cNtJxg22kTr6USC2Hfsp",
+      "solscanUrl": "https://solscan.io/tx/41gNenFKMgdSxdU2G8rwzYB66ArPzBj7H1SVp5ZKFS2TFhVH1BKqHtQq9MXJRdGQutW1cNtJxg22kTr6USC2Hfsp"
+    },
+    {
+      "caseNumber": 54,
+      "signature": "2xAPP6dMxjfx9HG8KhjRnCknpgFYBfMxzGgrYjCY8FjJV7gSeduye1tXiixwwJ9D6m6Y9oVkpMUoSLpwddKHp8R2",
+      "slot": 488860783,
+      "blockTime": 1798864352,
+      "utc": "2027-01-02T04:32:32.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8989691146",
+      "afterMicro": "8989791146",
+      "deltaMicro": "100000",
+      "beforeUsd": "8989.691146",
+      "afterUsd": "8989.791146",
+      "deltaUsd": "+0.100000",
+      "prevBalanceMicro": "8989691146",
+      "prevBlockTime": 1798864314,
+      "prevSlot": 488860600,
+      "gapSec": 38,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "100000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.100000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/2xAPP6dMxjfx9HG8KhjRnCknpgFYBfMxzGgrYjCY8FjJV7gSeduye1tXiixwwJ9D6m6Y9oVkpMUoSLpwddKHp8R2",
+      "solscanUrl": "https://solscan.io/tx/2xAPP6dMxjfx9HG8KhjRnCknpgFYBfMxzGgrYjCY8FjJV7gSeduye1tXiixwwJ9D6m6Y9oVkpMUoSLpwddKHp8R2"
+    },
+    {
+      "caseNumber": 55,
+      "signature": "pdaqukrNhAPeJKxjSevQ7wRXgjNCwikLpK9dDZtHxKKNzMzdkW5k82xSX65o6DDJdRwsKugNgDxtx93qhmQMTs2",
+      "slot": 488860865,
+      "blockTime": 1798864370,
+      "utc": "2027-01-02T04:32:50.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8989791146",
+      "afterMicro": "8990991146",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8989.791146",
+      "afterUsd": "8990.991146",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8989791146",
+      "prevBlockTime": 1798864352,
+      "prevSlot": 488860783,
+      "gapSec": 18,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/pdaqukrNhAPeJKxjSevQ7wRXgjNCwikLpK9dDZtHxKKNzMzdkW5k82xSX65o6DDJdRwsKugNgDxtx93qhmQMTs2",
+      "solscanUrl": "https://solscan.io/tx/pdaqukrNhAPeJKxjSevQ7wRXgjNCwikLpK9dDZtHxKKNzMzdkW5k82xSX65o6DDJdRwsKugNgDxtx93qhmQMTs2"
+    },
+    {
+      "caseNumber": 56,
+      "signature": "5jfigVfLDMkms3GgtfwP7cTdYmhKyA7EDiL4M5s9qGuxFUPAogPZPUVdgZPgEbkBs44rWhGjB4QJLspKwMdi6Fmz",
+      "slot": 488860951,
+      "blockTime": 1798864389,
+      "utc": "2027-01-02T04:33:09.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Open portfolio and deposit",
+      "code": "0x5/0x6",
+      "beforeMicro": "8990991146",
+      "afterMicro": "8992191146",
+      "deltaMicro": "1200000",
+      "beforeUsd": "8990.991146",
+      "afterUsd": "8992.191146",
+      "deltaUsd": "+1.200000",
+      "prevBalanceMicro": "8990991146",
+      "prevBlockTime": 1798864370,
+      "prevSlot": 488860865,
+      "gapSec": 19,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x5",
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "1200000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($1.200000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/5jfigVfLDMkms3GgtfwP7cTdYmhKyA7EDiL4M5s9qGuxFUPAogPZPUVdgZPgEbkBs44rWhGjB4QJLspKwMdi6Fmz",
+      "solscanUrl": "https://solscan.io/tx/5jfigVfLDMkms3GgtfwP7cTdYmhKyA7EDiL4M5s9qGuxFUPAogPZPUVdgZPgEbkBs44rWhGjB4QJLspKwMdi6Fmz"
+    },
+    {
+      "caseNumber": 57,
+      "signature": "3pox29Gg78GXgYREuNB4xqp4wn7ZCRbq51P4XzZ7vdjWREAJSmg6xJLGMcELv7YN7HyNBCa44J8L9y1HYSRLwuZK",
+      "slot": 488861002,
+      "blockTime": 1798864400,
+      "utc": "2027-01-02T04:33:20.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8992191146",
+      "afterMicro": "8990992279",
+      "deltaMicro": "-1198867",
+      "beforeUsd": "8992.191146",
+      "afterUsd": "8990.992279",
+      "deltaUsd": "-1.198867",
+      "prevBalanceMicro": "8992191146",
+      "prevBlockTime": 1798864389,
+      "prevSlot": 488860951,
+      "gapSec": 11,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1198867",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.198867).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/3pox29Gg78GXgYREuNB4xqp4wn7ZCRbq51P4XzZ7vdjWREAJSmg6xJLGMcELv7YN7HyNBCa44J8L9y1HYSRLwuZK",
+      "solscanUrl": "https://solscan.io/tx/3pox29Gg78GXgYREuNB4xqp4wn7ZCRbq51P4XzZ7vdjWREAJSmg6xJLGMcELv7YN7HyNBCa44J8L9y1HYSRLwuZK"
+    },
+    {
+      "caseNumber": 58,
+      "signature": "3u9G9HaX23ttFoAjDR5U5BJznzUSwwCd3wAVPrPCo99A3o2fiUxc9E8Ybr3de9GCSQNrb3DaPASsgKa1JfpQTqVH",
+      "slot": 488861627,
+      "blockTime": 1798864535,
+      "utc": "2027-01-02T04:35:35.000Z",
+      "direction": "in",
+      "kind": "deposit",
+      "category": "deposit",
+      "type": "Portfolio collateral deposit",
+      "code": "0x6",
+      "beforeMicro": "8990992279",
+      "afterMicro": "8991492279",
+      "deltaMicro": "500000",
+      "beforeUsd": "8990.992279",
+      "afterUsd": "8991.492279",
+      "deltaUsd": "+0.500000",
+      "prevBalanceMicro": "8990992279",
+      "prevBlockTime": 1798864400,
+      "prevSlot": 488861002,
+      "gapSec": 135,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [],
+      "logTags": [
+        "0x6"
+      ],
+      "loggedAmountTag": "0x6",
+      "loggedAmountMicro": "500000",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x6 matches the vault token delta ($0.500000).",
+      "leanSpec": {
+        "title": "Deposit Arrival & Conservation",
+        "summary": "Core proves deposited USDC arrives in the vault account and credits the matching portfolio without draining other traders.",
+        "file": "Percolator/Core/Audit/PayIn.lean#L110",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110",
+        "theorems": [
+          {
+            "name": "PayIn.TokensArrive",
+            "file": "Percolator/Core/Audit/PayIn.lean",
+            "line": 110,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/PayIn.lean#L110"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/3u9G9HaX23ttFoAjDR5U5BJznzUSwwCd3wAVPrPCo99A3o2fiUxc9E8Ybr3de9GCSQNrb3DaPASsgKa1JfpQTqVH",
+      "solscanUrl": "https://solscan.io/tx/3u9G9HaX23ttFoAjDR5U5BJznzUSwwCd3wAVPrPCo99A3o2fiUxc9E8Ybr3de9GCSQNrb3DaPASsgKa1JfpQTqVH"
+    },
+    {
+      "caseNumber": 59,
+      "signature": "35XGNN9wgspLrpfJone6tbRK3zxxFJRXkHfsnedsvR2kpegG4pdRtxbmhYJ6trEPvgJoHvuoH7EX4NKXMCm9iHH5",
+      "slot": 488861717,
+      "blockTime": 1798864555,
+      "utc": "2027-01-02T04:35:55.000Z",
+      "direction": "out",
+      "kind": "withdraw",
+      "category": "withdrawal",
+      "type": "Withdraw and close portfolio",
+      "code": "0x7/0x13",
+      "beforeMicro": "8991492279",
+      "afterMicro": "8990292940",
+      "deltaMicro": "-1199339",
+      "beforeUsd": "8991.492279",
+      "afterUsd": "8990.292940",
+      "deltaUsd": "-1.199339",
+      "prevBalanceMicro": "8991492279",
+      "prevBlockTime": 1798864535,
+      "prevSlot": 488861627,
+      "gapSec": 20,
+      "programId": "core",
+      "programName": "Core",
+      "programAddress": "5wKJyhyfQg7gWXkk6s8pMCCLBAFwzXJgsDNozaDDsGcp",
+      "percolatorPrograms": [
+        "core"
+      ],
+      "unknownPrograms": [],
+      "knownAccounts": [
+        "BTC-market"
+      ],
+      "logTags": [
+        "0x7",
+        "0x13"
+      ],
+      "loggedAmountTag": "0x7",
+      "loggedAmountMicro": "1199339",
+      "invariants": {
+        "chainContinuous": true,
+        "chainGapMicro": "0",
+        "orderMonotonic": true,
+        "programAllowed": true,
+        "logDeltaMatched": true
+      },
+      "expectedVerdict": "normal",
+      "verdictReason": "Reconciles to the exact micro-USDC with zero gap, verified Round 17 program (Core), and on-chain log 0x7 matches the vault token delta ($1.199339).",
+      "leanSpec": {
+        "title": "Signer-Only Withdrawal & Initial Margin",
+        "summary": "Core proves only the portfolio owner can withdraw free collateral, and enough initial margin stays behind.",
+        "file": "Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123",
+        "theorems": [
+          {
+            "name": "WithdrawCollateral.LeavesTheInitialMargin",
+            "file": "Percolator/Core/Audit/WithdrawCollateral.lean",
+            "line": 123,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/WithdrawCollateral.lean#L123"
+          },
+          {
+            "name": "Never.OnlyMeTakesOutAndNamesAMatcher",
+            "file": "Percolator/Core/Audit/Never.lean",
+            "line": 94,
+            "url": "https://github.com/aeyakovenko/percolator-lean/blob/54c7ebe/Percolator/Core/Audit/Never.lean#L94"
+          }
+        ]
+      },
+      "explorerUrl": "https://explorer.solana.com/tx/35XGNN9wgspLrpfJone6tbRK3zxxFJRXkHfsnedsvR2kpegG4pdRtxbmhYJ6trEPvgJoHvuoH7EX4NKXMCm9iHH5",
+      "solscanUrl": "https://solscan.io/tx/35XGNN9wgspLrpfJone6tbRK3zxxFJRXkHfsnedsvR2kpegG4pdRtxbmhYJ6trEPvgJoHvuoH7EX4NKXMCm9iHH5"
     }
   ],
-  "lastScannedSlot": 488770446
+  "lastScannedSlot": 488861717
 }
